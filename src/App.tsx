@@ -1,0 +1,230 @@
+import React, { useState, useEffect } from 'react';
+import { Sparkles, X } from 'lucide-react';
+import type { TabId, PersonId } from './core/types';
+import { ALL_PEOPLE, togglePerson } from './core/people';
+import { getUpcomingHolidays, type UpcomingHoliday } from './core/calendar_engine';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
+import {
+  initDatabase,
+  isTauriRuntime,
+  getUpcomingAnniversaries,
+  getUpcomingSpecialEvents,
+  type UpcomingSpecialEvent,
+} from './data/db';
+import { checkForAppUpdate, openUpdateDownload, type UpdateCheckResult } from './core/updater';
+import Sidebar from './components/Sidebar';
+import ReminderPopup from './components/ReminderPopup';
+import Tab1_DailyDashboard from './views/Tab1_DailyDashboard';
+import Tab2_CoupleSynastry from './views/Tab2_CoupleSynastry';
+import Tab3_FengShuiCalendar from './views/Tab3_FengShuiCalendar';
+import Tab4_FullChart from './views/Tab4_FullChart';
+import Tab5_Expense from './views/Tab5_Expense';
+import Tab6_GoldPrice from './views/Tab6_GoldPrice';
+
+async function notifyAnniversaries(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  try {
+    let granted = await isPermissionGranted();
+    if (!granted) granted = (await requestPermission()) === 'granted';
+    if (!granted) return;
+    for (const { date, event } of await getUpcomingAnniversaries(7)) {
+      const key = `lnc4tl:notif:${date}:${event.id}`;
+      if (localStorage.getItem(key)) continue;
+      const [y, m, d] = date.split('-');
+      sendNotification({ title: 'Ngày kỷ niệm sắp tới', body: `${d}/${m}/${y}: ${event.title}` });
+      localStorage.setItem(key, '1');
+    }
+  } catch (err) {
+    console.error('Anniversary notification failed:', err);
+  }
+}
+
+const App: React.FC = () => {
+  const [activeTab, setActiveTab] = useState<TabId>('daily');
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  // Mặc định luôn mở lên ở trạng thái chọn cả T và L
+  const [selectedPeople, setSelectedPeople] = useState<PersonId[]>(ALL_PEOPLE);
+  const [dbReady, setDbReady] = useState(false);
+  const [dbError, setDbError] = useState<string | null>(null);
+
+  // Pop-up Chào Ngày Mới (3/4 màn hình) mở ngay khi khởi động phần mềm
+  const [reminderOpen, setReminderOpen] = useState(false);
+  const [upcomingSpecialEvents, setUpcomingSpecialEvents] = useState<UpcomingSpecialEvent[]>([]);
+  const [upcomingHolidays, setUpcomingHolidays] = useState<UpcomingHoliday[]>([]);
+  const [updateAvailable, setUpdateAvailable] = useState<UpdateCheckResult | null>(null);
+
+  const handleTogglePerson = (person: PersonId) => {
+    setSelectedPeople((prev) => togglePerson(prev, person));
+  };
+
+  useEffect(() => {
+    if (isTauriRuntime()) {
+      getCurrentWindow().maximize().catch(() => {});
+    }
+
+    const loadStartupReminders = async () => {
+      const holidays = getUpcomingHolidays(new Date(), 7);
+      let specialEvents: UpcomingSpecialEvent[] = [];
+      try {
+        specialEvents = await getUpcomingSpecialEvents(7, new Date());
+      } catch (err) {
+        console.error('Failed to load upcoming special events:', err);
+      }
+      setUpcomingHolidays(holidays);
+      setUpcomingSpecialEvents(specialEvents);
+      // Luôn hiển thị Pop-up Chào Ngày Mới (kèm bản tin Công nghệ cho T & Giá vàng 9999 cho L)
+      setReminderOpen(true);
+
+      // Kiểm tra xem có bản cập nhật mới hay không
+      void checkForAppUpdate().then((res) => {
+        if (res && res.hasUpdate) {
+          setUpdateAvailable(res);
+        }
+      });
+    };
+
+    initDatabase()
+      .then(async () => {
+        setDbReady(true);
+        void notifyAnniversaries();
+        await loadStartupReminders();
+      })
+      .catch(async (err: unknown) => {
+        console.error('Database init failed:', err);
+        setDbError(err instanceof Error ? err.message : String(err));
+        // Allow app to continue even if DB fails
+        setDbReady(true);
+        await loadStartupReminders();
+      });
+  }, []);
+
+  const handleSelectReminderDate = (dateStr: string) => {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    if (y && m && d) {
+      setSelectedDate(new Date(y, m - 1, d));
+      setActiveTab('calendar');
+      setReminderOpen(false);
+    }
+  };
+
+  const renderActiveView = () => {
+    switch (activeTab) {
+      case 'daily':
+        return (
+          <Tab1_DailyDashboard
+            selectedDate={selectedDate}
+            selectedPeople={selectedPeople}
+          />
+        );
+      case 'synastry':
+        return <Tab2_CoupleSynastry selectedPeople={selectedPeople} />;
+      case 'calendar':
+        return (
+          <Tab3_FengShuiCalendar
+            selectedDate={selectedDate}
+            onDateSelect={setSelectedDate}
+            selectedPeople={selectedPeople}
+          />
+        );
+      case 'chart':
+        return (
+          <Tab4_FullChart
+            selectedPeople={selectedPeople}
+            selectedDate={selectedDate}
+          />
+        );
+      case 'expense':
+        return (
+          <Tab5_Expense
+            selectedPeople={selectedPeople}
+            selectedDate={selectedDate}
+          />
+        );
+      case 'gold':
+        // Chỉ mount khi tab đang mở → chuyển tab khác là polling giá vàng dừng hẳn
+        return <Tab6_GoldPrice />;
+      default:
+        return null;
+    }
+  };
+
+  if (!dbReady) {
+    return (
+      <div className="h-screen flex items-center justify-center bg-slate-950">
+        <div className="text-center">
+          <div className="animate-spin w-8 h-8 border-2 border-amber-400 border-t-transparent rounded-full mx-auto mb-4" />
+          <p className="text-slate-400 text-sm">Đang khởi tạo...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-screen w-full flex overflow-hidden bg-slate-950">
+      <Sidebar
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        selectedPeople={selectedPeople}
+        onTogglePerson={handleTogglePerson}
+        onOpenReminder={() => setReminderOpen(true)}
+      />
+      <main className="flex-1 min-w-0 min-h-0 h-full overflow-y-auto overflow-x-hidden">
+        {/* Banner thông báo cập nhật phiên bản mới (Auto-Update) */}
+        {updateAvailable && updateAvailable.hasUpdate && (
+          <div className="mx-4 mt-3 px-4 py-2.5 bg-gradient-to-r from-amber-950/80 via-slate-900 to-amber-950/70 border border-amber-500/50 rounded-xl text-xs flex flex-wrap items-center justify-between gap-3 shadow-lg animate-fade-in">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="p-1.5 rounded-lg bg-amber-500/20 text-amber-400 shrink-0">
+                <Sparkles className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-bold text-white tracking-wide truncate">
+                  Đã có bản cập nhật mới v{updateAvailable.latestVersion}!
+                </p>
+                <p className="text-[11px] text-amber-200/80 truncate">
+                  {updateAvailable.changelog || 'Bổ sung tính năng mới & tối ưu trải nghiệm'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => openUpdateDownload(updateAvailable.downloadUrl)}
+                className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-md transition-all flex items-center gap-1.5"
+              >
+                <span>Cập Nhật Ngay</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setUpdateAvailable(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-white transition-colors"
+                title="Đóng thông báo"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {dbError && (
+          <div className="mx-4 mt-2 px-3 py-2 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
+            ⚠ Lỗi cơ sở dữ liệu: {dbError}
+          </div>
+        )}
+        {renderActiveView()}
+      </main>
+
+      {/* Pop-up Chào Ngày Mới (3/4 màn hình) */}
+      <ReminderPopup
+        isOpen={reminderOpen}
+        onClose={() => setReminderOpen(false)}
+        specialEvents={upcomingSpecialEvents}
+        holidays={upcomingHolidays}
+        onSelectDate={handleSelectReminderDate}
+      />
+    </div>
+  );
+};
+
+export default App;

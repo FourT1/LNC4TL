@@ -1,0 +1,18 @@
+# Dependencies & Build
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/android/.gradle/
+src-tauri/gen/android/app/build/
+
+# Tauri & Database cục bộ
+.tauri-build.json
+*.db
+*.db-wal
+*.db-shm
+
+# Keystore / Secrets (không đưa lên Git)
+*.jks
+*.keystore
+*.p12
+.env
