@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Sparkles, X } from 'lucide-react';
-import type { TabId, PersonId } from './core/types';
+import type { TabId, PersonId, AuthSession, FamilyMember } from './core/types';
 import { ALL_PEOPLE, togglePerson } from './core/people';
 import { getUpcomingHolidays, type UpcomingHoliday } from './core/calendar_engine';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -10,11 +10,22 @@ import {
   isTauriRuntime,
   getUpcomingAnniversaries,
   getUpcomingSpecialEvents,
+  getCurrentAuthSession,
+  logoutAuthSession,
   type UpcomingSpecialEvent,
 } from './data/db';
+import {
+  getFamilyMembers,
+  getSelectedMemberIds,
+  toggleFamilyMemberSelection,
+  deriveLegacyPeopleSelection,
+  subscribeProfileStore,
+} from './data/profile_store';
 import { checkForAppUpdate, openUpdateDownload, type UpdateCheckResult } from './core/updater';
 import Sidebar from './components/Sidebar';
 import ReminderPopup from './components/ReminderPopup';
+import LoginScreen from './components/LoginScreen';
+import AccountSwitchModal from './components/AccountSwitchModal';
 import Tab1_DailyDashboard from './views/Tab1_DailyDashboard';
 import Tab2_CoupleSynastry from './views/Tab2_CoupleSynastry';
 import Tab3_FengShuiCalendar from './views/Tab3_FengShuiCalendar';
@@ -45,59 +56,105 @@ const App: React.FC = () => {
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   // Mặc định luôn mở lên ở trạng thái chọn cả T và L
   const [selectedPeople, setSelectedPeople] = useState<PersonId[]>(ALL_PEOPLE);
+  const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>(() => getFamilyMembers());
+  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>(() => getSelectedMemberIds());
+  const [profileRevision, setProfileRevision] = useState(0);
+
   const [dbReady, setDbReady] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
+  const [authSession, setAuthSession] = useState<AuthSession | null>(null);
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
 
-  // Pop-up Chào Ngày Mới (3/4 màn hình) mở ngay khi khởi động phần mềm
+  // Pop-up Chào Ngày Mới (3/4 màn hình) mở ngay khi đăng nhập vào phần mềm
   const [reminderOpen, setReminderOpen] = useState(false);
   const [upcomingSpecialEvents, setUpcomingSpecialEvents] = useState<UpcomingSpecialEvent[]>([]);
   const [upcomingHolidays, setUpcomingHolidays] = useState<UpcomingHoliday[]>([]);
   const [updateAvailable, setUpdateAvailable] = useState<UpdateCheckResult | null>(null);
 
+  useEffect(() => {
+    return subscribeProfileStore(() => {
+      setFamilyMembers([...getFamilyMembers()]);
+      setSelectedMemberIds([...getSelectedMemberIds()]);
+      setSelectedPeople(deriveLegacyPeopleSelection());
+      setProfileRevision((r) => r + 1);
+    });
+  }, []);
+
   const handleTogglePerson = (person: PersonId) => {
-    setSelectedPeople((prev) => togglePerson(prev, person));
+    const next = togglePerson(selectedPeople, person);
+    setSelectedPeople(next);
   };
+
+  const handleToggleMember = (memberId: string) => {
+    const res = toggleFamilyMemberSelection(memberId);
+    setSelectedMemberIds([...res.memberIds]);
+    setSelectedPeople([...res.peopleSelection]);
+  };
+
+  const loadStartupReminders = useCallback(async () => {
+    const holidays = getUpcomingHolidays(new Date(), 7);
+    let specialEvents: UpcomingSpecialEvent[] = [];
+    try {
+      specialEvents = await getUpcomingSpecialEvents(7, new Date());
+    } catch (err) {
+      console.error('Failed to load upcoming special events:', err);
+    }
+    setUpcomingHolidays(holidays);
+    setUpcomingSpecialEvents(specialEvents);
+    setReminderOpen(true);
+
+    void checkForAppUpdate().then((res) => {
+      if (res && res.hasUpdate) {
+        setUpdateAvailable(res);
+      }
+    });
+  }, []);
 
   useEffect(() => {
     if (isTauriRuntime()) {
       getCurrentWindow().maximize().catch(() => {});
     }
 
-    const loadStartupReminders = async () => {
-      const holidays = getUpcomingHolidays(new Date(), 7);
-      let specialEvents: UpcomingSpecialEvent[] = [];
-      try {
-        specialEvents = await getUpcomingSpecialEvents(7, new Date());
-      } catch (err) {
-        console.error('Failed to load upcoming special events:', err);
-      }
-      setUpcomingHolidays(holidays);
-      setUpcomingSpecialEvents(specialEvents);
-      // Luôn hiển thị Pop-up Chào Ngày Mới (kèm bản tin Công nghệ cho T & Giá vàng 9999 cho L)
-      setReminderOpen(true);
-
-      // Kiểm tra xem có bản cập nhật mới hay không
-      void checkForAppUpdate().then((res) => {
-        if (res && res.hasUpdate) {
-          setUpdateAvailable(res);
-        }
-      });
-    };
-
     initDatabase()
       .then(async () => {
+        const session = await getCurrentAuthSession();
+        if (session) {
+          setAuthSession(session);
+          setFamilyMembers([...getFamilyMembers()]);
+          setSelectedMemberIds([...getSelectedMemberIds()]);
+          setSelectedPeople(deriveLegacyPeopleSelection());
+          void notifyAnniversaries();
+          await loadStartupReminders();
+        }
         setDbReady(true);
-        void notifyAnniversaries();
-        await loadStartupReminders();
       })
       .catch(async (err: unknown) => {
         console.error('Database init failed:', err);
         setDbError(err instanceof Error ? err.message : String(err));
-        // Allow app to continue even if DB fails
+        const session = await getCurrentAuthSession().catch(() => null);
+        if (session) {
+          setAuthSession(session);
+          await loadStartupReminders();
+        }
         setDbReady(true);
-        await loadStartupReminders();
       });
-  }, []);
+  }, [loadStartupReminders]);
+
+  const handleAuthenticated = async (session: AuthSession) => {
+    setAuthSession(session);
+    setFamilyMembers([...getFamilyMembers()]);
+    setSelectedMemberIds([...getSelectedMemberIds()]);
+    setSelectedPeople(deriveLegacyPeopleSelection());
+    void notifyAnniversaries();
+    await loadStartupReminders();
+  };
+
+  const handleLogout = async () => {
+    await logoutAuthSession();
+    setAccountModalOpen(false);
+    setReminderOpen(false);
+    setAuthSession(null);
+  };
 
   const handleSelectReminderDate = (dateStr: string) => {
     const [y, m, d] = dateStr.split('-').map(Number);
@@ -109,19 +166,22 @@ const App: React.FC = () => {
   };
 
   const renderActiveView = () => {
+    const viewKey = `${authSession?.accountId || 'anon'}:${profileRevision}`;
     switch (activeTab) {
       case 'daily':
         return (
           <Tab1_DailyDashboard
+            key={viewKey}
             selectedDate={selectedDate}
             selectedPeople={selectedPeople}
           />
         );
       case 'synastry':
-        return <Tab2_CoupleSynastry selectedPeople={selectedPeople} />;
+        return <Tab2_CoupleSynastry key={viewKey} selectedPeople={selectedPeople} />;
       case 'calendar':
         return (
           <Tab3_FengShuiCalendar
+            key={viewKey}
             selectedDate={selectedDate}
             onDateSelect={setSelectedDate}
             selectedPeople={selectedPeople}
@@ -130,6 +190,7 @@ const App: React.FC = () => {
       case 'chart':
         return (
           <Tab4_FullChart
+            key={viewKey}
             selectedPeople={selectedPeople}
             selectedDate={selectedDate}
           />
@@ -137,6 +198,7 @@ const App: React.FC = () => {
       case 'expense':
         return (
           <Tab5_Expense
+            key={viewKey}
             selectedPeople={selectedPeople}
             selectedDate={selectedDate}
           />
@@ -160,6 +222,10 @@ const App: React.FC = () => {
     );
   }
 
+  if (!authSession) {
+    return <LoginScreen onAuthenticated={(s) => void handleAuthenticated(s)} />;
+  }
+
   return (
     <div className="h-screen w-full flex overflow-hidden bg-slate-950">
       <Sidebar
@@ -168,6 +234,11 @@ const App: React.FC = () => {
         selectedPeople={selectedPeople}
         onTogglePerson={handleTogglePerson}
         onOpenReminder={() => setReminderOpen(true)}
+        authSession={authSession}
+        familyMembers={familyMembers}
+        selectedMemberIds={selectedMemberIds}
+        onToggleMember={handleToggleMember}
+        onOpenAccountModal={() => setAccountModalOpen(true)}
       />
       <main className="flex-1 min-w-0 min-h-0 h-full overflow-y-auto overflow-x-hidden">
         {/* Banner thông báo cập nhật phiên bản mới (Auto-Update) */}
@@ -222,6 +293,15 @@ const App: React.FC = () => {
         specialEvents={upcomingSpecialEvents}
         holidays={upcomingHolidays}
         onSelectDate={handleSelectReminderDate}
+      />
+
+      {/* Modal Quản lý Tài khoản & Thành viên Gia đình (Tối đa 5 người) */}
+      <AccountSwitchModal
+        isOpen={accountModalOpen}
+        onClose={() => setAccountModalOpen(false)}
+        session={authSession}
+        onLogout={() => void handleLogout()}
+        onMembersChanged={(updated) => setFamilyMembers([...updated])}
       />
     </div>
   );

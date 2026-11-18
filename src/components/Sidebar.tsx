@@ -1,6 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { Sun, Heart, Calendar, Compass, Wallet, Download, Upload, Sparkles, Bell, TrendingUp } from 'lucide-react';
-import type { TabId, PersonId } from '../core/types';
+import {
+  Sun,
+  Heart,
+  Calendar,
+  Compass,
+  Wallet,
+  Download,
+  Upload,
+  Sparkles,
+  Bell,
+  TrendingUp,
+  Users,
+} from 'lucide-react';
+import type { TabId, PersonId, AuthSession, FamilyMember } from '../core/types';
 import profiles from '../data/profiles.json';
 import { exportDatabase, importDatabase } from '../data/db';
 import { CURRENT_APP_VERSION } from '../core/version';
@@ -13,6 +25,12 @@ interface SidebarProps {
   onTogglePerson: (person: PersonId) => void;
   /** Mở lại Pop-up Thông báo hàng ngày */
   onOpenReminder: () => void;
+  /** Phiên đăng nhập hiện tại & danh sách thành viên gia đình (tối đa 5 người) */
+  authSession: AuthSession;
+  familyMembers: FamilyMember[];
+  selectedMemberIds: string[];
+  onToggleMember: (memberId: string) => void;
+  onOpenAccountModal: () => void;
 }
 
 const tabs: { id: TabId; label: string; icon: React.FC<{ className?: string }> }[] = [
@@ -30,6 +48,11 @@ const Sidebar: React.FC<SidebarProps> = ({
   selectedPeople,
   onTogglePerson,
   onOpenReminder,
+  authSession,
+  familyMembers,
+  selectedMemberIds,
+  onToggleMember,
+  onOpenAccountModal,
 }) => {
   const profileT = profiles.T;
   const profileL = profiles.L;
@@ -38,6 +61,9 @@ const Sidebar: React.FC<SidebarProps> = ({
   const [busy, setBusy] = useState(false);
   const [dataMsg, setDataMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
+
+  const activeMemberObj =
+    familyMembers.find((m) => m.id === authSession.memberId) || familyMembers[0];
 
   useEffect(() => {
     // Tự động kiểm tra cập nhật ngầm khi mở app
@@ -67,14 +93,14 @@ const Sidebar: React.FC<SidebarProps> = ({
   return (
     <aside className="w-[220px] flex-shrink-0 h-full bg-zinc-900/80 border-r border-slate-700/50 flex flex-col">
       {/* Logo */}
-      <div className="px-5 pt-6 pb-4">
+      <div className="px-5 pt-5 pb-3">
         <div className="text-center">
           <p className="text-xs text-amber-500/60 tracking-[0.3em] mb-1">✦ ✦ ✦</p>
           <h1 className="text-lg font-bold text-amber-400 tracking-wide">
             Lưu Nhật Các
           </h1>
-          <p className="text-[10px] text-slate-500 mt-0.5 tracking-wider">
-            LNC4TL
+          <p className="text-[10px] text-slate-500 mt-0.5 tracking-wider truncate">
+            {authSession.familyName || 'LNC4TL'}
           </p>
         </div>
       </div>
@@ -82,19 +108,44 @@ const Sidebar: React.FC<SidebarProps> = ({
       {/* Separator */}
       <div className="mx-4 border-t border-slate-700/40" />
 
-      {/* Avatars */}
-      <div className="px-5 py-4">
+      {/* Avatars + Thẻ Tài Khoản Đang Đăng Nhập */}
+      <div className="px-3 py-3 space-y-2.5">
         <div className="flex items-center justify-center gap-3">
           <div className="text-center">
-            <div className="text-2xl mb-1">{profileT.avatar}</div>
-            <p className="text-xs font-medium text-amber-400">{profileT.name}</p>
+            <div className="text-2xl mb-0.5">{profileT.avatar}</div>
+            <p className="text-xs font-medium text-amber-400 truncate max-w-[75px]">
+              {profileT.name}
+            </p>
           </div>
           <span className="text-rose-400 text-sm">♥</span>
           <div className="text-center">
-            <div className="text-2xl mb-1">{profileL.avatar}</div>
-            <p className="text-xs font-medium text-rose-400">{profileL.name}</p>
+            <div className="text-2xl mb-0.5">{profileL.avatar}</div>
+            <p className="text-xs font-medium text-rose-400 truncate max-w-[75px]">
+              {profileL.name}
+            </p>
           </div>
         </div>
+
+        {/* Nút Tài khoản đang đăng nhập & Quản lý Gia đình */}
+        <button
+          type="button"
+          onClick={onOpenAccountModal}
+          title="Quản lý Tài khoản, Thành viên gia đình (tối đa 5 người) & Đăng xuất"
+          className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950/80 hover:bg-slate-800/90 border border-slate-700/60 hover:border-amber-500/40 flex items-center justify-between gap-2 text-left transition-all"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-base shrink-0">{activeMemberObj?.avatar || '👤'}</span>
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold text-slate-200 truncate">
+                {authSession.displayName} ({authSession.username})
+              </p>
+              <p className="text-[10px] text-amber-400/80 truncate">
+                Gia đình ({familyMembers.length}/5) • Đổi TK
+              </p>
+            </div>
+          </div>
+          <Users className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+        </button>
       </div>
 
       {/* Separator */}
@@ -114,7 +165,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 px-3 py-3 space-y-1">
+      <nav className="flex-1 px-3 py-3 space-y-1 overflow-y-auto">
         {tabs.map(({ id, label, icon: Icon }) => {
           const isActive = activeTab === id;
           return (
@@ -137,39 +188,79 @@ const Sidebar: React.FC<SidebarProps> = ({
       {/* Separator */}
       <div className="mx-4 border-t border-slate-700/40" />
 
-      {/* Person Filter (multi-toggle: mặc định sáng cả T và L) */}
-      <div className="px-4 py-4">
-        <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-2">
-          Hiển thị cho
-        </p>
-        <div className="flex gap-1">
-          <button
-            type="button"
-            aria-pressed={hasT}
-            onClick={() => onTogglePerson('T')}
-            title={hasT && !hasL ? 'Đang hiển thị riêng T' : 'Bật/tắt hiển thị của T'}
-            className={`flex-1 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 ${
-              hasT
-                ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40'
-                : 'text-slate-500 hover:text-slate-300 border border-slate-700/40'
-            }`}
-          >
-            {profileT.avatar} {profileT.name}
-          </button>
-          <button
-            type="button"
-            aria-pressed={hasL}
-            onClick={() => onTogglePerson('L')}
-            title={hasL && !hasT ? 'Đang hiển thị riêng L' : 'Bật/tắt hiển thị của L'}
-            className={`flex-1 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 ${
-              hasL
-                ? 'bg-rose-500/20 text-rose-400 border border-rose-500/40'
-                : 'text-slate-500 hover:text-slate-300 border border-slate-700/40'
-            }`}
-          >
-            {profileL.avatar} {profileL.name}
-          </button>
+      {/* Person Filter (hỗ trợ từ 2 đến 5 thành viên trong gia đình) */}
+      <div className="px-4 py-3">
+        <div className="flex items-center justify-between mb-2">
+          <p className="text-[10px] text-slate-500 uppercase tracking-wider">
+            Hiển thị cho ({familyMembers.length})
+          </p>
+          {familyMembers.length < 5 && (
+            <button
+              type="button"
+              onClick={onOpenAccountModal}
+              className="text-[10px] text-amber-400/80 hover:text-amber-300"
+              title="Thêm thành viên gia đình (tối đa 5 người)"
+            >
+              + Thành viên
+            </button>
+          )}
         </div>
+
+        {familyMembers.length <= 2 ? (
+          <div className="flex gap-1">
+            <button
+              type="button"
+              aria-pressed={hasT}
+              onClick={() => onTogglePerson('T')}
+              title={hasT && !hasL ? `Đang hiển thị riêng ${profileT.name}` : `Bật/tắt hiển thị của ${profileT.name}`}
+              className={`flex-1 py-1.5 px-1 rounded-lg text-xs font-medium truncate transition-all duration-200 ${
+                hasT
+                  ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40'
+                  : 'text-slate-500 hover:text-slate-300 border border-slate-700/40'
+              }`}
+            >
+              {profileT.avatar} {profileT.name}
+            </button>
+            <button
+              type="button"
+              aria-pressed={hasL}
+              onClick={() => onTogglePerson('L')}
+              title={hasL && !hasT ? `Đang hiển thị riêng ${profileL.name}` : `Bật/tắt hiển thị của ${profileL.name}`}
+              className={`flex-1 py-1.5 px-1 rounded-lg text-xs font-medium truncate transition-all duration-200 ${
+                hasL
+                  ? 'bg-rose-500/20 text-rose-400 border border-rose-500/40'
+                  : 'text-slate-500 hover:text-slate-300 border border-slate-700/40'
+              }`}
+            >
+              {profileL.avatar} {profileL.name}
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-1">
+            {familyMembers.map((member, idx) => {
+              const isSelected = selectedMemberIds.includes(member.id);
+              const isRose = member.slotKey === 'L' || idx % 2 === 1;
+              return (
+                <button
+                  key={member.id}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => onToggleMember(member.id)}
+                  title={`Bật/tắt hiển thị của ${member.name}`}
+                  className={`py-1.5 px-1.5 rounded-lg text-xs font-medium truncate transition-all duration-200 ${
+                    isSelected
+                      ? isRose
+                        ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                        : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                      : 'text-slate-500 hover:text-slate-300 border border-slate-700/40'
+                  }`}
+                >
+                  {member.avatar} {member.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Data Export/Import & App Version */}

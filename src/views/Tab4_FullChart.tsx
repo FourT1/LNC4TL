@@ -1,18 +1,15 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { X, Sparkles } from 'lucide-react';
 import type {
   PersonId,
   NatalChart,
   DailyHoroscope,
   StarData,
+  PersonProfile,
 } from '../core/types';
 import { getNatalChart, getDailyHoroscope } from '../core/tuvi_engine';
-import { getNatalAiReadingFromDb } from '../data/db';
-import {
-  buildNatalMonthlyReading,
-  type NatalAiReadingPayload,
-} from '../data/natal_ai_readings';
 import PalaceCard from '../components/PalaceCard';
+import MasterTuViChatModal from '../components/MasterTuViChatModal';
 import profiles from '../data/profiles.json';
 import rules from '../data/rules_dictionary.json';
 
@@ -79,27 +76,7 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
   const [selectedPalaceIdx, setSelectedPalaceIdx] = useState<number | null>(null);
   const [showReading, setShowReading] = useState(false);
 
-  const curYear = selectedDate.getFullYear();
-  const curMonth = selectedDate.getMonth() + 1;
-  const [aiReading, setAiReading] = useState<NatalAiReadingPayload>(() =>
-    buildNatalMonthlyReading(person, curYear, curMonth)
-  );
-
-  useEffect(() => {
-    let cancelled = false;
-    getNatalAiReadingFromDb(person, curYear, curMonth)
-      .then((res) => {
-        if (!cancelled) setAiReading(res);
-      })
-      .catch(() => {
-        if (!cancelled) setAiReading(buildNatalMonthlyReading(person, curYear, curMonth));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [person, curYear, curMonth]);
-
-  const profile = person === 'T' ? profiles.T : profiles.L;
+  const profile = (person === 'T' ? profiles.T : profiles.L) as PersonProfile;
   const isT = person === 'T';
 
   // Tính lá số tiên thiên
@@ -115,9 +92,8 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
     }
   }, [profile]);
 
-  // Tính Lưu Nhật khi bật chế độ daily
-  const horoscope = useMemo<DailyHoroscope | null>(() => {
-    if (overlayMode !== 'daily') return null;
+  // Tính sao Lưu Nhật của ngày đang chọn (phục vụ cả chế độ Lưu Nhật và Chuyên Gia Tử Vi AI tự động bấm độn)
+  const fullDailyHoroscope = useMemo<DailyHoroscope | null>(() => {
     try {
       const y = overlayDate.getFullYear();
       const m = overlayDate.getMonth() + 1;
@@ -127,7 +103,9 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
       console.error('Horoscope overlay error:', err);
       return null;
     }
-  }, [profile, overlayMode, overlayDate]);
+  }, [profile, overlayDate]);
+
+  const horoscope = overlayMode === 'daily' ? fullDailyHoroscope : null;
 
   // Map sao lưu theo từng cung
   const overlayData = useMemo(() => {
@@ -220,70 +198,6 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
         {grid[3].map((cell, col) => (
           <div key={`3-${col}`} className="min-w-0 h-full">{cell}</div>
         ))}
-      </div>
-    );
-  };
-
-  const renderReading = () => {
-    return (
-      <div
-        className="fixed inset-0 z-40 flex items-center justify-center p-6 bg-black/65 backdrop-blur-sm"
-        onClick={() => setShowReading(false)}
-      >
-        <div
-          className="w-full max-w-3xl bg-slate-900 border border-amber-500/40 rounded-2xl shadow-2xl max-h-[85vh] flex flex-col overflow-hidden leading-relaxed"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {/* Header */}
-          <div className="flex items-start justify-between gap-3 px-6 py-4 border-b border-slate-700/60 bg-gradient-to-r from-slate-900 via-amber-950/30 to-slate-900 shrink-0">
-            <div>
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-amber-400" />
-                <h3 className="text-lg font-bold text-amber-400">
-                  {aiReading.title}
-                </h3>
-              </div>
-              <p className="text-xs text-slate-400 mt-1">
-                {aiReading.subtitle}
-              </p>
-            </div>
-            <button
-              onClick={() => setShowReading(false)}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors"
-              aria-label="Đóng"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
-          {/* Body: 5 đầu mục chuẩn hóa */}
-          <div className="p-6 space-y-4 overflow-y-auto">
-            {aiReading.sections.map((sec, idx) => (
-              <div
-                key={idx}
-                className="p-4 rounded-xl bg-slate-800/50 border border-slate-700/40 space-y-2"
-              >
-                <h4
-                  className={`text-sm font-bold ${
-                    isT ? 'text-amber-300' : 'text-rose-300'
-                  }`}
-                >
-                  {sec.heading}
-                </h4>
-                <div className="space-y-1.5">
-                  {sec.paragraphs.map((p, i) => (
-                    <p
-                      key={i}
-                      className="text-sm text-slate-200 leading-relaxed break-words"
-                    >
-                      {p}
-                    </p>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
       </div>
     );
   };
@@ -460,8 +374,16 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
       {/* Palace Detail Modal */}
       {selectedPalaceIdx !== null && renderPalaceDetail()}
 
-      {/* Reading Modal */}
-      {showReading && renderReading()}
+      {/* Chuyên Gia Tử Vi AI Modal (Thay thế bản 5 mục tĩnh cũ, tự động luận ngay khi mở) */}
+      <MasterTuViChatModal
+        isOpen={showReading}
+        onClose={() => setShowReading(false)}
+        profile={profile}
+        chart={chart}
+        horoscope={fullDailyHoroscope}
+        selectedDate={overlayDate}
+        isT={isT}
+      />
     </div>
   );
 };

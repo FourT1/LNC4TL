@@ -16,3 +16,4 @@ src-tauri/gen/android/app/build/
 *.keystore
 *.p12
 .env
+.gateway-auth.json

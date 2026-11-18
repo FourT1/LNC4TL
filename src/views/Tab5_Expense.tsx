@@ -113,7 +113,7 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
   const [driveInput, setDriveInput] = useState<string>('');
   const [copiedScript, setCopiedScript] = useState<boolean>(false);
 
-  // Tự động nhận diện chủ thiết bị theo mã MAC card mạng vật lý
+  // Nhận diện người dùng hiện tại theo phiên đăng nhập (Four -> T, Nyra -> L)
   const [deviceOwner, setDeviceOwner] = useState<PersonId>('T');
 
   useEffect(() => {

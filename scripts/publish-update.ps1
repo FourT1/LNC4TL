@@ -1,4 +1,4 @@
-# scripts/publish-update.ps1 — Đóng gói và phát hành bản cập nhật mới lên Google Drive cho L
+﻿# scripts/publish-update.ps1 — Đóng gói và phát hành bản cập nhật mới lên Google Drive cho L
 param(
   [string]$Version = "0.1.1",
   [string]$Changelog = "Cập nhật tính năng mới & tối ưu trải nghiệm người dùng",

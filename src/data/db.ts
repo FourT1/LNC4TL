@@ -14,6 +14,13 @@ import type {
   TransactionRecord,
   CloudSyncConfig,
   GoldLogEntry,
+  FamilySpace,
+  FamilyMember,
+  FamilyMemberRole,
+  AuthAccount,
+  AuthSession,
+  RememberedAccount,
+  AiChatMessage,
 } from '../core/types';
 import {
   mergeTransactionLists,
@@ -22,6 +29,27 @@ import {
 } from '../core/expense_engine';
 import { getMorningCycleKey } from './morning_news';
 import { buildNatalMonthlyReading, type NatalAiReadingPayload } from './natal_ai_readings';
+import {
+  MAX_FAMILY_MEMBERS,
+  DEFAULT_FAMILY_ID,
+  DEFAULT_FAMILY_NAME,
+  DEFAULT_FAMILY_INVITE_CODE,
+  SEEDED_ACCOUNTS,
+  normalizeUsername,
+  hashPassword,
+  generateInviteCode,
+  validateSolarBirthDate,
+  normalizeSolarBirthDate,
+  resolveMemberPersonSlot,
+  syncAuthBundleToSupabase,
+  fetchAccountFromSupabase,
+  fetchFamilyByInviteCodeFromSupabase,
+} from '../core/auth';
+import {
+  DEFAULT_PROFILES,
+  getDefaultFamilyMembers,
+  setActiveFamilyMembers,
+} from './profile_store';
 
 // ---------------------------------------------------------------------------
 // Singleton DB instance & Native helpers
@@ -258,6 +286,89 @@ export async function initDatabase(): Promise<void> {
     await database.execute('CREATE INDEX IF NOT EXISTS idx_events_date ON events(solar_date)');
     await database.execute('CREATE INDEX IF NOT EXISTS idx_tx_date ON transactions(solar_date)');
     await database.execute('CREATE INDEX IF NOT EXISTS idx_gv_date ON gold_vault(solar_date)');
+
+    // -------------------------------------------------------------------------
+    // Bảng Quản lý Gia đình (Tối đa 5 thành viên) & Đăng nhập (Thay MAC address)
+    // -------------------------------------------------------------------------
+    await database.execute(`
+      CREATE TABLE IF NOT EXISTS families (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        invite_code TEXT UNIQUE NOT NULL,
+        sync_url TEXT DEFAULT '',
+        created_at TEXT DEFAULT (datetime('now')),
+        updated_at TEXT DEFAULT (datetime('now'))
+      );
+    `);
+
+    await database.execute(`
+      CREATE TABLE IF NOT EXISTS family_members (
+        id TEXT NOT NULL,
+        family_id TEXT NOT NULL,
+        slot_key TEXT NOT NULL DEFAULT 'T',
+        name TEXT NOT NULL,
+        gender TEXT NOT NULL DEFAULT '男',
+        solar_birth_date TEXT NOT NULL,
+        birth_time_index INTEGER NOT NULL DEFAULT 0,
+        avatar TEXT NOT NULL DEFAULT '🐉',
+        role TEXT NOT NULL DEFAULT 'member',
+        created_at TEXT DEFAULT (datetime('now')),
+        PRIMARY KEY (family_id, id)
+      );
+    `);
+
+    await database.execute(`
+      CREATE TABLE IF NOT EXISTS auth_accounts (
+        id TEXT PRIMARY KEY,
+        username_norm TEXT UNIQUE NOT NULL,
+        username TEXT NOT NULL,
+        password_hash TEXT NOT NULL,
+        display_name TEXT NOT NULL,
+        family_id TEXT NOT NULL,
+        member_id TEXT NOT NULL,
+        created_at TEXT DEFAULT (datetime('now'))
+      );
+    `);
+
+    await database.execute(`
+      CREATE TABLE IF NOT EXISTS auth_session (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        account_id TEXT NOT NULL,
+        username TEXT NOT NULL,
+        display_name TEXT NOT NULL,
+        family_id TEXT NOT NULL,
+        family_name TEXT NOT NULL,
+        invite_code TEXT NOT NULL,
+        member_id TEXT NOT NULL,
+        mapped_person_id TEXT NOT NULL,
+        remember_me INTEGER NOT NULL DEFAULT 1,
+        logged_in_at TEXT DEFAULT (datetime('now'))
+      );
+    `);
+
+    await database.execute(`
+      CREATE TABLE IF NOT EXISTS ai_chat_messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        family_id TEXT NOT NULL DEFAULT 'family_default',
+        member_id TEXT NOT NULL,
+        role TEXT NOT NULL,
+        content TEXT NOT NULL,
+        created_at TEXT DEFAULT (datetime('now'))
+      );
+    `);
+
+    await database.execute(`
+      CREATE TABLE IF NOT EXISTS ai_daily_cache (
+        family_id TEXT NOT NULL DEFAULT 'family_default',
+        member_id TEXT NOT NULL,
+        solar_date TEXT NOT NULL,
+        content_json TEXT NOT NULL,
+        created_at TEXT DEFAULT (datetime('now')),
+        PRIMARY KEY (family_id, member_id, solar_date)
+      );
+    `);
+
+    await seedDefaultFamilyAndAccounts();
 
     // Đồng bộ tự động các giao dịch mua vàng (gold_chi > 0) đã có trong transactions sang gold_vault
     await database
@@ -746,17 +857,14 @@ const DELETED_TX_IDS_KEY = 'lnc4tl:deleted_tx_ids_v1';
 const LOCAL_TX_FALLBACK_KEY = 'lnc4tl:transactions_fallback_v1';
 const LOCAL_GOLD_FALLBACK_KEY = 'lnc4tl:gold_vault_fallback_v1';
 
-/** Lấy chủ sở hữu thiết bị này (T hoặc L) tự động qua mã MAC card mạng vật lý */
+/** Lấy người dùng đang đăng nhập trên thiết bị này (thay thế hoàn toàn cơ chế MAC address cũ) */
 export async function getDeviceOwner(): Promise<PersonId> {
-  if (isTauriRuntime()) {
-    try {
-      const owner = await invoke<string>('get_device_owner');
-      if (owner === 'L' || owner === 'T') {
-        return owner;
-      }
-    } catch (err) {
-      console.warn('[Device] Failed to get device owner via IPC:', err);
-    }
+  if (cachedAuthSession) {
+    return cachedAuthSession.mappedPersonId;
+  }
+  const session = await getCurrentAuthSession();
+  if (session) {
+    return session.mappedPersonId;
   }
   return 'T';
 }
@@ -1561,5 +1669,1297 @@ export async function autoSyncExpensesOnMorningCycle(): Promise<void> {
   const currentCycle = getMorningCycleKey(new Date());
   if (cfg.lastSyncCycle !== currentCycle) {
     await syncExpensesWithCloud();
+  }
+}
+
+// ============================================================================
+// Authentication, Session ("Nhớ tui") & Quản Lý Gia Đình (Tối đa 5 thành viên)
+// ============================================================================
+
+const AUTH_SESSION_STORAGE_KEY = 'lnc4tl:auth_session_v1';
+const AUTH_SESSION_TEMP_KEY = 'lnc4tl:auth_session_temp_v1';
+const REMEMBERED_ACCOUNTS_KEY = 'lnc4tl:remembered_accounts_v1';
+const LOCAL_FAMILIES_FALLBACK_KEY = 'lnc4tl:families_fallback_v1';
+const LOCAL_MEMBERS_FALLBACK_KEY = 'lnc4tl:family_members_fallback_v1';
+const LOCAL_ACCOUNTS_FALLBACK_KEY = 'lnc4tl:auth_accounts_fallback_v1';
+
+let cachedAuthSession: AuthSession | null = null;
+
+interface FamilyRow {
+  id: string;
+  name: string;
+  invite_code: string;
+  sync_url: string;
+  created_at: string;
+  updated_at?: string;
+}
+
+interface FamilyMemberRow {
+  id: string;
+  family_id: string;
+  slot_key: string;
+  name: string;
+  gender: string;
+  solar_birth_date: string;
+  birth_time_index: number;
+  avatar: string;
+  role: string;
+  created_at: string;
+}
+
+interface AuthAccountRow {
+  id: string;
+  username_norm: string;
+  username: string;
+  password_hash: string;
+  display_name: string;
+  family_id: string;
+  member_id: string;
+  created_at: string;
+}
+
+interface AuthSessionRow {
+  id: number;
+  account_id: string;
+  username: string;
+  display_name: string;
+  family_id: string;
+  family_name: string;
+  invite_code: string;
+  member_id: string;
+  mapped_person_id: string;
+  remember_me: number;
+  logged_in_at: string;
+}
+
+function mapRowToFamilyMember(row: FamilyMemberRow): FamilyMember {
+  return {
+    id: row.id,
+    familyId: row.family_id,
+    slotKey: row.slot_key || 'T',
+    name: row.name,
+    gender: row.gender === '女' ? '女' : '男',
+    solarBirthDate: row.solar_birth_date,
+    birthTimeIndex: Number(row.birth_time_index || 0),
+    avatar: row.avatar || '🐉',
+    role: (row.role as FamilyMemberRole) || 'member',
+    createdAt: row.created_at,
+  };
+}
+
+/** Lấy nhanh phiên đăng nhập đang được cache trong bộ nhớ */
+export function getActiveAuthSessionSync(): AuthSession | null {
+  return cachedAuthSession;
+}
+
+/** Đọc danh sách tài khoản đã lưu nhờ tích chọn "Nhớ tui" */
+export function getRememberedAccounts(): RememberedAccount[] {
+  try {
+    const raw = localStorage.getItem(REMEMBERED_ACCOUNTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as RememberedAccount[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Lưu hoặc cập nhật một tài khoản vào danh sách "Nhớ tui" */
+export function saveRememberedAccount(acc: RememberedAccount): void {
+  try {
+    const list = getRememberedAccounts().filter(
+      (item) => normalizeUsername(item.username) !== normalizeUsername(acc.username)
+    );
+    list.unshift(acc);
+    localStorage.setItem(REMEMBERED_ACCOUNTS_KEY, JSON.stringify(list.slice(0, 8)));
+  } catch {
+    // ignore
+  }
+}
+
+/** Xoá một tài khoản khỏi danh sách "Nhớ tui" */
+export function removeRememberedAccount(username: string): void {
+  try {
+    const list = getRememberedAccounts().filter(
+      (item) => normalizeUsername(item.username) !== normalizeUsername(username)
+    );
+    localStorage.setItem(REMEMBERED_ACCOUNTS_KEY, JSON.stringify(list));
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Khởi tạo sẵn (seed) Không gian Gia đình mặc định (T & L) và 2 tài khoản:
+ * - Four / 11022003TLinh.# (gắn với T)
+ * - Nyra / 051102TLinh.# (gắn với L)
+ */
+export async function seedDefaultFamilyAndAccounts(): Promise<void> {
+  const nowIso = new Date().toISOString();
+  const defaultMembers = getDefaultFamilyMembers(DEFAULT_FAMILY_ID);
+
+  if (!isTauriRuntime()) {
+    // Fallback cho trình duyệt
+    try {
+      const famsRaw = localStorage.getItem(LOCAL_FAMILIES_FALLBACK_KEY);
+      const fams: FamilySpace[] = famsRaw ? JSON.parse(famsRaw) : [];
+      if (!fams.some((f) => f.id === DEFAULT_FAMILY_ID)) {
+        fams.push({
+          id: DEFAULT_FAMILY_ID,
+          name: DEFAULT_FAMILY_NAME,
+          inviteCode: DEFAULT_FAMILY_INVITE_CODE,
+          syncUrl: DEFAULT_GOOGLE_DRIVE_URL,
+          createdAt: nowIso,
+        });
+        localStorage.setItem(LOCAL_FAMILIES_FALLBACK_KEY, JSON.stringify(fams));
+      }
+
+      const memsRaw = localStorage.getItem(LOCAL_MEMBERS_FALLBACK_KEY);
+      const mems: FamilyMember[] = memsRaw ? JSON.parse(memsRaw) : [];
+      for (const dm of defaultMembers) {
+        if (!mems.some((m) => m.familyId === DEFAULT_FAMILY_ID && m.id === dm.id)) {
+          mems.push({ ...dm, createdAt: nowIso });
+        }
+      }
+      localStorage.setItem(LOCAL_MEMBERS_FALLBACK_KEY, JSON.stringify(mems));
+
+      const accsRaw = localStorage.getItem(LOCAL_ACCOUNTS_FALLBACK_KEY);
+      const accs: Array<AuthAccount & { usernameNorm: string; passwordHash: string }> = accsRaw
+        ? JSON.parse(accsRaw)
+        : [];
+      for (const spec of SEEDED_ACCOUNTS) {
+        const norm = normalizeUsername(spec.username);
+        if (!accs.some((a) => a.usernameNorm === norm)) {
+          const passwordHash = await hashPassword(spec.defaultPassword, spec.username);
+          accs.push({
+            id: spec.id,
+            usernameNorm: norm,
+            username: spec.username,
+            passwordHash,
+            displayName: spec.displayName,
+            familyId: spec.familyId,
+            memberId: spec.memberId,
+            createdAt: nowIso,
+          });
+        }
+      }
+      localStorage.setItem(LOCAL_ACCOUNTS_FALLBACK_KEY, JSON.stringify(accs));
+    } catch (err) {
+      console.warn('[Auth] Browser seed warning:', err);
+    }
+    return;
+  }
+
+  const database = await getDb();
+
+  // 1. Seed gia đình mặc định
+  await database.execute(
+    `INSERT OR IGNORE INTO families (id, name, invite_code, sync_url, created_at, updated_at)
+     VALUES (?, ?, ?, ?, datetime('now'), datetime('now'))`,
+    [DEFAULT_FAMILY_ID, DEFAULT_FAMILY_NAME, DEFAULT_FAMILY_INVITE_CODE, DEFAULT_GOOGLE_DRIVE_URL]
+  );
+
+  // 2. Seed 2 thành viên T và L từ profiles.json
+  for (const dm of defaultMembers) {
+    await database.execute(
+      `INSERT OR IGNORE INTO family_members
+       (id, family_id, slot_key, name, gender, solar_birth_date, birth_time_index, avatar, role, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`,
+      [
+        dm.id,
+        DEFAULT_FAMILY_ID,
+        dm.slotKey,
+        dm.name,
+        dm.gender,
+        dm.solarBirthDate,
+        dm.birthTimeIndex,
+        dm.avatar,
+        dm.role,
+      ]
+    );
+  }
+
+  // 3. Seed 2 tài khoản mặc định: Four (T) và Nyra (L)
+  for (const spec of SEEDED_ACCOUNTS) {
+    const norm = normalizeUsername(spec.username);
+    const passwordHash = await hashPassword(spec.defaultPassword, spec.username);
+    await database.execute(
+      `INSERT OR IGNORE INTO auth_accounts
+       (id, username_norm, username, password_hash, display_name, family_id, member_id, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))`,
+      [
+        spec.id,
+        norm,
+        spec.username,
+        passwordHash,
+        spec.displayName,
+        spec.familyId,
+        spec.memberId,
+      ]
+    );
+  }
+}
+
+/** Lấy danh sách thành viên của một gia đình (tối đa 5 người) */
+export async function getFamilyMembersByFamilyId(
+  familyId: string = DEFAULT_FAMILY_ID
+): Promise<FamilyMember[]> {
+  if (!isTauriRuntime()) {
+    try {
+      const raw = localStorage.getItem(LOCAL_MEMBERS_FALLBACK_KEY);
+      const all: FamilyMember[] = raw ? JSON.parse(raw) : [];
+      const filtered = all.filter((m) => m.familyId === familyId);
+      return filtered.length > 0 ? filtered.slice(0, MAX_FAMILY_MEMBERS) : getDefaultFamilyMembers(familyId);
+    } catch {
+      return getDefaultFamilyMembers(familyId);
+    }
+  }
+
+  try {
+    const database = await getDb();
+    const rows = await database.select<FamilyMemberRow[]>(
+      `SELECT * FROM family_members WHERE family_id = ? ORDER BY created_at ASC`,
+      [familyId]
+    );
+    if (rows.length === 0) {
+      return getDefaultFamilyMembers(familyId);
+    }
+    // Đảm bảo thứ tự ưu tiên T -> L -> các thành viên tiếp theo
+    const mapped = rows.map(mapRowToFamilyMember);
+    mapped.sort((a, b) => {
+      const order = (id: string) => (id === 'T' ? 0 : id === 'L' ? 1 : 2);
+      return order(a.id) - order(b.id);
+    });
+    return mapped.slice(0, MAX_FAMILY_MEMBERS);
+  } catch (err) {
+    console.error('[Auth] Failed to load family members:', err);
+    return getDefaultFamilyMembers(familyId);
+  }
+}
+
+/** Lấy thông tin Không gian Gia đình theo ID */
+export async function getFamilyById(familyId: string = DEFAULT_FAMILY_ID): Promise<FamilySpace> {
+  const fallback: FamilySpace = {
+    id: DEFAULT_FAMILY_ID,
+    name: DEFAULT_FAMILY_NAME,
+    inviteCode: DEFAULT_FAMILY_INVITE_CODE,
+    syncUrl: DEFAULT_GOOGLE_DRIVE_URL,
+    createdAt: new Date().toISOString(),
+  };
+
+  if (!isTauriRuntime()) {
+    try {
+      const raw = localStorage.getItem(LOCAL_FAMILIES_FALLBACK_KEY);
+      const list: FamilySpace[] = raw ? JSON.parse(raw) : [];
+      return list.find((f) => f.id === familyId) || fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  try {
+    const database = await getDb();
+    const rows = await database.select<FamilyRow[]>(
+      'SELECT * FROM families WHERE id = ? LIMIT 1',
+      [familyId]
+    );
+    if (rows.length > 0) {
+      return {
+        id: rows[0].id,
+        name: rows[0].name,
+        inviteCode: rows[0].invite_code,
+        syncUrl: rows[0].sync_url,
+        createdAt: rows[0].created_at,
+        updatedAt: rows[0].updated_at,
+      };
+    }
+  } catch (err) {
+    console.error('[Auth] Failed to get family by id:', err);
+  }
+  return fallback;
+}
+
+/** Lưu phiên đăng nhập và nạp danh sách thành viên gia đình vào ProfileStore */
+async function activateAuthSession(session: AuthSession): Promise<AuthSession> {
+  cachedAuthSession = session;
+  const members = await getFamilyMembersByFamilyId(session.familyId);
+  setActiveFamilyMembers(members);
+
+  try {
+    sessionStorage.setItem(AUTH_SESSION_TEMP_KEY, JSON.stringify(session));
+    if (session.rememberMe) {
+      localStorage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify(session));
+    } else {
+      localStorage.removeItem(AUTH_SESSION_STORAGE_KEY);
+    }
+  } catch {
+    // ignore
+  }
+
+  if (isTauriRuntime()) {
+    try {
+      const database = await getDb();
+      if (session.rememberMe) {
+        await database.execute(
+          `INSERT INTO auth_session
+           (id, account_id, username, display_name, family_id, family_name, invite_code, member_id, mapped_person_id, remember_me, logged_in_at)
+           VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+           ON CONFLICT(id) DO UPDATE SET
+             account_id = excluded.account_id,
+             username = excluded.username,
+             display_name = excluded.display_name,
+             family_id = excluded.family_id,
+             family_name = excluded.family_name,
+             invite_code = excluded.invite_code,
+             member_id = excluded.member_id,
+             mapped_person_id = excluded.mapped_person_id,
+             remember_me = excluded.remember_me,
+             logged_in_at = excluded.logged_in_at`,
+          [
+            session.accountId,
+            session.username,
+            session.displayName,
+            session.familyId,
+            session.familyName,
+            session.inviteCode,
+            session.memberId,
+            session.mappedPersonId,
+            session.loggedInAt,
+          ]
+        );
+      } else {
+        await database.execute('DELETE FROM auth_session WHERE id = 1');
+      }
+    } catch (err) {
+      console.warn('[Auth] Save session to SQLite warning:', err);
+    }
+  }
+
+  return session;
+}
+
+/**
+ * Đọc phiên đăng nhập hiện tại khi mở phần mềm.
+ * Tự động nạp lại danh sách thành viên gia đình vào ProfileStore nếu đã đăng nhập.
+ */
+export async function getCurrentAuthSession(): Promise<AuthSession | null> {
+  if (cachedAuthSession) {
+    return cachedAuthSession;
+  }
+
+  // 1. Kiểm tra session tạm trong phiên mở app hiện tại
+  try {
+    const tempRaw = sessionStorage.getItem(AUTH_SESSION_TEMP_KEY);
+    if (tempRaw) {
+      const parsed = JSON.parse(tempRaw) as AuthSession;
+      if (parsed && parsed.accountId) {
+        cachedAuthSession = parsed;
+        const members = await getFamilyMembersByFamilyId(parsed.familyId);
+        setActiveFamilyMembers(members);
+        return parsed;
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  // 2. Kiểm tra phiên lưu tự động ("Nhớ tui") trong SQLite
+  if (isTauriRuntime()) {
+    try {
+      const database = await getDb();
+      const rows = await database.select<AuthSessionRow[]>(
+        'SELECT * FROM auth_session WHERE id = 1 LIMIT 1'
+      );
+      if (rows.length > 0 && rows[0].remember_me === 1) {
+        const r = rows[0];
+        const session: AuthSession = {
+          accountId: r.account_id,
+          username: r.username,
+          displayName: r.display_name,
+          familyId: r.family_id,
+          familyName: r.family_name,
+          inviteCode: r.invite_code,
+          memberId: r.member_id,
+          mappedPersonId: (r.mapped_person_id === 'L' ? 'L' : 'T') as PersonId,
+          rememberMe: true,
+          loggedInAt: r.logged_in_at,
+        };
+        cachedAuthSession = session;
+        const members = await getFamilyMembersByFamilyId(session.familyId);
+        setActiveFamilyMembers(members);
+        return session;
+      }
+    } catch (err) {
+      console.warn('[Auth] Read SQLite session warning:', err);
+    }
+  }
+
+  // 3. Fallback localStorage
+  try {
+    const localRaw = localStorage.getItem(AUTH_SESSION_STORAGE_KEY);
+    if (localRaw) {
+      const parsed = JSON.parse(localRaw) as AuthSession;
+      if (parsed && parsed.accountId && parsed.rememberMe) {
+        cachedAuthSession = parsed;
+        const members = await getFamilyMembersByFamilyId(parsed.familyId);
+        setActiveFamilyMembers(members);
+        return parsed;
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  return null;
+}
+
+/** Đăng xuất khỏi phiên hiện tại */
+export async function logoutAuthSession(): Promise<void> {
+  cachedAuthSession = null;
+  try {
+    sessionStorage.removeItem(AUTH_SESSION_TEMP_KEY);
+    localStorage.removeItem(AUTH_SESSION_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+  if (isTauriRuntime()) {
+    try {
+      const database = await getDb();
+      await database.execute('DELETE FROM auth_session WHERE id = 1');
+    } catch {
+      // ignore
+    }
+  }
+  setActiveFamilyMembers(getDefaultFamilyMembers(DEFAULT_FAMILY_ID));
+}
+
+/**
+ * Đăng nhập bằng Tên đăng nhập & Mật khẩu (hỗ trợ cả Local SQLite và Supabase Cloud).
+ */
+export async function loginWithCredentials(
+  usernameInput: string,
+  passwordInput: string,
+  rememberMe: boolean
+): Promise<AuthSession> {
+  await seedDefaultFamilyAndAccounts();
+
+  const usernameTrimmed = (usernameInput || '').trim();
+  const norm = normalizeUsername(usernameTrimmed);
+  if (!norm || !passwordInput) {
+    throw new Error('Vui lòng nhập đầy đủ Tên đăng nhập và Mật khẩu.');
+  }
+
+  let accountRow: AuthAccountRow | null = null;
+
+  if (isTauriRuntime()) {
+    const database = await getDb();
+    const rows = await database.select<AuthAccountRow[]>(
+      'SELECT * FROM auth_accounts WHERE username_norm = ? LIMIT 1',
+      [norm]
+    );
+    if (rows.length > 0) {
+      accountRow = rows[0];
+    }
+  } else {
+    try {
+      const raw = localStorage.getItem(LOCAL_ACCOUNTS_FALLBACK_KEY);
+      const list: any[] = raw ? JSON.parse(raw) : [];
+      const found = list.find((a) => a.usernameNorm === norm);
+      if (found) {
+        accountRow = {
+          id: found.id,
+          username_norm: found.usernameNorm,
+          username: found.username,
+          password_hash: found.passwordHash,
+          display_name: found.displayName,
+          family_id: found.familyId,
+          member_id: found.memberId,
+          created_at: found.createdAt,
+        };
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  // Nếu chưa có trên máy cục bộ, thử tìm trên Supabase Cloud (Phương án A)
+  if (!accountRow) {
+    const remote = await fetchAccountFromSupabase(usernameTrimmed);
+    if (remote) {
+      const candidateHash = await hashPassword(passwordInput, remote.account.username);
+      if (candidateHash !== remote.account.passwordHash) {
+        throw new Error('Mật khẩu không chính xác.');
+      }
+      await persistFamilyAndAccountLocally(remote.family, remote.members, remote.account);
+      accountRow = {
+        id: remote.account.id,
+        username_norm: normalizeUsername(remote.account.username),
+        username: remote.account.username,
+        password_hash: remote.account.passwordHash,
+        display_name: remote.account.displayName,
+        family_id: remote.account.familyId,
+        member_id: remote.account.memberId,
+        created_at: remote.account.createdAt,
+      };
+    }
+  }
+
+  if (!accountRow) {
+    throw new Error('Tài khoản không tồn tại. Hãy kiểm tra lại tên đăng nhập (VD: Four hoặc Nyra).');
+  }
+
+  const inputHash = await hashPassword(passwordInput, accountRow.username);
+  if (inputHash !== accountRow.password_hash) {
+    throw new Error('Mật khẩu không chính xác.');
+  }
+
+  const family = await getFamilyById(accountRow.family_id);
+  const members = await getFamilyMembersByFamilyId(accountRow.family_id);
+  const member =
+    members.find((m) => m.id === accountRow!.member_id) ||
+    members[0] || {
+      ...DEFAULT_PROFILES.T,
+      familyId: family.id,
+      slotKey: 'T',
+      role: 'owner' as FamilyMemberRole,
+    };
+
+  const mappedPersonId = resolveMemberPersonSlot(member.id, member.role, member.slotKey);
+
+  const session: AuthSession = {
+    accountId: accountRow.id,
+    username: accountRow.username,
+    displayName: member.name || accountRow.display_name,
+    familyId: family.id,
+    familyName: family.name,
+    inviteCode: family.inviteCode,
+    memberId: member.id,
+    mappedPersonId,
+    rememberMe,
+    loggedInAt: new Date().toISOString(),
+  };
+
+  if (rememberMe) {
+    saveRememberedAccount({
+      username: accountRow.username,
+      password: passwordInput,
+      displayName: member.name || accountRow.display_name,
+      avatar: member.avatar || '🐉',
+      familyName: family.name,
+      memberId: member.id,
+      lastUsedAt: session.loggedInAt,
+    });
+  } else {
+    removeRememberedAccount(accountRow.username);
+  }
+
+  // Đồng bộ ngầm thông tin gia đình lên Supabase nếu đã bật Phương án A
+  void syncAuthBundleToSupabase({
+    family,
+    members,
+    account: {
+      id: accountRow.id,
+      username: accountRow.username,
+      displayName: accountRow.display_name,
+      familyId: accountRow.family_id,
+      memberId: accountRow.member_id,
+      createdAt: accountRow.created_at,
+      passwordHash: accountRow.password_hash,
+    },
+  });
+
+  return activateAuthSession(session);
+}
+
+/** Lưu thông tin Gia đình + Thành viên + Tài khoản vào SQLite cục bộ */
+async function persistFamilyAndAccountLocally(
+  family: FamilySpace,
+  members: FamilyMember[],
+  account?: AuthAccount & { passwordHash: string }
+): Promise<void> {
+  if (!isTauriRuntime()) {
+    try {
+      const famsRaw = localStorage.getItem(LOCAL_FAMILIES_FALLBACK_KEY);
+      const fams: FamilySpace[] = famsRaw ? JSON.parse(famsRaw) : [];
+      const fIdx = fams.findIndex((f) => f.id === family.id);
+      if (fIdx >= 0) fams[fIdx] = family;
+      else fams.push(family);
+      localStorage.setItem(LOCAL_FAMILIES_FALLBACK_KEY, JSON.stringify(fams));
+
+      const memsRaw = localStorage.getItem(LOCAL_MEMBERS_FALLBACK_KEY);
+      const mems: FamilyMember[] = (memsRaw ? JSON.parse(memsRaw) : []).filter(
+        (m: FamilyMember) => m.familyId !== family.id
+      );
+      mems.push(...members.slice(0, MAX_FAMILY_MEMBERS));
+      localStorage.setItem(LOCAL_MEMBERS_FALLBACK_KEY, JSON.stringify(mems));
+
+      if (account) {
+        const accsRaw = localStorage.getItem(LOCAL_ACCOUNTS_FALLBACK_KEY);
+        const accs: any[] = accsRaw ? JSON.parse(accsRaw) : [];
+        const norm = normalizeUsername(account.username);
+        const aIdx = accs.findIndex((a) => a.usernameNorm === norm);
+        const item = { ...account, usernameNorm: norm };
+        if (aIdx >= 0) accs[aIdx] = item;
+        else accs.push(item);
+        localStorage.setItem(LOCAL_ACCOUNTS_FALLBACK_KEY, JSON.stringify(accs));
+      }
+    } catch {
+      // ignore
+    }
+    return;
+  }
+
+  const database = await getDb();
+  await database.execute(
+    `INSERT INTO families (id, name, invite_code, sync_url, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, datetime('now'))
+     ON CONFLICT(id) DO UPDATE SET
+       name = excluded.name,
+       invite_code = excluded.invite_code,
+       sync_url = excluded.sync_url,
+       updated_at = datetime('now')`,
+    [family.id, family.name, family.inviteCode, family.syncUrl || '', family.createdAt]
+  );
+
+  for (const m of members.slice(0, MAX_FAMILY_MEMBERS)) {
+    await database.execute(
+      `INSERT INTO family_members
+       (id, family_id, slot_key, name, gender, solar_birth_date, birth_time_index, avatar, role, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+       ON CONFLICT(family_id, id) DO UPDATE SET
+         slot_key = excluded.slot_key,
+         name = excluded.name,
+         gender = excluded.gender,
+         solar_birth_date = excluded.solar_birth_date,
+         birth_time_index = excluded.birth_time_index,
+         avatar = excluded.avatar,
+         role = excluded.role`,
+      [
+        m.id,
+        family.id,
+        m.slotKey,
+        m.name,
+        m.gender,
+        m.solarBirthDate,
+        m.birthTimeIndex,
+        m.avatar,
+        m.role,
+      ]
+    );
+  }
+
+  if (account) {
+    await database.execute(
+      `INSERT INTO auth_accounts
+       (id, username_norm, username, password_hash, display_name, family_id, member_id, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(username_norm) DO UPDATE SET
+         username = excluded.username,
+         password_hash = excluded.password_hash,
+         display_name = excluded.display_name,
+         family_id = excluded.family_id,
+         member_id = excluded.member_id`,
+      [
+        account.id,
+        normalizeUsername(account.username),
+        account.username,
+        account.passwordHash,
+        account.displayName,
+        account.familyId,
+        account.memberId,
+        account.createdAt,
+      ]
+    );
+  }
+}
+
+/**
+ * Tạo Không gian Cặp đôi / Gia đình mới kèm tài khoản đăng nhập.
+ */
+export async function registerNewFamilyAndAccount(params: {
+  familyName: string;
+  username: string;
+  password: string;
+  memberName: string;
+  gender: '男' | '女';
+  solarBirthDate: string;
+  birthTimeIndex: number;
+  avatar: string;
+  partnerName?: string;
+  partnerGender?: '男' | '女';
+  partnerBirthDate?: string;
+  partnerBirthTimeIndex?: number;
+  partnerAvatar?: string;
+  rememberMe: boolean;
+}): Promise<AuthSession> {
+  await seedDefaultFamilyAndAccounts();
+
+  const username = params.username.trim();
+  const norm = normalizeUsername(username);
+  if (username.length < 2) {
+    throw new Error('Tên đăng nhập phải có ít nhất 2 ký tự.');
+  }
+  if (!params.password || params.password.length < 4) {
+    throw new Error('Mật khẩu phải có ít nhất 4 ký tự.');
+  }
+  if (!validateSolarBirthDate(params.solarBirthDate)) {
+    throw new Error('Ngày sinh Dương lịch không hợp lệ (định dạng chuẩn: dd/mm/yyyy, VD: 05/01/2000).');
+  }
+
+  // Kiểm tra trùng tên đăng nhập
+  if (isTauriRuntime()) {
+    const database = await getDb();
+    const existing = await database.select<{ id: string }[]>(
+      'SELECT id FROM auth_accounts WHERE username_norm = ? LIMIT 1',
+      [norm]
+    );
+    if (existing.length > 0) {
+      throw new Error(`Tên đăng nhập "${username}" đã được sử dụng.`);
+    }
+  }
+
+  const nowIso = new Date().toISOString();
+  const familyId = `fam_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const inviteCode = generateInviteCode();
+  const family: FamilySpace = {
+    id: familyId,
+    name: params.familyName.trim() || `Gia đình ${params.memberName.trim()}`,
+    inviteCode,
+    syncUrl: '',
+    createdAt: nowIso,
+  };
+
+  const memberT: FamilyMember = {
+    id: 'T',
+    familyId,
+    slotKey: 'T',
+    name: params.memberName.trim() || username,
+    gender: params.gender,
+    solarBirthDate: normalizeSolarBirthDate(params.solarBirthDate),
+    birthTimeIndex: params.birthTimeIndex,
+    avatar: params.avatar || '🐉',
+    role: 'owner',
+    createdAt: nowIso,
+  };
+
+  const partnerValid =
+    params.partnerName &&
+    params.partnerName.trim() &&
+    params.partnerBirthDate &&
+    validateSolarBirthDate(params.partnerBirthDate);
+
+  const memberL: FamilyMember = {
+    id: 'L',
+    familyId,
+    slotKey: 'L',
+    name: partnerValid ? params.partnerName!.trim() : 'Bạn Đời',
+    gender: params.partnerGender || (params.gender === '男' ? '女' : '男'),
+    solarBirthDate: partnerValid
+      ? normalizeSolarBirthDate(params.partnerBirthDate!)
+      : DEFAULT_PROFILES.L.solarBirthDate,
+    birthTimeIndex:
+      typeof params.partnerBirthTimeIndex === 'number' ? params.partnerBirthTimeIndex : 6,
+    avatar: params.partnerAvatar || '🦋',
+    role: 'partner',
+    createdAt: nowIso,
+  };
+
+  const passwordHash = await hashPassword(params.password, username);
+  const account: AuthAccount & { passwordHash: string } = {
+    id: `acc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    username,
+    passwordHash,
+    displayName: memberT.name,
+    familyId,
+    memberId: 'T',
+    createdAt: nowIso,
+  };
+
+  await persistFamilyAndAccountLocally(family, [memberT, memberL], account);
+  void syncAuthBundleToSupabase({ family, members: [memberT, memberL], account });
+
+  return loginWithCredentials(username, params.password, params.rememberMe);
+}
+
+/**
+ * Tham gia vào một Gia đình đã có bằng Mã Mời (Invite Code), kiểm tra giới hạn tối đa 5 thành viên.
+ */
+export async function joinFamilyWithInviteCode(params: {
+  inviteCode: string;
+  username: string;
+  password: string;
+  memberName: string;
+  gender: '男' | '女';
+  solarBirthDate: string;
+  birthTimeIndex: number;
+  avatar: string;
+  rememberMe: boolean;
+}): Promise<AuthSession> {
+  await seedDefaultFamilyAndAccounts();
+
+  const code = params.inviteCode.trim().toUpperCase();
+  const username = params.username.trim();
+  const norm = normalizeUsername(username);
+  if (!code) throw new Error('Vui lòng nhập Mã Gia Đình (VD: TL2000).');
+  if (username.length < 2) throw new Error('Tên đăng nhập phải có ít nhất 2 ký tự.');
+  if (!params.password || params.password.length < 4) {
+    throw new Error('Mật khẩu phải có ít nhất 4 ký tự.');
+  }
+  if (!validateSolarBirthDate(params.solarBirthDate)) {
+    throw new Error('Ngày sinh Dương lịch không hợp lệ (dd/mm/yyyy).');
+  }
+
+  let targetFamily: FamilySpace | null = null;
+  let existingMembers: FamilyMember[] = [];
+
+  if (isTauriRuntime()) {
+    const database = await getDb();
+    const accCheck = await database.select<{ id: string }[]>(
+      'SELECT id FROM auth_accounts WHERE username_norm = ? LIMIT 1',
+      [norm]
+    );
+    if (accCheck.length > 0) {
+      throw new Error(`Tên đăng nhập "${username}" đã tồn tại.`);
+    }
+
+    const famRows = await database.select<FamilyRow[]>(
+      'SELECT * FROM families WHERE UPPER(invite_code) = ? LIMIT 1',
+      [code]
+    );
+    if (famRows.length > 0) {
+      targetFamily = {
+        id: famRows[0].id,
+        name: famRows[0].name,
+        inviteCode: famRows[0].invite_code,
+        syncUrl: famRows[0].sync_url,
+        createdAt: famRows[0].created_at,
+      };
+      existingMembers = await getFamilyMembersByFamilyId(targetFamily.id);
+    }
+  }
+
+  if (!targetFamily) {
+    const remote = await fetchFamilyByInviteCodeFromSupabase(code);
+    if (remote) {
+      targetFamily = remote.family;
+      existingMembers = remote.members;
+    }
+  }
+
+  if (!targetFamily) {
+    throw new Error(`Không tìm thấy Gia đình có mã mời "${code}".`);
+  }
+
+  if (existingMembers.length >= MAX_FAMILY_MEMBERS) {
+    throw new Error(
+      `Gia đình "${targetFamily.name}" đã đủ tối đa ${MAX_FAMILY_MEMBERS} thành viên.`
+    );
+  }
+
+  const nextIndex = existingMembers.length + 1;
+  const newMemberId =
+    !existingMembers.some((m) => m.id === 'L')
+      ? 'L'
+      : `M${nextIndex}_${Math.random().toString(36).slice(2, 4).toUpperCase()}`;
+
+  const newMember: FamilyMember = {
+    id: newMemberId,
+    familyId: targetFamily.id,
+    slotKey: newMemberId === 'L' ? 'L' : nextIndex % 2 === 0 ? 'L' : 'T',
+    name: params.memberName.trim() || username,
+    gender: params.gender,
+    solarBirthDate: normalizeSolarBirthDate(params.solarBirthDate),
+    birthTimeIndex: params.birthTimeIndex,
+    avatar: params.avatar || '🌟',
+    role: newMemberId === 'L' ? 'partner' : 'member',
+    createdAt: new Date().toISOString(),
+  };
+
+  const passwordHash = await hashPassword(params.password, username);
+  const account: AuthAccount & { passwordHash: string } = {
+    id: `acc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    username,
+    passwordHash,
+    displayName: newMember.name,
+    familyId: targetFamily.id,
+    memberId: newMember.id,
+    createdAt: new Date().toISOString(),
+  };
+
+  const updatedMembers = [...existingMembers, newMember].slice(0, MAX_FAMILY_MEMBERS);
+  await persistFamilyAndAccountLocally(targetFamily, updatedMembers, account);
+  void syncAuthBundleToSupabase({ family: targetFamily, members: updatedMembers, account });
+
+  return loginWithCredentials(username, params.password, params.rememberMe);
+}
+
+/**
+ * Thêm hoặc cập nhật một thành viên trong gia đình hiện tại (tối đa 5 thành viên).
+ * Có thể tạo kèm tài khoản đăng nhập riêng cho thành viên đó.
+ */
+export async function upsertFamilyMemberInDb(params: {
+  familyId: string;
+  memberId?: string;
+  name: string;
+  gender: '男' | '女';
+  solarBirthDate: string;
+  birthTimeIndex: number;
+  avatar: string;
+  role?: FamilyMemberRole;
+  slotKey?: 'T' | 'L';
+  username?: string;
+  password?: string;
+}): Promise<FamilyMember[]> {
+  if (!params.name.trim()) {
+    throw new Error('Vui lòng nhập tên thành viên.');
+  }
+  if (!validateSolarBirthDate(params.solarBirthDate)) {
+    throw new Error('Ngày sinh Dương lịch không hợp lệ (định dạng chuẩn: dd/mm/yyyy).');
+  }
+
+  const family = await getFamilyById(params.familyId);
+  const current = await getFamilyMembersByFamilyId(params.familyId);
+  const existingIdx = params.memberId
+    ? current.findIndex((m) => m.id === params.memberId)
+    : -1;
+
+  if (existingIdx < 0 && current.length >= MAX_FAMILY_MEMBERS) {
+    throw new Error(`Gia đình chỉ được phép có tối đa ${MAX_FAMILY_MEMBERS} thành viên.`);
+  }
+
+  const usedIds = new Set(current.map((m) => m.id));
+  let targetId = params.memberId || '';
+  if (!targetId) {
+    for (const candidate of ['T', 'L', 'M3', 'M4', 'M5']) {
+      if (!usedIds.has(candidate)) {
+        targetId = candidate;
+        break;
+      }
+    }
+    if (!targetId) {
+      targetId = `M_${Date.now().toString(36).toUpperCase()}`;
+    }
+  }
+
+  const member: FamilyMember = {
+    id: targetId,
+    familyId: params.familyId,
+    slotKey:
+      params.slotKey ||
+      (targetId === 'L' ? 'L' : existingIdx >= 0 ? current[existingIdx].slotKey : 'T'),
+    name: params.name.trim(),
+    gender: params.gender,
+    solarBirthDate: normalizeSolarBirthDate(params.solarBirthDate),
+    birthTimeIndex: params.birthTimeIndex,
+    avatar: params.avatar || '🌟',
+    role:
+      params.role ||
+      (targetId === 'T' ? 'owner' : targetId === 'L' ? 'partner' : 'member'),
+    createdAt: existingIdx >= 0 ? current[existingIdx].createdAt : new Date().toISOString(),
+  };
+
+  const nextList = [...current];
+  if (existingIdx >= 0) {
+    nextList[existingIdx] = member;
+  } else {
+    nextList.push(member);
+  }
+
+  let optionalAccount: (AuthAccount & { passwordHash: string }) | undefined;
+  if (params.username && params.username.trim() && params.password && params.password.trim()) {
+    const uname = params.username.trim();
+    const passwordHash = await hashPassword(params.password, uname);
+    optionalAccount = {
+      id: `acc_${params.familyId}_${targetId.toLowerCase()}`,
+      username: uname,
+      passwordHash,
+      displayName: member.name,
+      familyId: params.familyId,
+      memberId: targetId,
+      createdAt: new Date().toISOString(),
+    };
+  }
+
+  await persistFamilyAndAccountLocally(family, nextList, optionalAccount);
+  setActiveFamilyMembers(nextList);
+
+  if (cachedAuthSession && cachedAuthSession.memberId === targetId) {
+    cachedAuthSession = {
+      ...cachedAuthSession,
+      displayName: member.name,
+    };
+  }
+
+  void syncAuthBundleToSupabase({
+    family,
+    members: nextList,
+    account: optionalAccount,
+  });
+
+  return nextList;
+}
+
+/** Xoá một thành viên phụ (M3, M4, M5) khỏi gia đình */
+export async function deleteFamilyMemberFromDb(
+  familyId: string,
+  memberId: string
+): Promise<FamilyMember[]> {
+  if (memberId === 'T' || memberId === 'L') {
+    throw new Error('Không thể xoá 2 thành viên trụ cột (T & L) của gia đình.');
+  }
+
+  const current = await getFamilyMembersByFamilyId(familyId);
+  const nextList = current.filter((m) => m.id !== memberId);
+
+  if (isTauriRuntime()) {
+    const database = await getDb();
+    await database.execute(
+      'DELETE FROM family_members WHERE family_id = ? AND id = ?',
+      [familyId, memberId]
+    );
+    await database.execute(
+      'DELETE FROM auth_accounts WHERE family_id = ? AND member_id = ?',
+      [familyId, memberId]
+    );
+  } else {
+    try {
+      const memsRaw = localStorage.getItem(LOCAL_MEMBERS_FALLBACK_KEY);
+      const mems: FamilyMember[] = (memsRaw ? JSON.parse(memsRaw) : []).filter(
+        (m: FamilyMember) => !(m.familyId === familyId && m.id === memberId)
+      );
+      localStorage.setItem(LOCAL_MEMBERS_FALLBACK_KEY, JSON.stringify(mems));
+    } catch {
+      // ignore
+    }
+  }
+
+  setActiveFamilyMembers(nextList);
+  const family = await getFamilyById(familyId);
+  void syncAuthBundleToSupabase({ family, members: nextList });
+  return nextList;
+}
+
+/** Đổi mật khẩu của tài khoản đang đăng nhập */
+export async function changeCurrentAccountPassword(
+  accountId: string,
+  oldPassword: string,
+  newPassword: string
+): Promise<void> {
+  if (!newPassword || newPassword.length < 4) {
+    throw new Error('Mật khẩu mới phải có ít nhất 4 ký tự.');
+  }
+
+  if (isTauriRuntime()) {
+    const database = await getDb();
+    const rows = await database.select<AuthAccountRow[]>(
+      'SELECT * FROM auth_accounts WHERE id = ? LIMIT 1',
+      [accountId]
+    );
+    if (rows.length === 0) throw new Error('Không tìm thấy tài khoản.');
+    const acc = rows[0];
+    const oldHash = await hashPassword(oldPassword, acc.username);
+    if (oldHash !== acc.password_hash) {
+      throw new Error('Mật khẩu hiện tại không đúng.');
+    }
+    const newHash = await hashPassword(newPassword, acc.username);
+    await database.execute(
+      'UPDATE auth_accounts SET password_hash = ? WHERE id = ?',
+      [newHash, accountId]
+    );
+
+    // Cập nhật mật khẩu trong danh sách "Nhớ tui" nếu có
+    const remembered = getRememberedAccounts().find(
+      (r) => normalizeUsername(r.username) === acc.username_norm
+    );
+    if (remembered) {
+      saveRememberedAccount({ ...remembered, password: newPassword });
+    }
+  }
+}
+
+// ============================================================================
+// Lịch Sử Trò Chuyện Chuyên Gia Tử Vi AI & Cache Nhật Vận AI (gemini-argon)
+// ============================================================================
+
+const LOCAL_AI_CHAT_FALLBACK_KEY = 'lnc4tl:ai_chat_messages_fallback_v1';
+const LOCAL_AI_DAILY_CACHE_KEY = 'lnc4tl:ai_daily_cache_fallback_v1';
+
+interface AiChatMessageRow {
+  id: number;
+  family_id: string;
+  member_id: string;
+  role: string;
+  content: string;
+  created_at: string;
+}
+
+/** Lấy lịch sử luận giải & hỏi đáp với Chuyên Gia Tử Vi AI của một thành viên */
+export async function getAiChatMessages(
+  familyId: string,
+  memberId: string
+): Promise<AiChatMessage[]> {
+  if (!isTauriRuntime()) {
+    try {
+      const raw = localStorage.getItem(LOCAL_AI_CHAT_FALLBACK_KEY);
+      const list: AiChatMessage[] = raw ? JSON.parse(raw) : [];
+      return list.filter((m) => m.familyId === familyId && m.memberId === memberId);
+    } catch {
+      return [];
+    }
+  }
+
+  try {
+    const database = await getDb();
+    const rows = await database.select<AiChatMessageRow[]>(
+      `SELECT * FROM ai_chat_messages
+       WHERE family_id = ? AND member_id = ?
+       ORDER BY id ASC
+       LIMIT 100`,
+      [familyId, memberId]
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      familyId: r.family_id,
+      memberId: r.member_id,
+      role: r.role === 'user' ? 'user' : 'assistant',
+      content: r.content,
+      createdAt: r.created_at,
+    }));
+  } catch (err) {
+    console.error('[DB] Failed to load ai_chat_messages:', err);
+    return [];
+  }
+}
+
+/** Thêm một tin nhắn mới vào lịch sử Chuyên Gia Tử Vi AI */
+export async function appendAiChatMessage(
+  familyId: string,
+  memberId: string,
+  role: 'user' | 'assistant',
+  content: string
+): Promise<AiChatMessage> {
+  const nowIso = new Date().toISOString();
+
+  if (!isTauriRuntime()) {
+    const item: AiChatMessage = {
+      id: Date.now(),
+      familyId,
+      memberId,
+      role,
+      content,
+      createdAt: nowIso,
+    };
+    try {
+      const raw = localStorage.getItem(LOCAL_AI_CHAT_FALLBACK_KEY);
+      const list: AiChatMessage[] = raw ? JSON.parse(raw) : [];
+      list.push(item);
+      localStorage.setItem(LOCAL_AI_CHAT_FALLBACK_KEY, JSON.stringify(list.slice(-200)));
+    } catch {
+      // ignore
+    }
+    return item;
+  }
+
+  const database = await getDb();
+  const res = await database.execute(
+    `INSERT INTO ai_chat_messages (family_id, member_id, role, content, created_at)
+     VALUES (?, ?, ?, ?, ?)`,
+    [familyId, memberId, role, content, nowIso]
+  );
+
+  return {
+    id: Number(res.lastInsertId || Date.now()),
+    familyId,
+    memberId,
+    role,
+    content,
+    createdAt: nowIso,
+  };
+}
+
+/** Xoá toàn bộ lịch sử trò chuyện Chuyên Gia Tử Vi AI của một thành viên để bấm độn lại từ đầu */
+export async function clearAiChatMessages(familyId: string, memberId: string): Promise<void> {
+  if (!isTauriRuntime()) {
+    try {
+      const raw = localStorage.getItem(LOCAL_AI_CHAT_FALLBACK_KEY);
+      const list: AiChatMessage[] = (raw ? JSON.parse(raw) : []).filter(
+        (m: AiChatMessage) => !(m.familyId === familyId && m.memberId === memberId)
+      );
+      localStorage.setItem(LOCAL_AI_CHAT_FALLBACK_KEY, JSON.stringify(list));
+    } catch {
+      // ignore
+    }
+    return;
+  }
+
+  try {
+    const database = await getDb();
+    await database.execute(
+      'DELETE FROM ai_chat_messages WHERE family_id = ? AND member_id = ?',
+      [familyId, memberId]
+    );
+  } catch (err) {
+    console.error('[DB] Failed to clear ai_chat_messages:', err);
+  }
+}
+
+/** Đọc bản cache Nhật Vận AI (theo ngày) từ SQLite */
+export async function getDailyAiCache(
+  familyId: string,
+  memberId: string,
+  solarDate: string
+): Promise<string | null> {
+  const key = `${familyId}:${memberId}:${solarDate}`;
+  if (!isTauriRuntime()) {
+    try {
+      const raw = localStorage.getItem(`${LOCAL_AI_DAILY_CACHE_KEY}:${key}`);
+      return raw || null;
+    } catch {
+      return null;
+    }
+  }
+
+  try {
+    const database = await getDb();
+    const rows = await database.select<{ content_json: string }[]>(
+      `SELECT content_json FROM ai_daily_cache
+       WHERE family_id = ? AND member_id = ? AND solar_date = ?
+       LIMIT 1`,
+      [familyId, memberId, solarDate]
+    );
+    return rows.length > 0 ? rows[0].content_json : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Lưu bản cache Nhật Vận AI (theo ngày) vào SQLite */
+export async function saveDailyAiCache(
+  familyId: string,
+  memberId: string,
+  solarDate: string,
+  contentJson: string
+): Promise<void> {
+  const key = `${familyId}:${memberId}:${solarDate}`;
+  if (!isTauriRuntime()) {
+    try {
+      localStorage.setItem(`${LOCAL_AI_DAILY_CACHE_KEY}:${key}`, contentJson);
+    } catch {
+      // ignore
+    }
+    return;
+  }
+
+  try {
+    const database = await getDb();
+    await database.execute(
+      `INSERT INTO ai_daily_cache (family_id, member_id, solar_date, content_json, created_at)
+       VALUES (?, ?, ?, ?, datetime('now'))
+       ON CONFLICT(family_id, member_id, solar_date)
+       DO UPDATE SET content_json = excluded.content_json, created_at = datetime('now')`,
+      [familyId, memberId, solarDate, contentJson]
+    );
+  } catch (err) {
+    console.warn('[DB] Failed to save daily AI cache:', err);
   }
 }

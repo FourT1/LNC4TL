@@ -4,11 +4,13 @@
 // theo từng tháng (tự động cập nhật khi sang tháng mới) và Nhật Vận hàng ngày.
 // ============================================================================
 
-import type { PersonId, DailyHoroscope, CoupleDayScore, LunarDateInfo } from '../core/types';
+import type { PersonId, DailyHoroscope, CoupleDayScore, LunarDateInfo, PersonProfile } from '../core/types';
 import { getLunarDateInfo } from '../core/calendar_engine';
-import { getDailyHoroscope } from '../core/tuvi_engine';
+import { getDailyHoroscope, getNatalChart } from '../core/tuvi_engine';
 import { scoreDayForCouple } from '../core/trach_cat_engine';
+import { callMasterGatewayCompletion } from '../core/ai_chat_service';
 import profilesData from './profiles.json';
+import { isDefaultTLProfile } from './profile_store';
 
 export interface AiReadingSection {
   /** Tiêu đề đầu mục (đồng bộ giữa T và L) */
@@ -180,6 +182,60 @@ export function buildNatalMonthlyReading(
   month: number = new Date().getMonth() + 1
 ): NatalAiReadingPayload {
   const periodKey = `${year}-${String(month).padStart(2, '0')}`;
+  const currentProfile = (personId === 'T' ? profilesData.T : profilesData.L) as PersonProfile;
+
+  // Nếu đang xem thành viên thứ 3, 4, 5 hoặc cặp đôi mới (khác ngày sinh gốc của T & L)
+  if (!isDefaultTLProfile(personId)) {
+    try {
+      const chart = getNatalChart(currentProfile);
+      const interp = chart.interpretation;
+      const personality = interp?.personality ?? [];
+      const careerFinance = [...(interp?.career ?? []), ...(interp?.finance ?? [])];
+      const love = interp?.love ?? [];
+      const lifestyle = interp?.lifestyle ?? [];
+      const monthlySection =
+        personId === 'T' ? buildMonthlySectionForT(year, month) : buildMonthlySectionForL(year, month);
+      return {
+        personId,
+        periodKey,
+        title: `Luận Giải Lá Số AI — ${currentProfile.name}`,
+        subtitle: `Sinh ngày ${currentProfile.solarBirthDate} • Mệnh chủ ${chart.soul} • Thân chủ ${chart.body} • ${chart.fiveElement}`,
+        sections: [
+          {
+            heading: '🔮 I. Tổng Quan Cách Cục & Khí Chất Bản Mệnh',
+            paragraphs:
+              personality.length > 0
+                ? personality.map((p) => `• ${p}`)
+                : [`• Bản mệnh ${chart.fiveElement}, Mệnh chủ ${chart.soul}, Thân chủ ${chart.body}.`],
+          },
+          {
+            heading: '💼 II. Công Danh, Sự Nghiệp & Tài Bạch',
+            paragraphs:
+              careerFinance.length > 0
+                ? careerFinance.map((p) => `• ${p}`)
+                : ['• Sự nghiệp và tài chính phát triển ổn định theo vận trình đại hạn.'],
+          },
+          {
+            heading: '💖 III. Tình Duyên & Cung Phu Thê',
+            paragraphs:
+              love.length > 0
+                ? love.map((p) => `• ${p}`)
+                : ['• Trọng tình nghĩa, hướng về sự hòa thuận và sẻ chia trong gia đạo.'],
+          },
+          {
+            heading: '🌿 IV. Sức Khỏe & Lời Khuyên Tu Dưỡng',
+            paragraphs:
+              lifestyle.length > 0
+                ? lifestyle.map((p) => `• ${p}`)
+                : ['• Giữ nhịp sinh hoạt điều độ, cân bằng giữa công việc và nghỉ ngơi.'],
+          },
+          monthlySection,
+        ],
+      };
+    } catch {
+      // Fallback xuống bên dưới nếu không tạo được lá số động
+    }
+  }
 
   if (personId === 'T') {
     return {
@@ -393,19 +449,19 @@ export function buildDailyAiReading(date: Date): DailyAiReadingResult {
     horoL = null;
   }
 
-  const overallEnergy = `Ngày ${lunarInfo.dayCanChi} (${lunarInfo.lunarDayName} ${lunarInfo.lunarMonthName}), Trực ${lunarInfo.zhi}, Sao ${lunarInfo.xiu} (${
-    lunarInfo.isHuangDao ? 'Ngày Hoàng Đạo — Cát khí hội tụ' : 'Ngày Hắc Đạo — Nên lấy tĩnh chế động'
-  }). Điểm hòa hợp vận khí trong ngày đạt ${coupleScore.combined.overall}/100.`;
+  const overallEnergy = `🧙‍♂️ Đại Sư Tử Vi bấm độn ngày ${lunarInfo.dayCanChi} (${lunarInfo.lunarDayName} ${lunarInfo.lunarMonthName}), Trực ${lunarInfo.zhi}, Sao ${lunarInfo.xiu} (${
+    lunarInfo.isHuangDao ? 'Hoàng Đạo Cát Khánh — Thiên thời địa lợi hội tụ' : 'Hắc Đạo — Bậc trí giả lấy tĩnh chế động'
+  }). Chỉ số hòa hợp thiên khí đạt ${coupleScore.combined.overall}/100.`;
 
   const readingT = summarizeDailyForPerson('T', lunarInfo, horoT, coupleScore.scoreT.overall);
   const readingL = summarizeDailyForPerson('L', lunarInfo, horoL, coupleScore.scoreL.overall);
 
   const coupleAdvice =
     coupleScore.combined.overall >= 75
-      ? 'Hôm nay năng lượng Mộc sinh Hỏa giữa hai bạn vô cùng hài hòa. Rất thích hợp để cùng bàn bạc kế hoạch chung, đi ăn tối hoặc chia sẻ những dự định quan trọng.'
+      ? 'Dưới góc nhìn phong thủy huyền không, hôm nay khí Mộc – Hỏa tương sinh đắc vị. Hai đương số rất thuận để bàn định đại sự, ký kết kế hoạch tài chính hoặc tích lũy vàng 9999.'
       : coupleScore.combined.overall >= 55
-      ? 'Nhịp sống hôm nay êm đềm; một lời hỏi han dịu dàng hay cùng nhau thưởng thức bữa tối ấm cúng sẽ giúp nhân đôi niềm vui cho cả hai.'
-      : 'Hôm nay mỗi người có thể bận rộn với nhịp công việc riêng; sự lắng nghe, khích lệ nhẹ nhàng vào cuối ngày (khung giờ 19h–21h) sẽ là liều thuốc gắn kết tuyệt vời nhất.';
+      ? 'Khí vận gia đạo hôm nay bình hòa, êm ấm; giữ chữ Hòa làm quý, buổi tối quây quần bên nhau sẽ kích hoạt mạnh mẽ cung Phúc Đức và Điền Trạch.'
+      : 'Hôm nay sao lưu biến chuyển nhanh, mỗi người nên giữ sự điềm đạm của bậc đại khí; nhường nhịn một câu vào giờ Dậu – Tuất (17h–21h) sẽ hóa giải mọi xung khắc nhỏ thành đại cát.';
 
   return {
     dateStr,
@@ -415,4 +471,67 @@ export function buildDailyAiReading(date: Date): DailyAiReadingResult {
     readingL,
     coupleAdvice,
   };
+}
+
+/**
+ * Tự động luận giải Nhật Vận theo ngày qua Chuyên Gia Tử Vi AI (gemini-argon Gateway)
+ * mà không cần người dùng đặt câu hỏi, có cache theo ngày.
+ */
+export async function fetchMasterDailyAiReading(date: Date): Promise<DailyAiReadingResult> {
+  const base = buildDailyAiReading(date);
+  const cacheStorageKey = `lnc4tl:master_daily_ai_v1:${base.dateStr}:${profilesData.T.name}:${profilesData.L.name}`;
+
+  try {
+    const cached = localStorage.getItem(cacheStorageKey);
+    if (cached) {
+      return JSON.parse(cached) as DailyAiReadingResult;
+    }
+  } catch {
+    // ignore
+  }
+
+  try {
+    const prompt = [
+      `Hãy tự động bấm độn Nhật Vận ngày ${base.dateStr} (Ngày ${base.dayCanChi}) cho 2 đương số:`,
+      `1. ${base.readingT.name} (${profilesData.T.solarBirthDate}) — Điểm ngày: ${base.readingT.score}/100. ${base.readingT.menhSummary}`,
+      `2. ${base.readingL.name} (${profilesData.L.solarBirthDate}) — Điểm ngày: ${base.readingL.score}/100. ${base.readingL.menhSummary}`,
+      `Trả về đúng định dạng JSON thuần (không bọc markdown) có các trường: {"overallEnergy":"...","workFinanceT":"...","emotionHealthT":"...","actionTipT":"...","workFinanceL":"...","emotionHealthL":"...","actionTipL":"...","coupleAdvice":"..."}`,
+    ].join('\n');
+
+    const res = await callMasterGatewayCompletion({
+      messages: [{ role: 'user', content: prompt }],
+    });
+
+    if (res.ok && res.content) {
+      const cleaned = res.content.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+      const parsed = JSON.parse(cleaned);
+      const upgraded: DailyAiReadingResult = {
+        ...base,
+        overallEnergy: parsed.overallEnergy || base.overallEnergy,
+        readingT: {
+          ...base.readingT,
+          workFinance: parsed.workFinanceT || base.readingT.workFinance,
+          emotionHealth: parsed.emotionHealthT || base.readingT.emotionHealth,
+          actionTip: parsed.actionTipT || base.readingT.actionTip,
+        },
+        readingL: {
+          ...base.readingL,
+          workFinance: parsed.workFinanceL || base.readingL.workFinance,
+          emotionHealth: parsed.emotionHealthL || base.readingL.emotionHealth,
+          actionTip: parsed.actionTipL || base.readingL.actionTip,
+        },
+        coupleAdvice: parsed.coupleAdvice || base.coupleAdvice,
+      };
+      try {
+        localStorage.setItem(cacheStorageKey, JSON.stringify(upgraded));
+      } catch {
+        // ignore
+      }
+      return upgraded;
+    }
+  } catch {
+    // Fallback mượt về bản luận tự động chuẩn của Đại Sư
+  }
+
+  return base;
 }

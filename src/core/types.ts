@@ -430,3 +430,134 @@ export interface WuxingRelation {
   relation: 'tương sinh' | 'tương khắc' | 'bình hòa';
   score: number;
 }
+
+// ---------------------------------------------------------------------------
+// Authentication, Family Space & Multi-Member Types (Tối đa 5 thành viên)
+// ---------------------------------------------------------------------------
+
+/** Vai trò thành viên trong cặp đôi / gia đình */
+export type FamilyMemberRole = 'owner' | 'partner' | 'member';
+
+/** Không gian Cặp đôi / Gia đình (tối đa 5 thành viên) */
+export interface FamilySpace {
+  id: string;
+  name: string;
+  inviteCode: string;
+  syncUrl?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+/** Hồ sơ một thành viên trong gia đình (kế thừa cấu trúc PersonProfile) */
+export interface FamilyMember {
+  /** Mã thành viên: 'T', 'L', hoặc 'M3', 'M4', 'M5'... */
+  id: string;
+  familyId: string;
+  /** Slot ánh xạ cho bộ tính cặp đôi ('T' | 'L') hoặc mã riêng */
+  slotKey: string;
+  name: string;
+  gender: '男' | '女';
+  /** Ngày sinh dương lịch 'dd/mm/yyyy' */
+  solarBirthDate: string;
+  /** Chỉ số giờ sinh (0-12) */
+  birthTimeIndex: number;
+  /** Emoji đại diện */
+  avatar: string;
+  role: FamilyMemberRole;
+  createdAt?: string;
+}
+
+/** Tài khoản đăng nhập gắn với một thành viên trong gia đình */
+export interface AuthAccount {
+  id: string;
+  username: string;
+  displayName: string;
+  familyId: string;
+  memberId: string;
+  createdAt: string;
+}
+
+/** Phiên đăng nhập hiện tại trên thiết bị (thay thế cơ chế MAC address) */
+export interface AuthSession {
+  accountId: string;
+  username: string;
+  displayName: string;
+  familyId: string;
+  familyName: string;
+  inviteCode: string;
+  /** Mã thành viên đang đăng nhập ('T' | 'L' | 'M3'...) */
+  memberId: string;
+  /** Slot đại diện chính trên engine ('T' | 'L') */
+  mappedPersonId: PersonId;
+  rememberMe: boolean;
+  loggedInAt: string;
+}
+
+/** Thông tin tài khoản đã lưu khi tích chọn "Nhớ tui" */
+export interface RememberedAccount {
+  username: string;
+  password?: string;
+  displayName: string;
+  avatar: string;
+  familyName: string;
+  memberId: string;
+  lastUsedAt: string;
+}
+
+/** Cấu hình kết nối Supabase Auth & Postgres (Phương án A) */
+export interface SupabaseAuthConfig {
+  url: string;
+  anonKey: string;
+  enabled: boolean;
+  lastSyncedAt?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Chuyên Gia Tử Vi AI & Proxy / Gateway Types (gemini-argon -> gemini-4-argon)
+// ---------------------------------------------------------------------------
+
+export type ArgonThinkingLevel = 'LOW' | 'MEDIUM' | 'HIGH';
+
+/** Các nguồn Gateway AI hỗ trợ chọn nhanh hoặc tự nhập */
+export type GatewayProviderPreset = '9router' | 'openrouter' | 'lnc_google' | 'custom';
+
+/** Cấu hình kết nối AI Proxy / Gateway cho Chuyên Gia Tử Vi AI */
+export interface AiGatewayConfig {
+  providerPreset?: GatewayProviderPreset;
+  gatewayUrl: string;
+  virtualKey: string;
+  model: string;
+  thinkingLevel: ArgonThinkingLevel;
+  systemPersona: string;
+}
+
+/** Một tin nhắn trong lịch sử luận giải & trò chuyện với Chuyên Gia Tử Vi AI */
+export interface AiChatMessage {
+  id: number;
+  familyId: string;
+  memberId: string;
+  role: 'user' | 'assistant';
+  content: string;
+  createdAt: string;
+}
+
+/** Thông tin một model trả về từ tài khoản Google qua Gateway (/v1/models) */
+export interface GatewayModelItem {
+  id: string;
+  displayName: string;
+  description?: string;
+}
+
+/** Trạng thái sức khỏe & tài khoản của LNC AI Gateway (/health) */
+export interface GatewayHealthStatus {
+  ok: boolean;
+  gateway?: string;
+  listen?: string;
+  defaultModel?: string;
+  mappedUpstreamModel?: string;
+  authConfigured?: boolean;
+  authMode?: string;
+  maskedKey?: string;
+  upstreamBaseUrl?: string;
+  error?: string;
+}

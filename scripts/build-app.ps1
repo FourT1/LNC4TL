@@ -53,6 +53,10 @@ try {
 }
 
 Step 5 'Chạy lại phần mềm'
+$gwStarter = Join-Path $root 'scripts\start-ai-gateway.ps1'
+if (Test-Path -LiteralPath $gwStarter) {
+  powershell -ExecutionPolicy Bypass -File $gwStarter
+}
 $exe = Join-Path $root 'src-tauri\target\release\lnc4tl.exe'
 if (-not (Test-Path -LiteralPath $exe)) { throw "Không tìm thấy $exe" }
 

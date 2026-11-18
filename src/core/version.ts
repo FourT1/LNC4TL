@@ -2,8 +2,8 @@
 // version.ts — Quản lý phiên bản phần mềm & Thông tin cập nhật (LNC4TL)
 // ============================================================================
 
-export const CURRENT_APP_VERSION = '0.1.0';
-export const CURRENT_BUILD_DATE = '24/10/2026';
+export const CURRENT_APP_VERSION = '0.2.0';
+export const CURRENT_BUILD_DATE = '18/11/2026';
 
 export interface AppVersionInfo {
   latestVersion: string;
