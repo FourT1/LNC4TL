@@ -1,42 +1,118 @@
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 
-use std::path::PathBuf;
+use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use tauri::Manager;
+
+static CURL_CFG_COUNTER: AtomicU64 = AtomicU64::new(1);
+
+/// Kiểm tra URL mở trình duyệt ngoài: chỉ cho phép http:// hoặc https://, chặn RCE qua rundll32 / file:// / SMB
+fn validate_external_url(url: &str) -> Result<String, String> {
+    let u = url.trim();
+    let ok_scheme = u.starts_with("https://") || u.starts_with("http://");
+    let has_forbidden = u.chars().any(|c| {
+        c.is_whitespace()
+            || c.is_control()
+            || matches!(c, '"' | '\'' | '`' | '$' | ';' | '|' | '&' | '<' | '>' | '\\')
+    });
+    if ok_scheme && !has_forbidden && u.len() < 2048 {
+        Ok(u.to_string())
+    } else {
+        Err("URL không hợp lệ: chỉ cho phép liên kết http:// hoặc https:// an toàn.".to_string())
+    }
+}
+
+/// Kiểm tra thư mục và tên file JSON đồng bộ: chặn Path Traversal (.., /, \) và chỉ cho phép đuôi .json
+fn validate_sync_path(dir_path: &str, file_name: &str) -> Result<(PathBuf, PathBuf), String> {
+    let dir_trim = dir_path.trim();
+    let name_trim = file_name.trim();
+    if dir_trim.is_empty() || dir_trim.chars().any(|c| c.is_control()) {
+        return Err("Đường dẫn thư mục đồng bộ không hợp lệ.".to_string());
+    }
+    let dir = PathBuf::from(dir_trim);
+    if dir.components().any(|c| matches!(c, Component::ParentDir)) {
+        return Err("Đường dẫn thư mục đồng bộ không được chứa '..'.".to_string());
+    }
+    let valid_name = !name_trim.is_empty()
+        && name_trim.len() <= 128
+        && name_trim.to_ascii_lowercase().ends_with(".json")
+        && !name_trim.contains("..")
+        && name_trim
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));
+    if !valid_name {
+        return Err("Tên file đồng bộ không hợp lệ (chỉ chấp nhận [A-Za-z0-9._-] và đuôi .json).".to_string());
+    }
+    let full = dir.join(name_trim);
+    Ok((dir, full))
+}
+
+/// File cấu hình tạm cho curl (-K) giúp ẩn hoàn toàn API Key khỏi tham số dòng lệnh Windows, tự xóa khi Drop
+struct TempCurlConfig {
+    path: PathBuf,
+}
+
+impl TempCurlConfig {
+    fn create(headers: &[String]) -> Result<Self, String> {
+        let seq = CURL_CFG_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let pid = std::process::id();
+        let file_name = format!("lnc4tl_curl_{}_{}.cfg", pid, seq);
+        let path = std::env::temp_dir().join(file_name);
+        let mut buf = String::new();
+        for h in headers {
+            let safe = h
+                .chars()
+                .filter(|c| !c.is_control() && *c != '"' && *c != '\\')
+                .collect::<String>();
+            if !safe.is_empty() {
+                buf.push_str(&format!("header = \"{}\"\n", safe));
+            }
+        }
+        std::fs::write(&path, buf.as_bytes())
+            .map_err(|e| format!("Không tạo được cấu hình bảo mật tạm cho HTTP: {}", e))?;
+        Ok(Self { path })
+    }
+}
+
+impl Drop for TempCurlConfig {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
 
 #[tauri::command]
 fn open_external_url(url: String) -> Result<(), String> {
+    let safe_url = validate_external_url(&url)?;
     #[cfg(target_os = "windows")]
     {
         std::process::Command::new("rundll32")
-            .args(["url.dll,FileProtocolHandler", &url])
+            .args(["url.dll,FileProtocolHandler", &safe_url])
             .spawn()
             .map_err(|e| e.to_string())?;
     }
     #[cfg(not(target_os = "windows"))]
     {
-        let _ = url;
+        let _ = safe_url;
     }
     Ok(())
 }
 
 #[tauri::command]
 fn write_sync_json(dir_path: String, file_name: String, content: String) -> Result<(), String> {
-    let mut path = PathBuf::from(&dir_path);
-    std::fs::create_dir_all(&path).map_err(|e| format!("Không thể tạo thư mục đồng bộ: {}", e))?;
-    path.push(&file_name);
-    std::fs::write(&path, content.as_bytes())
+    let (dir, full) = validate_sync_path(&dir_path, &file_name)?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Không thể tạo thư mục đồng bộ: {}", e))?;
+    std::fs::write(&full, content.as_bytes())
         .map_err(|e| format!("Không thể ghi file đồng bộ {}: {}", file_name, e))?;
     Ok(())
 }
 
 #[tauri::command]
 fn read_sync_json(dir_path: String, file_name: String) -> Result<Option<String>, String> {
-    let mut path = PathBuf::from(&dir_path);
-    path.push(&file_name);
-    if !path.exists() {
+    let (_dir, full) = validate_sync_path(&dir_path, &file_name)?;
+    if !full.exists() {
         return Ok(None);
     }
-    let content = std::fs::read_to_string(&path)
+    let content = std::fs::read_to_string(&full)
         .map_err(|e| format!("Không thể đọc file đồng bộ {}: {}", file_name, e))?;
     Ok(Some(content))
 }
@@ -49,7 +125,18 @@ fn fetch_news_feed(url: String) -> Result<String, String> {
         return Err("Nguồn tin không được phép".to_string());
     }
     let mut cmd = std::process::Command::new("curl.exe");
-    cmd.args(["-sL", "--max-time", "12", "-A", "Mozilla/5.0 LNC4TL", &url]);
+    cmd.args([
+        "-sL",
+        "--proto",
+        "=http,https",
+        "--proto-redir",
+        "=http,https",
+        "--max-time",
+        "12",
+        "-A",
+        "Mozilla/5.0 LNC4TL",
+        &url,
+    ]);
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
@@ -78,7 +165,18 @@ async fn fetch_gold_prices(query: String) -> Result<String, String> {
     };
     tauri::async_runtime::spawn_blocking(move || {
         let mut cmd = std::process::Command::new("curl.exe");
-        cmd.args(["-sL", "--max-time", "12", "-A", "Mozilla/5.0 LNC4TL", &url]);
+        cmd.args([
+            "-sL",
+            "--proto",
+            "=http,https",
+            "--proto-redir",
+            "=http,https",
+            "--max-time",
+            "12",
+            "-A",
+            "Mozilla/5.0 LNC4TL",
+            &url,
+        ]);
         #[cfg(target_os = "windows")]
         {
             use std::os::windows::process::CommandExt;
@@ -95,18 +193,27 @@ async fn fetch_gold_prices(query: String) -> Result<String, String> {
     .map_err(|e| e.to_string())?
 }
 
-/// Tự động khởi chạy Local AI Gateway (scripts/ai-gateway/server.mjs) nếu chưa bật
+/// Tự động khởi chạy Local AI Gateway (scripts/ai-gateway/server.mjs) theo đường dẫn tương đối ứng dụng (không gán cứng đường dẫn máy dev)
 fn try_spawn_local_gateway() {
-    let candidates = [
-        "scripts/ai-gateway/server.mjs",
-        "../scripts/ai-gateway/server.mjs",
-        "D:/4Tech/LNC4TL/scripts/ai-gateway/server.mjs",
+    let mut candidates: Vec<PathBuf> = vec![
+        PathBuf::from("scripts/ai-gateway/server.mjs"),
+        PathBuf::from("../scripts/ai-gateway/server.mjs"),
     ];
-    for rel in candidates {
-        let p = std::path::Path::new(rel);
+    if let Ok(exe_path) = std::env::current_exe() {
+        let mut cur: Option<&Path> = exe_path.parent();
+        for _ in 0..5 {
+            if let Some(dir) = cur {
+                candidates.push(dir.join("scripts/ai-gateway/server.mjs"));
+                cur = dir.parent();
+            } else {
+                break;
+            }
+        }
+    }
+    for p in candidates {
         if p.exists() {
             let mut cmd = std::process::Command::new("node");
-            cmd.arg(p);
+            cmd.arg(&p);
             #[cfg(target_os = "windows")]
             {
                 use std::os::windows::process::CommandExt;
@@ -145,7 +252,7 @@ fn extra_gateway_headers(url: &str) -> Vec<String> {
 }
 
 /// Gọi HTTP tổng quát tới bất kỳ Gateway OpenAI-compatible (GET /models, POST /chat/completions).
-/// Key truyền qua header, body qua stdin; chạy nền để không đứng giao diện.
+/// API Key được truyền qua file cấu hình tạm (-K, tự xóa khi Drop) để không lộ trên dòng lệnh Windows; body qua stdin.
 #[tauri::command]
 async fn ai_http_request(
     url: String,
@@ -161,13 +268,34 @@ async fn ai_http_request(
         use std::io::Write;
         use std::process::{Command, Stdio};
 
-        let mut cmd = Command::new("curl.exe");
-        cmd.args(["-sS", "-L", "--max-time", "90", "-X", http_method]);
+        let mut cfg_headers: Vec<String> = Vec::new();
         if !clean_key.is_empty() {
-            cmd.args(["-H", &format!("Authorization: Bearer {}", clean_key)]);
+            cfg_headers.push(format!("Authorization: Bearer {}", clean_key));
         }
         for h in extra_gateway_headers(&url) {
-            cmd.args(["-H", &h]);
+            cfg_headers.push(h);
+        }
+        let temp_cfg = if cfg_headers.is_empty() {
+            None
+        } else {
+            Some(TempCurlConfig::create(&cfg_headers)?)
+        };
+
+        let mut cmd = Command::new("curl.exe");
+        cmd.args([
+            "-sS",
+            "-L",
+            "--proto",
+            "=http,https",
+            "--proto-redir",
+            "=http,https",
+            "--max-time",
+            "90",
+            "-X",
+            http_method,
+        ]);
+        if let Some(ref cfg) = temp_cfg {
+            cmd.arg("-K").arg(&cfg.path);
         }
         if http_method == "POST" {
             cmd.args([
@@ -198,6 +326,7 @@ async fn ai_http_request(
         let output = child
             .wait_with_output()
             .map_err(|e| format!("Lỗi đọc phản hồi Gateway: {}", e))?;
+        drop(temp_cfg);
         let stdout_str = String::from_utf8_lossy(&output.stdout).into_owned();
         if !output.status.success() && stdout_str.trim().is_empty() {
             let stderr_str = String::from_utf8_lossy(&output.stderr);
@@ -209,7 +338,7 @@ async fn ai_http_request(
     .map_err(|e| e.to_string())?
 }
 
-/// Gọi AI Proxy/Gateway (/v1/chat/completions) qua luồng nền, truyền JSON UTF-8 qua stdin.
+/// Gọi AI Proxy/Gateway (/v1/chat/completions) qua luồng nền, ẩn API Key qua file -K tạm & truyền JSON UTF-8 qua stdin.
 #[tauri::command]
 async fn call_ai_gateway(
     gateway_url: String,
@@ -227,10 +356,19 @@ async fn call_ai_gateway(
         use std::process::{Command, Stdio};
 
         let run_once = |url: &str, key: &str, body: &str| -> Result<std::process::Output, String> {
+            let temp_cfg = if key.is_empty() {
+                None
+            } else {
+                Some(TempCurlConfig::create(&[format!("Authorization: Bearer {}", key)])?)
+            };
             let mut cmd = Command::new("curl.exe");
             cmd.args([
                 "-sS",
                 "-L",
+                "--proto",
+                "=http,https",
+                "--proto-redir",
+                "=http,https",
                 "--max-time",
                 "65",
                 "-X",
@@ -238,8 +376,8 @@ async fn call_ai_gateway(
                 "-H",
                 "Content-Type: application/json; charset=utf-8",
             ]);
-            if !key.is_empty() {
-                cmd.args(["-H", &format!("Authorization: Bearer {}", key)]);
+            if let Some(ref cfg) = temp_cfg {
+                cmd.arg("-K").arg(&cfg.path);
             }
             cmd.args(["--data-binary", "@-", url]);
             cmd.stdin(Stdio::piped())
@@ -259,9 +397,11 @@ async fn call_ai_gateway(
             if let Some(mut stdin) = child.stdin.take() {
                 let _ = stdin.write_all(body.as_bytes());
             }
-            child
+            let out = child
                 .wait_with_output()
-                .map_err(|e| format!("Lỗi chờ phản hồi từ AI Gateway: {}", e))
+                .map_err(|e| format!("Lỗi chờ phản hồi từ AI Gateway: {}", e));
+            drop(temp_cfg);
+            out
         };
 
         let mut output = run_once(&gateway_url, &clean_key, &payload_json)?;
@@ -284,7 +424,7 @@ async fn call_ai_gateway(
     .map_err(|e| e.to_string())?
 }
 
-/// Truy vấn quản trị AI Gateway (/health, /v1/models, /auth/setup)
+/// Truy vấn quản trị AI Gateway (/health, /v1/models, /auth/setup) — ẩn API Key qua file -K tạm
 #[tauri::command]
 async fn query_ai_gateway(
     gateway_base_url: String,
@@ -319,10 +459,26 @@ async fn query_ai_gateway(
         use std::process::{Command, Stdio};
 
         let run_once = |url: &str| -> Result<std::process::Output, String> {
+            let temp_cfg = if clean_key.is_empty() {
+                None
+            } else {
+                Some(TempCurlConfig::create(&[format!("Authorization: Bearer {}", clean_key)])?)
+            };
             let mut cmd = Command::new("curl.exe");
-            cmd.args(["-sS", "-L", "--max-time", "25", "-X", http_method]);
-            if !clean_key.is_empty() {
-                cmd.args(["-H", &format!("Authorization: Bearer {}", clean_key)]);
+            cmd.args([
+                "-sS",
+                "-L",
+                "--proto",
+                "=http,https",
+                "--proto-redir",
+                "=http,https",
+                "--max-time",
+                "25",
+                "-X",
+                http_method,
+            ]);
+            if let Some(ref cfg) = temp_cfg {
+                cmd.arg("-K").arg(&cfg.path);
             }
             if http_method == "POST" {
                 cmd.args([
@@ -352,9 +508,11 @@ async fn query_ai_gateway(
                     let _ = stdin.write_all(body_json.as_bytes());
                 }
             }
-            child
+            let out = child
                 .wait_with_output()
-                .map_err(|e| format!("Lỗi đọc phản hồi Gateway: {}", e))
+                .map_err(|e| format!("Lỗi đọc phản hồi Gateway: {}", e));
+            drop(temp_cfg);
+            out
         };
 
         let mut output = run_once(&full_url)?;

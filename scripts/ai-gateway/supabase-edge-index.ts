@@ -1,18 +1,30 @@
 // ============================================================================
 // scripts/ai-gateway/supabase-edge-index.ts
 // Mã nguồn Supabase Edge Function Gateway cho Lưu Nhật Các (Dùng cho PC, Android & iOS)
-// Deploy: supabase functions deploy lnc-ai-gateway --no-verify-jwt
-// Secret: supabase secrets set UPSTREAM_GEMINI_KEY=your_google_account_key
+// Deploy (BẮT BUỘC bật xác thực JWT hoặc đặt LNC_GATEWAY_SECRET):
+//   supabase functions deploy lnc-ai-gateway
+// Secrets:
+//   supabase secrets set UPSTREAM_GEMINI_KEY=your_google_account_key
+//   supabase secrets set LNC_GATEWAY_SECRET=your_long_random_bearer_secret
+//   supabase secrets set ALLOWED_ORIGIN=https://your-app-origin
 // ============================================================================
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-};
+function buildCorsHeaders(req: Request): Record<string, string> {
+  // @ts-ignore: Deno env
+  const allowedOrigin = (Deno.env.get('ALLOWED_ORIGIN') || 'tauri://localhost').trim();
+  const reqOrigin = (req.headers.get('origin') || '').trim();
+  const originHeader = reqOrigin && reqOrigin === allowedOrigin ? reqOrigin : allowedOrigin;
+  return {
+    'Access-Control-Allow-Origin': originHeader,
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    Vary: 'Origin',
+  };
+}
 
 function resolveUpstreamModelName(requestedModel: string): string {
-  const m = (requestedModel || 'gemini-argon').trim();
+  const m = (requestedModel || '').trim();
+  if (!m) return '';
   if (m.toLowerCase() === 'gemini-argon') {
     return 'gemini-4-argon';
   }
@@ -21,8 +33,27 @@ function resolveUpstreamModelName(requestedModel: string): string {
 
 // @ts-ignore: Deno runtime on Supabase Edge Functions
 Deno.serve(async (req: Request) => {
+  const corsHeaders = buildCorsHeaders(req);
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
+  }
+
+  // Bắt buộc xác thực Bearer token (LNC_GATEWAY_SECRET) — tuyệt đối không mở proxy công khai
+  // @ts-ignore: Deno env
+  const gatewaySecret = (Deno.env.get('LNC_GATEWAY_SECRET') || '').trim();
+  if (!gatewaySecret) {
+    return new Response(
+      JSON.stringify({ ok: false, error: 'Chưa cấu hình LNC_GATEWAY_SECRET trên Supabase Secrets.' }),
+      { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
+  }
+  const authHeader = (req.headers.get('authorization') || '').trim();
+  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+  if (!token || token !== gatewaySecret) {
+    return new Response(
+      JSON.stringify({ ok: false, error: 'Unauthorized: thiếu hoặc sai mã xác thực Gateway.' }),
+      { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
   }
 
   // @ts-ignore: Deno env
@@ -34,8 +65,6 @@ Deno.serve(async (req: Request) => {
       JSON.stringify({
         ok: true,
         gateway: 'lnc-supabase-edge-gateway',
-        defaultModel: 'gemini-argon',
-        mappedUpstreamModel: 'gemini-4-argon',
         authConfigured: Boolean(apiKey),
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -70,8 +99,14 @@ Deno.serve(async (req: Request) => {
     }
 
     const body = await req.json();
-    const requestedModel = body.model || 'gemini-argon';
+    const requestedModel = String(body.model || '').trim();
     const targetModel = resolveUpstreamModelName(requestedModel);
+    if (!targetModel) {
+      return new Response(
+        JSON.stringify({ error: { message: 'Thiếu tham số model trong yêu cầu.' } }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
     const thinkingLevel = body.thinking_level || 'MEDIUM';
 
     const systemParts: Array<{ text: string }> = [];

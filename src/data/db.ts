@@ -37,6 +37,7 @@ import {
   SEEDED_ACCOUNTS,
   normalizeUsername,
   hashPassword,
+  verifyPassword,
   generateInviteCode,
   validateSolarBirthDate,
   normalizeSolarBirthDate,
@@ -265,15 +266,28 @@ export async function initDatabase(): Promise<void> {
       );
     `);
 
-    // Bổ sung cột type cho bảng transactions cũ nếu chưa có
+    // Bổ sung cột type & family_id cho dữ liệu cũ nếu chưa có (cách ly tuyệt đối giữa các gia đình)
     await database
       .execute("ALTER TABLE transactions ADD COLUMN type TEXT DEFAULT 'expense'")
       .catch(() => {});
+    await database
+      .execute("ALTER TABLE events ADD COLUMN family_id TEXT NOT NULL DEFAULT 'family_default'")
+      .catch(() => {});
+    await database
+      .execute("ALTER TABLE journals ADD COLUMN family_id TEXT NOT NULL DEFAULT 'family_default'")
+      .catch(() => {});
+    await database
+      .execute("ALTER TABLE transactions ADD COLUMN family_id TEXT NOT NULL DEFAULT 'family_default'")
+      .catch(() => {});
+    await database
+      .execute("ALTER TABLE gold_vault ADD COLUMN family_id TEXT NOT NULL DEFAULT 'family_default'")
+      .catch(() => {});
 
-    // Tạo bảng gold_vault quản lý Kho Vàng Dự Trữ Chung (T & L)
+    // Tạo bảng gold_vault quản lý Kho Vàng Dự Trữ Chung (cách ly theo family_id)
     await database.execute(`
       CREATE TABLE IF NOT EXISTS gold_vault (
         id TEXT PRIMARY KEY,
+        family_id TEXT NOT NULL DEFAULT 'family_default',
         solar_date TEXT NOT NULL,
         action TEXT NOT NULL DEFAULT 'buy',
         gold_chi REAL NOT NULL DEFAULT 0,
@@ -284,8 +298,12 @@ export async function initDatabase(): Promise<void> {
     `);
 
     await database.execute('CREATE INDEX IF NOT EXISTS idx_events_date ON events(solar_date)');
+    await database.execute('CREATE INDEX IF NOT EXISTS idx_events_fam_date ON events(family_id, solar_date)');
+    await database.execute('CREATE INDEX IF NOT EXISTS idx_journals_fam_date ON journals(family_id, solar_date)');
     await database.execute('CREATE INDEX IF NOT EXISTS idx_tx_date ON transactions(solar_date)');
+    await database.execute('CREATE INDEX IF NOT EXISTS idx_tx_fam_date ON transactions(family_id, solar_date)');
     await database.execute('CREATE INDEX IF NOT EXISTS idx_gv_date ON gold_vault(solar_date)');
+    await database.execute('CREATE INDEX IF NOT EXISTS idx_gv_fam_date ON gold_vault(family_id, solar_date)');
 
     // -------------------------------------------------------------------------
     // Bảng Quản lý Gia đình (Tối đa 5 thành viên) & Đăng nhập (Thay MAC address)
@@ -370,11 +388,11 @@ export async function initDatabase(): Promise<void> {
 
     await seedDefaultFamilyAndAccounts();
 
-    // Đồng bộ tự động các giao dịch mua vàng (gold_chi > 0) đã có trong transactions sang gold_vault
+    // Đồng bộ tự động các giao dịch mua vàng (gold_chi > 0) đã có trong transactions sang gold_vault (giữ đúng family_id)
     await database
       .execute(`
-        INSERT OR IGNORE INTO gold_vault (id, solar_date, action, gold_chi, brand, note, created_at)
-        SELECT 'gv_' || id, solar_date, 'buy', gold_chi, 'Vàng Nhẫn 9999', note, created_at
+        INSERT OR IGNORE INTO gold_vault (id, family_id, solar_date, action, gold_chi, brand, note, created_at)
+        SELECT 'gv_' || id, family_id, solar_date, 'buy', gold_chi, 'Vàng Nhẫn 9999', note, created_at
         FROM transactions
         WHERE gold_chi > 0
       `)
@@ -395,11 +413,7 @@ export async function initDatabase(): Promise<void> {
       );
     }
 
-    // Tự động kiểm tra đồng bộ Cloud Drive theo chu kỳ 07:00 sáng
-    await autoSyncExpensesOnMorningCycle().catch((err) => {
-      console.warn('[DB] Auto cloud sync skipped:', err);
-    });
-
+    // Không tự động đồng bộ Cloud trước khi khôi phục phiên đăng nhập (App.tsx sẽ gọi sau khi xác thực)
     console.log('[DB] Database initialized successfully.');
   } catch (error) {
     console.error('[DB] Failed to initialize database:', error);
@@ -455,14 +469,26 @@ export async function getNatalAiReadingFromDb(
 // Events CRUD
 // ---------------------------------------------------------------------------
 
+/** Lấy family_id của phiên đăng nhập hiện tại để cách ly dữ liệu giữa các gia đình */
+function getCurrentFamilyId(): string {
+  return cachedAuthSession?.familyId || DEFAULT_FAMILY_ID;
+}
+
+/** Sinh khóa localStorage cách ly theo gia đình (giữ nguyên khóa cũ cho gia đình mặc định để không mất dữ liệu) */
+function familyScopedKey(baseKey: string, familyId: string = getCurrentFamilyId()): string {
+  return familyId === DEFAULT_FAMILY_ID ? baseKey : `${baseKey}:${familyId}`;
+}
+
 /**
- * Lấy tất cả sự kiện.
+ * Lấy tất cả sự kiện của gia đình hiện tại.
  */
 export async function getEvents(): Promise<CalendarEvent[]> {
   try {
     const database = await getDb();
+    const famId = getCurrentFamilyId();
     const rows = await database.select<EventRow[]>(
-      'SELECT * FROM events ORDER BY solar_date ASC'
+      'SELECT * FROM events WHERE family_id = ? ORDER BY solar_date ASC',
+      [famId]
     );
     return rows.map(mapRowToEvent);
   } catch (error) {
@@ -472,14 +498,15 @@ export async function getEvents(): Promise<CalendarEvent[]> {
 }
 
 /**
- * Lấy sự kiện theo ngày dương lịch (YYYY-MM-DD).
+ * Lấy sự kiện theo ngày dương lịch (YYYY-MM-DD) của gia đình hiện tại.
  */
 export async function getEventsByDate(solarDate: string): Promise<CalendarEvent[]> {
   try {
     const database = await getDb();
+    const famId = getCurrentFamilyId();
     const rows = await database.select<EventRow[]>(
-      'SELECT * FROM events WHERE solar_date = ? ORDER BY created_at ASC',
-      [solarDate]
+      'SELECT * FROM events WHERE family_id = ? AND solar_date = ? ORDER BY created_at ASC',
+      [famId, solarDate]
     );
     return rows.map(mapRowToEvent);
   } catch (error) {
@@ -489,19 +516,20 @@ export async function getEventsByDate(solarDate: string): Promise<CalendarEvent[
 }
 
 /**
- * Lấy sự kiện theo tháng (YYYY-MM-%).
+ * Lấy sự kiện theo tháng (YYYY-MM-%) của gia đình hiện tại.
  */
 export async function getEventsByMonth(year: number, month: number): Promise<CalendarEvent[]> {
   try {
     const database = await getDb();
+    const famId = getCurrentFamilyId();
     const monthStr = String(month).padStart(2, '0');
     const start = `${year}-${monthStr}-01`;
     const nextStart = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, '0')}-01`;
     const rows = await database.select<EventRow[]>(
       `SELECT * FROM events
-       WHERE (solar_date >= ? AND solar_date < ?) OR (is_recurring = 1 AND substr(solar_date, 6, 2) = ?)
+       WHERE family_id = ? AND ((solar_date >= ? AND solar_date < ?) OR (is_recurring = 1 AND substr(solar_date, 6, 2) = ?))
        ORDER BY substr(solar_date, 9, 2) ASC`,
-      [start, nextStart, monthStr]
+      [famId, start, nextStart, monthStr]
     );
     return rows.map(mapRowToEvent);
   } catch (error) {
@@ -511,15 +539,17 @@ export async function getEventsByMonth(year: number, month: number): Promise<Cal
 }
 
 /**
- * Thêm sự kiện mới. Trả về ID của sự kiện vừa tạo.
+ * Thêm sự kiện mới (gắn chặt vào family_id hiện tại). Trả về ID của sự kiện vừa tạo.
  */
 export async function addEvent(event: CalendarEvent): Promise<number> {
   try {
     const database = await getDb();
+    const famId = getCurrentFamilyId();
     const result = await database.execute(
-      `INSERT INTO events (title, description, solar_date, type, is_recurring, person_id)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO events (family_id, title, description, solar_date, type, is_recurring, person_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
+        famId,
         event.title,
         event.description,
         event.solarDate,
@@ -536,15 +566,16 @@ export async function addEvent(event: CalendarEvent): Promise<number> {
 }
 
 /**
- * Cập nhật sự kiện theo ID.
+ * Cập nhật sự kiện theo ID (giới hạn trong family_id hiện tại).
  */
 export async function updateEvent(event: CalendarEvent): Promise<void> {
   try {
     const database = await getDb();
+    const famId = getCurrentFamilyId();
     await database.execute(
       `UPDATE events
        SET title = ?, description = ?, solar_date = ?, type = ?, is_recurring = ?, person_id = ?
-       WHERE id = ?`,
+       WHERE id = ? AND family_id = ?`,
       [
         event.title,
         event.description,
@@ -553,6 +584,7 @@ export async function updateEvent(event: CalendarEvent): Promise<void> {
         event.isRecurring ? 1 : 0,
         event.personId,
         event.id,
+        famId,
       ]
     );
   } catch (error) {
@@ -562,12 +594,13 @@ export async function updateEvent(event: CalendarEvent): Promise<void> {
 }
 
 /**
- * Xóa sự kiện theo ID.
+ * Xóa sự kiện theo ID (giới hạn trong family_id hiện tại).
  */
 export async function deleteEvent(id: number): Promise<void> {
   try {
     const database = await getDb();
-    await database.execute('DELETE FROM events WHERE id = ?', [id]);
+    const famId = getCurrentFamilyId();
+    await database.execute('DELETE FROM events WHERE id = ? AND family_id = ?', [id, famId]);
   } catch (error) {
     console.error('[DB] Failed to delete event:', error);
     throw error;
@@ -575,17 +608,19 @@ export async function deleteEvent(id: number): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// Journals CRUD
+// Journals CRUD (Cách ly theo family_id)
 // ---------------------------------------------------------------------------
 
 /**
- * Lấy tất cả nhật ký.
+ * Lấy tất cả nhật ký của gia đình hiện tại.
  */
 export async function getJournals(): Promise<JournalEntry[]> {
   try {
     const database = await getDb();
+    const famId = getCurrentFamilyId();
     const rows = await database.select<JournalRow[]>(
-      'SELECT * FROM journals ORDER BY solar_date DESC'
+      'SELECT * FROM journals WHERE family_id = ? ORDER BY solar_date DESC',
+      [famId]
     );
     return rows.map(mapRowToJournal);
   } catch (error) {
@@ -595,14 +630,15 @@ export async function getJournals(): Promise<JournalEntry[]> {
 }
 
 /**
- * Lấy nhật ký theo ngày dương lịch (YYYY-MM-DD).
+ * Lấy nhật ký theo ngày dương lịch (YYYY-MM-DD) của gia đình hiện tại.
  */
 export async function getJournalsByDate(solarDate: string): Promise<JournalEntry[]> {
   try {
     const database = await getDb();
+    const famId = getCurrentFamilyId();
     const rows = await database.select<JournalRow[]>(
-      'SELECT * FROM journals WHERE solar_date = ? ORDER BY created_at ASC',
-      [solarDate]
+      'SELECT * FROM journals WHERE family_id = ? AND solar_date = ? ORDER BY created_at ASC',
+      [famId, solarDate]
     );
     return rows.map(mapRowToJournal);
   } catch (error) {
@@ -612,16 +648,17 @@ export async function getJournalsByDate(solarDate: string): Promise<JournalEntry
 }
 
 /**
- * Lấy nhật ký theo tháng (YYYY-MM-%).
+ * Lấy nhật ký theo tháng (YYYY-MM-%) của gia đình hiện tại.
  */
 export async function getJournalsByMonth(year: number, month: number): Promise<JournalEntry[]> {
   try {
     const database = await getDb();
+    const famId = getCurrentFamilyId();
     const monthStr = String(month).padStart(2, '0');
     const pattern = `${year}-${monthStr}-%`;
     const rows = await database.select<JournalRow[]>(
-      'SELECT * FROM journals WHERE solar_date LIKE ? ORDER BY solar_date ASC',
-      [pattern]
+      'SELECT * FROM journals WHERE family_id = ? AND solar_date LIKE ? ORDER BY solar_date ASC',
+      [famId, pattern]
     );
     return rows.map(mapRowToJournal);
   } catch (error) {
@@ -631,15 +668,17 @@ export async function getJournalsByMonth(year: number, month: number): Promise<J
 }
 
 /**
- * Thêm nhật ký mới. Trả về ID của nhật ký vừa tạo.
+ * Thêm nhật ký mới (gắn chặt vào family_id hiện tại). Trả về ID của nhật ký vừa tạo.
  */
 export async function addJournal(entry: JournalEntry): Promise<number> {
   try {
     const database = await getDb();
+    const famId = getCurrentFamilyId();
     const result = await database.execute(
-      `INSERT INTO journals (solar_date, content, mood, tags, person_id)
-       VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO journals (family_id, solar_date, content, mood, tags, person_id)
+       VALUES (?, ?, ?, ?, ?, ?)`,
       [
+        famId,
         entry.solarDate,
         entry.content,
         entry.mood,
@@ -655,15 +694,16 @@ export async function addJournal(entry: JournalEntry): Promise<number> {
 }
 
 /**
- * Cập nhật nhật ký theo ID.
+ * Cập nhật nhật ký theo ID (giới hạn trong family_id hiện tại).
  */
 export async function updateJournal(entry: JournalEntry): Promise<void> {
   try {
     const database = await getDb();
+    const famId = getCurrentFamilyId();
     await database.execute(
       `UPDATE journals
        SET solar_date = ?, content = ?, mood = ?, tags = ?, person_id = ?, updated_at = datetime('now')
-       WHERE id = ?`,
+       WHERE id = ? AND family_id = ?`,
       [
         entry.solarDate,
         entry.content,
@@ -671,6 +711,7 @@ export async function updateJournal(entry: JournalEntry): Promise<void> {
         entry.tags,
         entry.personId,
         entry.id,
+        famId,
       ]
     );
   } catch (error) {
@@ -680,12 +721,13 @@ export async function updateJournal(entry: JournalEntry): Promise<void> {
 }
 
 /**
- * Xóa nhật ký theo ID.
+ * Xóa nhật ký theo ID (giới hạn trong family_id hiện tại).
  */
 export async function deleteJournal(id: number): Promise<void> {
   try {
     const database = await getDb();
-    await database.execute('DELETE FROM journals WHERE id = ?', [id]);
+    const famId = getCurrentFamilyId();
+    await database.execute('DELETE FROM journals WHERE id = ? AND family_id = ?', [id, famId]);
   } catch (error) {
     console.error('[DB] Failed to delete journal:', error);
     throw error;
@@ -764,18 +806,24 @@ const REQUIRED_SCHEMA: Record<string, string[]> = {
   journals: ['id', 'solar_date', 'content', 'mood', 'tags', 'person_id', 'created_at', 'updated_at'],
 };
 
-/** Xuất DB ra file người dùng chọn. Trả về false nếu huỷ. */
+/** Xuất DB an toàn ra file người dùng chọn (ghi file tạm trước để không mất bản sao lưu cũ nếu lỗi). */
 export async function exportDatabase(): Promise<boolean> {
   const target = await save({
     defaultPath: `lnc4tl-${new Date().toISOString().slice(0, 10)}.db`,
     filters: [{ name: 'SQLite', extensions: ['db', 'sqlite'] }],
   });
   if (!target) return false;
-  // VACUUM INTO yêu cầu file đích chưa tồn tại
-  if (await exists(target)) await remove(target);
+  const tmpTarget = `${target}.tmp-${Date.now()}`;
   const database = await getDb();
-  await database.execute('VACUUM INTO ?', [target]);
-  return true;
+  try {
+    await database.execute('VACUUM INTO ?', [tmpTarget]);
+    if (await exists(target)) await remove(target);
+    await rename(tmpTarget, target);
+    return true;
+  } catch (err) {
+    await remove(tmpTarget).catch(() => {});
+    throw err;
+  }
 }
 
 async function validateImportFile(): Promise<void> {
@@ -820,22 +868,24 @@ export async function importDatabase(): Promise<boolean> {
     throw new Error(`File không hợp lệ: ${err instanceof Error ? err.message : String(err)}`);
   }
 
-  // Đóng kết nối chính trước khi thay file
+  // Đóng kết nối chính trước khi thay file; bọc toàn bộ thao tác đổi tên trong try/catch để tự khôi phục nếu lỗi giữa chừng
   await closeMainDb();
   for (const ext of ['-wal', '-shm']) {
     if (await exists(DB_FILE + ext, APPCFG)) await remove(DB_FILE + ext, APPCFG);
   }
   if (await exists(BAK_FILE, APPCFG)) await remove(BAK_FILE, APPCFG);
   await rename(DB_FILE, BAK_FILE, { oldPathBaseDir: BaseDirectory.AppConfig, newPathBaseDir: BaseDirectory.AppConfig });
-  await rename(IMPORT_FILE, DB_FILE, { oldPathBaseDir: BaseDirectory.AppConfig, newPathBaseDir: BaseDirectory.AppConfig });
 
   try {
+    await rename(IMPORT_FILE, DB_FILE, { oldPathBaseDir: BaseDirectory.AppConfig, newPathBaseDir: BaseDirectory.AppConfig });
     await initDatabase();
   } catch (err) {
-    // Mở lại thất bại → khôi phục bản cũ
+    // Đổi tên hoặc mở lại thất bại → tự động khôi phục bản dự phòng về DB chính
     await closeMainDb();
     await remove(DB_FILE, APPCFG).catch(() => {});
-    await rename(BAK_FILE, DB_FILE, { oldPathBaseDir: BaseDirectory.AppConfig, newPathBaseDir: BaseDirectory.AppConfig });
+    if (await exists(BAK_FILE, APPCFG)) {
+      await rename(BAK_FILE, DB_FILE, { oldPathBaseDir: BaseDirectory.AppConfig, newPathBaseDir: BaseDirectory.AppConfig });
+    }
     await initDatabase();
     throw err;
   }
@@ -880,7 +930,7 @@ interface CloudSyncPayload {
 
 function getDeletedTxIds(): string[] {
   try {
-    const raw = localStorage.getItem(DELETED_TX_IDS_KEY);
+    const raw = localStorage.getItem(familyScopedKey(DELETED_TX_IDS_KEY));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -892,7 +942,7 @@ function getDeletedTxIds(): string[] {
 function addDeletedTxId(id: string): void {
   const set = new Set(getDeletedTxIds());
   set.add(id);
-  localStorage.setItem(DELETED_TX_IDS_KEY, JSON.stringify(Array.from(set)));
+  localStorage.setItem(familyScopedKey(DELETED_TX_IDS_KEY), JSON.stringify(Array.from(set)));
 }
 
 function mergeDeletedTxIds(remoteDeletedIds: string[]): Set<string> {
@@ -900,19 +950,21 @@ function mergeDeletedTxIds(remoteDeletedIds: string[]): Set<string> {
   for (const id of remoteDeletedIds) {
     if (id) set.add(id);
   }
-  localStorage.setItem(DELETED_TX_IDS_KEY, JSON.stringify(Array.from(set)));
+  localStorage.setItem(familyScopedKey(DELETED_TX_IDS_KEY), JSON.stringify(Array.from(set)));
   return set;
 }
 
-/** Đọc cấu hình thư mục đồng bộ Cloud hiện tại (mặc định trỏ về link Google Drive của bạn) */
+/** Đọc cấu hình thư mục đồng bộ Cloud theo từng gia đình (gia đình mới KHÔNG tự dùng chung link Drive của gia đình mặc định) */
 export function getCloudSyncConfig(): CloudSyncConfig {
+  const famId = getCurrentFamilyId();
+  const defaultUrl = famId === DEFAULT_FAMILY_ID ? DEFAULT_GOOGLE_DRIVE_URL : '';
   try {
-    const raw = localStorage.getItem(CLOUD_SYNC_CFG_KEY);
+    const raw = localStorage.getItem(familyScopedKey(CLOUD_SYNC_CFG_KEY, famId));
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<CloudSyncConfig>;
-      let path = (parsed.folderPath ?? '').trim() || DEFAULT_GOOGLE_DRIVE_URL;
-      // Tự động nâng cấp nếu đang lưu link xem web cũ
-      if (path === GOOGLE_DRIVE_FOLDER_BROWSER_URL) {
+      let path = (parsed.folderPath ?? '').trim() || defaultUrl;
+      // Tự động nâng cấp nếu đang lưu link xem web cũ của gia đình mặc định
+      if (famId === DEFAULT_FAMILY_ID && path === GOOGLE_DRIVE_FOLDER_BROWSER_URL) {
         path = DEFAULT_GOOGLE_DRIVE_URL;
       }
       const isWeb = path.startsWith('http://') || path.startsWith('https://');
@@ -927,18 +979,18 @@ export function getCloudSyncConfig(): CloudSyncConfig {
     // ignore
   }
   return {
-    folderPath: DEFAULT_GOOGLE_DRIVE_URL,
-    isWebUrl: true,
+    folderPath: defaultUrl,
+    isWebUrl: Boolean(defaultUrl),
     lastSyncCycle: '',
-    lastSyncTime: 'Google Drive Web API',
+    lastSyncTime: defaultUrl ? 'Google Drive Web API' : 'Chưa cấu hình đồng bộ',
   };
 }
 
-/** Lưu cấu hình thư mục / link Google Drive đồng bộ Cloud */
+/** Lưu cấu hình thư mục / link Google Drive đồng bộ Cloud riêng cho gia đình hiện tại */
 export function saveCloudSyncConfig(cfg: CloudSyncConfig): void {
   const isWeb = cfg.folderPath.startsWith('http://') || cfg.folderPath.startsWith('https://');
   localStorage.setItem(
-    CLOUD_SYNC_CFG_KEY,
+    familyScopedKey(CLOUD_SYNC_CFG_KEY),
     JSON.stringify({
       ...cfg,
       folderPath: cfg.folderPath.trim(),
@@ -947,9 +999,11 @@ export function saveCloudSyncConfig(cfg: CloudSyncConfig): void {
   );
 }
 
-/** Cập nhật đường dẫn / link Google Drive và lưu lại */
+/** Cập nhật đường dẫn / link Google Drive và lưu lại cho gia đình hiện tại */
 export function setCloudSyncFolderOrUrl(pathOrUrl: string): CloudSyncConfig {
-  const trimmed = (pathOrUrl || '').trim() || DEFAULT_GOOGLE_DRIVE_URL;
+  const famId = getCurrentFamilyId();
+  const fallback = famId === DEFAULT_FAMILY_ID ? DEFAULT_GOOGLE_DRIVE_URL : '';
+  const trimmed = (pathOrUrl || '').trim() || fallback;
   const isWeb = trimmed.startsWith('http://') || trimmed.startsWith('https://');
   const current = getCloudSyncConfig();
   const updated: CloudSyncConfig = {
@@ -978,11 +1032,12 @@ export async function pickCloudSyncFolder(): Promise<string | null> {
   return null;
 }
 
-/** Lấy toàn bộ giao dịch từ SQLite (hoặc fallback trình duyệt) */
+/** Lấy toàn bộ giao dịch của gia đình hiện tại từ SQLite (hoặc fallback trình duyệt) */
 export async function getAllTransactions(): Promise<TransactionRecord[]> {
+  const famId = getCurrentFamilyId();
   if (!isTauriRuntime()) {
     try {
-      const raw = localStorage.getItem(LOCAL_TX_FALLBACK_KEY);
+      const raw = localStorage.getItem(familyScopedKey(LOCAL_TX_FALLBACK_KEY, famId));
       return raw ? (JSON.parse(raw) as TransactionRecord[]) : [];
     } catch {
       return [];
@@ -991,7 +1046,8 @@ export async function getAllTransactions(): Promise<TransactionRecord[]> {
   try {
     const database = await getDb();
     const rows = await database.select<TransactionRow[]>(
-      'SELECT * FROM transactions ORDER BY solar_date DESC, created_at DESC'
+      'SELECT * FROM transactions WHERE family_id = ? ORDER BY solar_date DESC, created_at DESC',
+      [famId]
     );
     return rows.map(mapRowToTransaction);
   } catch (err) {
@@ -1000,11 +1056,12 @@ export async function getAllTransactions(): Promise<TransactionRecord[]> {
   }
 }
 
-/** Lấy các giao dịch trong một tháng cụ thể (YYYY-MM) */
+/** Lấy các giao dịch trong một tháng cụ thể (YYYY-MM) của gia đình hiện tại */
 export async function getTransactionsByMonth(
   year: number,
   month: number
 ): Promise<TransactionRecord[]> {
+  const famId = getCurrentFamilyId();
   const monthPrefix = `${year}-${pad2(month)}-`;
   if (!isTauriRuntime()) {
     const all = await getAllTransactions();
@@ -1013,8 +1070,8 @@ export async function getTransactionsByMonth(
   try {
     const database = await getDb();
     const rows = await database.select<TransactionRow[]>(
-      'SELECT * FROM transactions WHERE solar_date LIKE ? ORDER BY solar_date DESC, created_at DESC',
-      [`${monthPrefix}%`]
+      'SELECT * FROM transactions WHERE family_id = ? AND solar_date LIKE ? ORDER BY solar_date DESC, created_at DESC',
+      [famId, `${monthPrefix}%`]
     );
     return rows.map(mapRowToTransaction);
   } catch (err) {
@@ -1023,10 +1080,11 @@ export async function getTransactionsByMonth(
   }
 }
 
-/** Thêm mới hoặc cập nhật một giao dịch thu / chi */
+/** Thêm mới hoặc cập nhật một giao dịch thu / chi (gắn chặt vào family_id hiện tại) */
 export async function upsertTransaction(
   txInput: Omit<TransactionRecord, 'id'> & { id?: string }
 ): Promise<TransactionRecord> {
+  const famId = getCurrentFamilyId();
   const nowIso = new Date().toISOString();
   const id =
     txInput.id && txInput.id.trim()
@@ -1052,14 +1110,14 @@ export async function upsertTransaction(
     const idx = list.findIndex((item) => item.id === record.id);
     if (idx >= 0) list[idx] = record;
     else list.unshift(record);
-    localStorage.setItem(LOCAL_TX_FALLBACK_KEY, JSON.stringify(list));
+    localStorage.setItem(familyScopedKey(LOCAL_TX_FALLBACK_KEY, famId), JSON.stringify(list));
     return record;
   }
 
   const database = await getDb();
   await database.execute(
-    `INSERT INTO transactions (id, solar_date, person_id, type, category_id, amount, gold_chi, note, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO transactions (id, family_id, solar_date, person_id, type, category_id, amount, gold_chi, note, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        solar_date = excluded.solar_date,
        person_id = excluded.person_id,
@@ -1068,9 +1126,11 @@ export async function upsertTransaction(
        amount = excluded.amount,
        gold_chi = excluded.gold_chi,
        note = excluded.note,
-       updated_at = excluded.updated_at`,
+       updated_at = excluded.updated_at
+     WHERE transactions.family_id = excluded.family_id`,
     [
       record.id,
+      famId,
       record.solarDate,
       record.personId,
       record.type,
@@ -1083,22 +1143,27 @@ export async function upsertTransaction(
     ]
   );
 
-  // Nếu là giao dịch mua vàng 9999 (goldChi > 0) thì tự động ghi nhận vào Kho Vàng Dự Trữ Chung
+  // Đồng bộ chặt với Kho Vàng: nếu goldChi > 0 thì upsert; nếu sửa thành danh mục thường (goldChi = 0) thì xóa bản ghi vàng liên kết
   if (record.goldChi > 0) {
     await database
       .execute(
-        `INSERT INTO gold_vault (id, solar_date, action, gold_chi, brand, note, created_at)
-         VALUES (?, ?, 'buy', ?, 'Vàng Nhẫn 9999', ?, ?)
+        `INSERT INTO gold_vault (id, family_id, solar_date, action, gold_chi, brand, note, created_at)
+         VALUES (?, ?, ?, 'buy', ?, 'Vàng Nhẫn 9999', ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            solar_date = excluded.solar_date,
            gold_chi = excluded.gold_chi,
-           note = excluded.note`,
-        [`gv_${record.id}`, record.solarDate, record.goldChi, record.note, record.createdAt]
+           note = excluded.note
+         WHERE gold_vault.family_id = excluded.family_id`,
+        [`gv_${record.id}`, famId, record.solarDate, record.goldChi, record.note, record.createdAt]
       )
+      .catch(() => {});
+  } else {
+    await database
+      .execute('DELETE FROM gold_vault WHERE id = ? AND family_id = ?', [`gv_${record.id}`, famId])
       .catch(() => {});
   }
 
-  // Tự động đẩy bản cập nhật ra thư mục Cloud nếu đã cấu hình
+  // Tự động đẩy bản cập nhật ra thư mục Cloud nếu gia đình này đã cấu hình
   const cfg = getCloudSyncConfig();
   if (cfg.folderPath) {
     void exportLocalSnapshotsToCloud(cfg.folderPath).catch((e) =>
@@ -1109,11 +1174,12 @@ export async function upsertTransaction(
   return record;
 }
 
-/** Lấy toàn bộ nhật ký biến động Kho Vàng Dự Trữ Chung (T & L) */
+/** Lấy toàn bộ nhật ký biến động Kho Vàng của gia đình hiện tại */
 export async function getGoldVaultLogs(): Promise<GoldLogEntry[]> {
+  const famId = getCurrentFamilyId();
   if (!isTauriRuntime()) {
     try {
-      const raw = localStorage.getItem(LOCAL_GOLD_FALLBACK_KEY);
+      const raw = localStorage.getItem(familyScopedKey(LOCAL_GOLD_FALLBACK_KEY, famId));
       return raw ? (JSON.parse(raw) as GoldLogEntry[]) : [];
     } catch {
       return [];
@@ -1122,7 +1188,8 @@ export async function getGoldVaultLogs(): Promise<GoldLogEntry[]> {
   try {
     const database = await getDb();
     const rows = await database.select<GoldVaultRow[]>(
-      'SELECT * FROM gold_vault ORDER BY solar_date DESC, created_at DESC'
+      'SELECT * FROM gold_vault WHERE family_id = ? ORDER BY solar_date DESC, created_at DESC',
+      [famId]
     );
     return rows.map(mapRowToGoldLog);
   } catch (err) {
@@ -1131,10 +1198,11 @@ export async function getGoldVaultLogs(): Promise<GoldLogEntry[]> {
   }
 }
 
-/** Thêm bản ghi mới vào Kho Vàng Dự Trữ Chung (Mua vào hoặc Bán ra) */
+/** Thêm bản ghi mới vào Kho Vàng của gia đình hiện tại (Mua vào hoặc Bán ra) */
 export async function addGoldVaultLog(
   entryInput: Omit<GoldLogEntry, 'id'>
 ): Promise<GoldLogEntry> {
+  const famId = getCurrentFamilyId();
   const nowIso = new Date().toISOString();
   const record: GoldLogEntry = {
     id: `gv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -1149,16 +1217,17 @@ export async function addGoldVaultLog(
   if (!isTauriRuntime()) {
     const list = await getGoldVaultLogs();
     list.unshift(record);
-    localStorage.setItem(LOCAL_GOLD_FALLBACK_KEY, JSON.stringify(list));
+    localStorage.setItem(familyScopedKey(LOCAL_GOLD_FALLBACK_KEY, famId), JSON.stringify(list));
     return record;
   }
 
   const database = await getDb();
   await database.execute(
-    `INSERT INTO gold_vault (id, solar_date, action, gold_chi, brand, note, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO gold_vault (id, family_id, solar_date, action, gold_chi, brand, note, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       record.id,
+      famId,
       record.solarDate,
       record.action,
       record.goldChi,
@@ -1176,19 +1245,25 @@ export async function addGoldVaultLog(
   return record;
 }
 
-/** Xóa một giao dịch theo ID */
+/** Xóa một giao dịch theo ID (giới hạn trong family_id hiện tại và dọn luôn bản ghi vàng liên kết) */
 export async function deleteTransaction(id: string): Promise<void> {
+  const famId = getCurrentFamilyId();
   addDeletedTxId(id);
+  addDeletedTxId(`gv_${id}`);
 
   if (!isTauriRuntime()) {
     const list = (await getAllTransactions()).filter((t) => t.id !== id);
-    localStorage.setItem(LOCAL_TX_FALLBACK_KEY, JSON.stringify(list));
+    localStorage.setItem(familyScopedKey(LOCAL_TX_FALLBACK_KEY, famId), JSON.stringify(list));
+    const goldList = (await getGoldVaultLogs()).filter((g) => g.id !== `gv_${id}`);
+    localStorage.setItem(familyScopedKey(LOCAL_GOLD_FALLBACK_KEY, famId), JSON.stringify(goldList));
     return;
   }
 
   const database = await getDb();
-  await database.execute('DELETE FROM transactions WHERE id = ?', [id]);
-  await database.execute('DELETE FROM gold_vault WHERE id = ?', [`gv_${id}`]).catch(() => {});
+  await database.execute('DELETE FROM transactions WHERE id = ? AND family_id = ?', [id, famId]);
+  await database
+    .execute('DELETE FROM gold_vault WHERE id = ? AND family_id = ?', [`gv_${id}`, famId])
+    .catch(() => {});
 
   const cfg = getCloudSyncConfig();
   if (cfg.folderPath) {
@@ -1214,11 +1289,17 @@ export function isGoogleDriveFolderWebUrl(pathOrUrl: string): boolean {
  * Mã nguồn Google Apps Script mẫu (Phương án A) gắn trực tiếp với thư mục Google Drive:
  * 17V6Jeidteu1MHIiThNnS0_OnNGHVKHm2
  */
-export const GOOGLE_APPS_SCRIPT_TEMPLATE = `// Mã nguồn Đồng bộ Tự động Lưu Nhật Các (LNC4TL) qua Google Drive
+export const GOOGLE_APPS_SCRIPT_TEMPLATE = `// Mã nguồn Đồng bộ Tự động Lưu Nhật Các (LNC4TL) qua Google Drive (Đã tăng cường bảo mật)
 const FOLDER_ID = "17V6Jeidteu1MHIiThNnS0_OnNGHVKHm2";
+// NÊN ĐẶT MÃ BÍ MẬT RIÊNG trong Script Properties ("LNC_SYNC_SECRET") để chặn truy cập trái phép
+function getSyncSecret() {
+  return (PropertiesService.getScriptProperties().getProperty("LNC_SYNC_SECRET") || "").trim();
+}
 
 function doGet(e) {
-  return handleSync(null);
+  return ContentService.createTextOutput(
+    JSON.stringify({ ok: false, error: "Chỉ hỗ trợ phương thức POST kèm xác thực." })
+  ).setMimeType(ContentService.MimeType.JSON);
 }
 
 function doPost(e) {
@@ -1267,89 +1348,141 @@ function mergeById(existingArr, incomingArr, deletedMap) {
 
 function handleSync(incoming) {
   var folder = DriveApp.getFolderById(FOLDER_ID);
-  var existingT = readJsonFile(folder, "transactions_T.json") || {};
-  var existingL = readJsonFile(folder, "transactions_L.json") || {};
-
-  var delMap = {};
-  (existingT.deletedIds || []).forEach(function(id) { delMap[id] = true; });
-  (existingL.deletedIds || []).forEach(function(id) { delMap[id] = true; });
-  if (incoming && Array.isArray(incoming.deletedIds)) {
-    incoming.deletedIds.forEach(function(id) { delMap[id] = true; });
-  }
-  var allDeletedIds = Object.keys(delMap);
-
-  var mergedGold = mergeById(
-    (existingT.goldLogs || []).concat(existingL.goldLogs || []),
-    incoming && incoming.goldLogs ? incoming.goldLogs : [],
-    {}
-  );
-
-  var allTxExisting = (existingT.transactions || []).concat(existingL.transactions || []);
-  var allTxIncoming = incoming && Array.isArray(incoming.transactions) ? incoming.transactions : [];
-  var mergedAllTx = mergeById(allTxExisting, allTxIncoming, delMap);
-
-  var nowIso = new Date().toISOString();
-  var cycleKey = (incoming && incoming.cycleKey) || nowIso.slice(0, 10);
-
-  // Đọc hoặc cập nhật thông tin phiên bản phần mềm (Auto-Update)
   var versionInfo = readJsonFile(folder, "app_version.json") || {
-    latestVersion: "0.1.0",
+    latestVersion: "0.2.0",
     downloadUrl: "https://drive.google.com/drive/folders/17V6Jeidteu1MHIiThNnS0_OnNGHVKHm2?usp=sharing",
-    changelog: "Phiên bản khởi tạo Lưu Nhật Các"
+    changelog: "Lưu Nhật Các"
   };
 
-  if (incoming && incoming.action === "publish_update" && incoming.versionInfo) {
-    versionInfo = incoming.versionInfo;
-    writeJsonFile(folder, "app_version.json", versionInfo);
+  // Kiểm tra cập nhật: CHỈ trả về versionInfo, tuyệt đối KHÔNG trả dữ liệu tài chính
+  if (incoming && incoming.action === "check_update") {
+    return ContentService.createTextOutput(
+      JSON.stringify({ ok: true, versionInfo: versionInfo })
+    ).setMimeType(ContentService.MimeType.JSON);
   }
 
-  var payloadT = {
-    personId: "T",
-    updatedAt: nowIso,
-    cycleKey: cycleKey,
-    transactions: mergedAllTx.filter(function(t) { return t.personId === "T"; }),
-    goldLogs: mergedGold,
-    deletedIds: allDeletedIds
-  };
-  var payloadL = {
-    personId: "L",
-    updatedAt: nowIso,
-    cycleKey: cycleKey,
-    transactions: mergedAllTx.filter(function(t) { return t.personId === "L"; }),
-    goldLogs: mergedGold,
-    deletedIds: allDeletedIds
-  };
+  // Xác thực mã bí mật (nếu chủ sở hữu đã cấu hình LNC_SYNC_SECRET trong Script Properties)
+  var expectedSecret = getSyncSecret();
+  if (expectedSecret && (!incoming || incoming.syncSecret !== expectedSecret)) {
+    return ContentService.createTextOutput(
+      JSON.stringify({ ok: false, error: "Unauthorized: thiếu hoặc sai syncSecret." })
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
 
-  if (incoming && incoming.action !== "check_update") {
+  // Dùng LockService tránh ghi đè lẫn nhau khi 2 thiết bị đồng bộ cùng lúc
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    if (incoming && incoming.action === "publish_update" && incoming.versionInfo) {
+      var dl = String(incoming.versionInfo.downloadUrl || "");
+      if (dl.indexOf("https://drive.google.com/") === 0 || dl.indexOf("https://github.com/") === 0) {
+        versionInfo = incoming.versionInfo;
+        writeJsonFile(folder, "app_version.json", versionInfo);
+      }
+      return ContentService.createTextOutput(
+        JSON.stringify({ ok: true, versionInfo: versionInfo })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    var existingT = readJsonFile(folder, "transactions_T.json") || {};
+    var existingL = readJsonFile(folder, "transactions_L.json") || {};
+
+    var delMap = {};
+    (existingT.deletedIds || []).forEach(function(id) { delMap[id] = true; });
+    (existingL.deletedIds || []).forEach(function(id) { delMap[id] = true; });
+    if (incoming && Array.isArray(incoming.deletedIds)) {
+      incoming.deletedIds.forEach(function(id) { delMap[id] = true; });
+    }
+    var allDeletedIds = Object.keys(delMap);
+
+    var mergedGold = mergeById(
+      (existingT.goldLogs || []).concat(existingL.goldLogs || []),
+      incoming && incoming.goldLogs ? incoming.goldLogs : [],
+      delMap
+    );
+
+    var allTxExisting = (existingT.transactions || []).concat(existingL.transactions || []);
+    var allTxIncoming = incoming && Array.isArray(incoming.transactions) ? incoming.transactions : [];
+    var mergedAllTx = mergeById(allTxExisting, allTxIncoming, delMap);
+
+    var nowIso = new Date().toISOString();
+    var cycleKey = (incoming && incoming.cycleKey) || nowIso.slice(0, 10);
+
+    var payloadT = {
+      personId: "T",
+      updatedAt: nowIso,
+      cycleKey: cycleKey,
+      transactions: mergedAllTx.filter(function(t) { return t.personId === "T"; }),
+      goldLogs: mergedGold,
+      deletedIds: allDeletedIds
+    };
+    var payloadL = {
+      personId: "L",
+      updatedAt: nowIso,
+      cycleKey: cycleKey,
+      transactions: mergedAllTx.filter(function(t) { return t.personId === "L"; }),
+      goldLogs: mergedGold,
+      deletedIds: allDeletedIds
+    };
+
     writeJsonFile(folder, "transactions_T.json", payloadT);
     writeJsonFile(folder, "transactions_L.json", payloadL);
-  }
 
-  return ContentService.createTextOutput(
-    JSON.stringify({ ok: true, data: { T: payloadT, L: payloadL }, versionInfo: versionInfo })
-  ).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(
+      JSON.stringify({ ok: true, data: { T: payloadT, L: payloadL }, versionInfo: versionInfo })
+    ).setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    lock.releaseLock();
+  }
 }`;
 
-/** Lưu dữ liệu đã hợp nhất (giao dịch + kho vàng + danh sách xóa) vào SQLite cục bộ */
+/** Lưu dữ liệu đã hợp nhất (giao dịch + kho vàng + danh sách xóa) vào SQLite cục bộ theo đúng family_id */
 async function saveMergedDataToLocalDb(
   mergedAll: TransactionRecord[],
   mergedGold: GoldLogEntry[],
   deletedSet: Set<string>
 ): Promise<void> {
+  const famId = getCurrentFamilyId();
+  const filteredGold = mergedGold.filter(
+    (gv) => !deletedSet.has(gv.id) && !deletedSet.has(gv.id.replace(/^gv_/, ''))
+  );
+
   if (!isTauriRuntime()) {
-    localStorage.setItem(LOCAL_TX_FALLBACK_KEY, JSON.stringify(mergedAll));
-    localStorage.setItem(LOCAL_GOLD_FALLBACK_KEY, JSON.stringify(mergedGold));
+    localStorage.setItem(familyScopedKey(LOCAL_TX_FALLBACK_KEY, famId), JSON.stringify(mergedAll));
+    localStorage.setItem(
+      familyScopedKey(LOCAL_GOLD_FALLBACK_KEY, famId),
+      JSON.stringify(filteredGold)
+    );
     return;
   }
 
   const database = await getDb();
 
-  for (const gv of mergedGold) {
+  for (const delId of deletedSet) {
+    await database.execute('DELETE FROM transactions WHERE id = ? AND family_id = ?', [delId, famId]);
+    await database
+      .execute('DELETE FROM gold_vault WHERE (id = ? OR id = ?) AND family_id = ?', [
+        delId,
+        `gv_${delId}`,
+        famId,
+      ])
+      .catch(() => {});
+  }
+
+  for (const gv of filteredGold) {
     await database.execute(
-      `INSERT OR IGNORE INTO gold_vault (id, solar_date, action, gold_chi, brand, note, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO gold_vault (id, family_id, solar_date, action, gold_chi, brand, note, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         solar_date = excluded.solar_date,
+         action = excluded.action,
+         gold_chi = excluded.gold_chi,
+         brand = excluded.brand,
+         note = excluded.note
+       WHERE gold_vault.family_id = excluded.family_id`,
       [
         gv.id,
+        famId,
         gv.solarDate,
         gv.action,
         gv.goldChi,
@@ -1360,15 +1493,12 @@ async function saveMergedDataToLocalDb(
     );
   }
 
-  for (const delId of deletedSet) {
-    await database.execute('DELETE FROM transactions WHERE id = ?', [delId]);
-  }
-
   for (const tx of mergedAll) {
     const txType = resolveTransactionType(tx);
+    // Chỉ cập nhật nếu cùng family_id và bản mới có updated_at >= bản cục bộ (tránh phản hồi đồng bộ cũ ghi đè bản vừa sửa)
     await database.execute(
-      `INSERT INTO transactions (id, solar_date, person_id, type, category_id, amount, gold_chi, note, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO transactions (id, family_id, solar_date, person_id, type, category_id, amount, gold_chi, note, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          solar_date = excluded.solar_date,
          person_id = excluded.person_id,
@@ -1377,9 +1507,12 @@ async function saveMergedDataToLocalDb(
          amount = excluded.amount,
          gold_chi = excluded.gold_chi,
          note = excluded.note,
-         updated_at = excluded.updated_at`,
+         updated_at = excluded.updated_at
+       WHERE transactions.family_id = excluded.family_id
+         AND excluded.updated_at >= transactions.updated_at`,
       [
         tx.id,
+        famId,
         tx.solarDate,
         tx.personId,
         txType,
@@ -1752,25 +1885,49 @@ export function getActiveAuthSessionSync(): AuthSession | null {
   return cachedAuthSession;
 }
 
-/** Đọc danh sách tài khoản đã lưu nhờ tích chọn "Nhớ tui" */
+/** Đọc danh sách tài khoản đã lưu ("Nhớ tui") — tự động xóa sạch mọi trường password dạng rõ cũ nếu từng tồn tại */
 export function getRememberedAccounts(): RememberedAccount[] {
   try {
     const raw = localStorage.getItem(REMEMBERED_ACCOUNTS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as RememberedAccount[]) : [];
+    if (!Array.isArray(parsed)) return [];
+    let hadLegacyPassword = false;
+    const cleaned: RememberedAccount[] = parsed.map((item: any) => {
+      if (item && 'password' in item) hadLegacyPassword = true;
+      return {
+        username: String(item?.username || ''),
+        displayName: String(item?.displayName || ''),
+        avatar: String(item?.avatar || '🐉'),
+        familyName: String(item?.familyName || ''),
+        memberId: String(item?.memberId || 'T'),
+        lastUsedAt: String(item?.lastUsedAt || ''),
+      };
+    });
+    if (hadLegacyPassword) {
+      localStorage.setItem(REMEMBERED_ACCOUNTS_KEY, JSON.stringify(cleaned));
+    }
+    return cleaned;
   } catch {
     return [];
   }
 }
 
-/** Lưu hoặc cập nhật một tài khoản vào danh sách "Nhớ tui" */
+/** Lưu hoặc cập nhật một tài khoản vào danh sách "Nhớ tui" (tuyệt đối KHÔNG lưu mật khẩu dạng rõ) */
 export function saveRememberedAccount(acc: RememberedAccount): void {
   try {
+    const sanitized: RememberedAccount = {
+      username: acc.username,
+      displayName: acc.displayName,
+      avatar: acc.avatar,
+      familyName: acc.familyName,
+      memberId: acc.memberId,
+      lastUsedAt: acc.lastUsedAt,
+    };
     const list = getRememberedAccounts().filter(
-      (item) => normalizeUsername(item.username) !== normalizeUsername(acc.username)
+      (item) => normalizeUsername(item.username) !== normalizeUsername(sanitized.username)
     );
-    list.unshift(acc);
+    list.unshift(sanitized);
     localStorage.setItem(REMEMBERED_ACCOUNTS_KEY, JSON.stringify(list.slice(0, 8)));
   } catch {
     // ignore
@@ -1790,9 +1947,7 @@ export function removeRememberedAccount(username: string): void {
 }
 
 /**
- * Khởi tạo sẵn (seed) Không gian Gia đình mặc định (T & L) và 2 tài khoản:
- * - Four / 11022003TLinh.# (gắn với T)
- * - Nyra / 051102TLinh.# (gắn với L)
+ * Khởi tạo sẵn (seed) Không gian Gia đình mặc định (T & L) và 2 tài khoản bằng mã băm PBKDF2-SHA256.
  */
 export async function seedDefaultFamilyAndAccounts(): Promise<void> {
   const nowIso = new Date().toISOString();
@@ -1830,12 +1985,11 @@ export async function seedDefaultFamilyAndAccounts(): Promise<void> {
       for (const spec of SEEDED_ACCOUNTS) {
         const norm = normalizeUsername(spec.username);
         if (!accs.some((a) => a.usernameNorm === norm)) {
-          const passwordHash = await hashPassword(spec.defaultPassword, spec.username);
           accs.push({
             id: spec.id,
             usernameNorm: norm,
             username: spec.username,
-            passwordHash,
+            passwordHash: spec.defaultPasswordHash,
             displayName: spec.displayName,
             familyId: spec.familyId,
             memberId: spec.memberId,
@@ -1879,10 +2033,9 @@ export async function seedDefaultFamilyAndAccounts(): Promise<void> {
     );
   }
 
-  // 3. Seed 2 tài khoản mặc định: Four (T) và Nyra (L)
+  // 3. Seed 2 tài khoản mặc định bằng mã băm PBKDF2-SHA256
   for (const spec of SEEDED_ACCOUNTS) {
     const norm = normalizeUsername(spec.username);
-    const passwordHash = await hashPassword(spec.defaultPassword, spec.username);
     await database.execute(
       `INSERT OR IGNORE INTO auth_accounts
        (id, username_norm, username, password_hash, display_name, family_id, member_id, created_at)
@@ -1891,7 +2044,7 @@ export async function seedDefaultFamilyAndAccounts(): Promise<void> {
         spec.id,
         norm,
         spec.username,
-        passwordHash,
+        spec.defaultPasswordHash,
         spec.displayName,
         spec.familyId,
         spec.memberId,
@@ -2186,16 +2339,26 @@ export async function loginWithCredentials(
   if (!accountRow) {
     const remote = await fetchAccountFromSupabase(usernameTrimmed);
     if (remote) {
-      const candidateHash = await hashPassword(passwordInput, remote.account.username);
-      if (candidateHash !== remote.account.passwordHash) {
+      const checkRemote = await verifyPassword(
+        passwordInput,
+        remote.account.username,
+        remote.account.passwordHash
+      );
+      if (!checkRemote.valid) {
         throw new Error('Mật khẩu không chính xác.');
       }
-      await persistFamilyAndAccountLocally(remote.family, remote.members, remote.account);
+      const upgradedHash = checkRemote.needsRehash
+        ? await hashPassword(passwordInput, remote.account.username)
+        : remote.account.passwordHash;
+      await persistFamilyAndAccountLocally(remote.family, remote.members, {
+        ...remote.account,
+        passwordHash: upgradedHash,
+      });
       accountRow = {
         id: remote.account.id,
         username_norm: normalizeUsername(remote.account.username),
         username: remote.account.username,
-        password_hash: remote.account.passwordHash,
+        password_hash: upgradedHash,
         display_name: remote.account.displayName,
         family_id: remote.account.familyId,
         member_id: remote.account.memberId,
@@ -2208,9 +2371,42 @@ export async function loginWithCredentials(
     throw new Error('Tài khoản không tồn tại. Hãy kiểm tra lại tên đăng nhập (VD: Four hoặc Nyra).');
   }
 
-  const inputHash = await hashPassword(passwordInput, accountRow.username);
-  if (inputHash !== accountRow.password_hash) {
+  const checkLocal = await verifyPassword(
+    passwordInput,
+    accountRow.username,
+    accountRow.password_hash
+  );
+  if (!checkLocal.valid) {
     throw new Error('Mật khẩu không chính xác.');
+  }
+
+  // Tự động nâng cấp hash cũ (SHA-256 1 vòng) sang PBKDF2-SHA256 100.000 vòng
+  if (checkLocal.needsRehash) {
+    const upgradedHash = await hashPassword(passwordInput, accountRow.username);
+    accountRow.password_hash = upgradedHash;
+    if (isTauriRuntime()) {
+      const database = await getDb();
+      await database
+        .execute('UPDATE auth_accounts SET password_hash = ? WHERE id = ?', [
+          upgradedHash,
+          accountRow.id,
+        ])
+        .catch(() => {});
+    } else {
+      try {
+        const accsRaw = localStorage.getItem(LOCAL_ACCOUNTS_FALLBACK_KEY);
+        const accs: Array<AuthAccount & { usernameNorm: string; passwordHash: string }> = accsRaw
+          ? JSON.parse(accsRaw)
+          : [];
+        const idx = accs.findIndex((a) => a.id === accountRow!.id);
+        if (idx >= 0) {
+          accs[idx].passwordHash = upgradedHash;
+          localStorage.setItem(LOCAL_ACCOUNTS_FALLBACK_KEY, JSON.stringify(accs));
+        }
+      } catch {
+        // ignore
+      }
+    }
   }
 
   const family = await getFamilyById(accountRow.family_id);
@@ -2242,7 +2438,6 @@ export async function loginWithCredentials(
   if (rememberMe) {
     saveRememberedAccount({
       username: accountRow.username,
-      password: passwordInput,
       displayName: member.name || accountRow.display_name,
       avatar: member.avatar || '🐉',
       familyName: family.name,
@@ -2757,8 +2952,8 @@ export async function changeCurrentAccountPassword(
     );
     if (rows.length === 0) throw new Error('Không tìm thấy tài khoản.');
     const acc = rows[0];
-    const oldHash = await hashPassword(oldPassword, acc.username);
-    if (oldHash !== acc.password_hash) {
+    const checkOld = await verifyPassword(oldPassword, acc.username, acc.password_hash);
+    if (!checkOld.valid) {
       throw new Error('Mật khẩu hiện tại không đúng.');
     }
     const newHash = await hashPassword(newPassword, acc.username);
@@ -2766,14 +2961,6 @@ export async function changeCurrentAccountPassword(
       'UPDATE auth_accounts SET password_hash = ? WHERE id = ?',
       [newHash, accountId]
     );
-
-    // Cập nhật mật khẩu trong danh sách "Nhớ tui" nếu có
-    const remembered = getRememberedAccounts().find(
-      (r) => normalizeUsername(r.username) === acc.username_norm
-    );
-    if (remembered) {
-      saveRememberedAccount({ ...remembered, password: newPassword });
-    }
   }
 }
 

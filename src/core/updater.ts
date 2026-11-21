@@ -12,6 +12,29 @@ export interface UpdateCheckResult {
   releasedAt?: string;
 }
 
+/** Danh sách tên miền HTTPS được phép mở khi tải bản cập nhật (chặn link độc hại / RCE) */
+const ALLOWED_UPDATE_HOSTS = new Set([
+  'drive.google.com',
+  'github.com',
+  'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com',
+]);
+
+/** Xác thực URL tải cập nhật: bắt buộc HTTPS và thuộc tên miền tin cậy */
+export function sanitizeUpdateDownloadUrl(rawUrl?: string): string {
+  const candidate = (rawUrl || '').trim();
+  if (!candidate) return GOOGLE_DRIVE_FOLDER_BROWSER_URL;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol === 'https:' && ALLOWED_UPDATE_HOSTS.has(parsed.hostname.toLowerCase())) {
+      return candidate;
+    }
+  } catch {
+    // URL không hợp lệ -> rơi về link mặc định an toàn
+  }
+  return GOOGLE_DRIVE_FOLDER_BROWSER_URL;
+}
+
 /** Đọc thông tin phiên bản mới nhất từ bộ nhớ cache cục bộ */
 export function getCachedUpdateInfo(): UpdateCheckResult | null {
   try {
@@ -23,7 +46,7 @@ export function getCachedUpdateInfo(): UpdateCheckResult | null {
       hasUpdate,
       currentVersion: CURRENT_APP_VERSION,
       latestVersion: info.latestVersion || CURRENT_APP_VERSION,
-      downloadUrl: info.downloadUrl || GOOGLE_DRIVE_FOLDER_BROWSER_URL,
+      downloadUrl: sanitizeUpdateDownloadUrl(info.downloadUrl),
       changelog: info.changelog || 'Bản cập nhật tính năng mới từ Lưu Nhật Các',
       releasedAt: info.releasedAt,
     };
@@ -78,15 +101,19 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult> {
     };
 
     if (json && json.versionInfo && json.versionInfo.latestVersion) {
-      cacheUpdateInfo(json.versionInfo);
-      const hasUpdate = isNewerVersionAvailable(json.versionInfo.latestVersion);
+      const safeInfo: AppVersionInfo = {
+        ...json.versionInfo,
+        downloadUrl: sanitizeUpdateDownloadUrl(json.versionInfo.downloadUrl),
+      };
+      cacheUpdateInfo(safeInfo);
+      const hasUpdate = isNewerVersionAvailable(safeInfo.latestVersion);
       return {
         hasUpdate,
         currentVersion: CURRENT_APP_VERSION,
-        latestVersion: json.versionInfo.latestVersion,
-        downloadUrl: json.versionInfo.downloadUrl || GOOGLE_DRIVE_FOLDER_BROWSER_URL,
-        changelog: json.versionInfo.changelog || 'Bản cập nhật tính năng mới từ Lưu Nhật Các',
-        releasedAt: json.versionInfo.releasedAt,
+        latestVersion: safeInfo.latestVersion,
+        downloadUrl: safeInfo.downloadUrl || GOOGLE_DRIVE_FOLDER_BROWSER_URL,
+        changelog: safeInfo.changelog || 'Bản cập nhật tính năng mới từ Lưu Nhật Các',
+        releasedAt: safeInfo.releasedAt,
       };
     }
   } catch (err) {
@@ -106,8 +133,8 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult> {
   );
 }
 
-/** Tải và cài đặt bản cập nhật: Mở thư mục / link tải trực tiếp trên trình duyệt */
+/** Tải và cài đặt bản cập nhật: Mở thư mục / link tải trực tiếp trên trình duyệt (đã kiểm duyệt miền tin cậy) */
 export function openUpdateDownload(downloadUrl?: string): void {
-  const target = (downloadUrl || '').trim() || GOOGLE_DRIVE_FOLDER_BROWSER_URL;
+  const target = sanitizeUpdateDownloadUrl(downloadUrl);
   void openExternalUrl(target);
 }

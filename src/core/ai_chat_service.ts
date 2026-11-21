@@ -14,6 +14,7 @@ import type {
   PalaceData,
   AiGatewayConfig,
   GatewayProviderPreset,
+  GatewayProviderProfile,
   GatewayHealthStatus,
   GatewayModelItem,
 } from './types';
@@ -63,6 +64,15 @@ export const GATEWAY_PRESETS: GatewayPresetInfo[] = [
     docsLabel: 'Lấy Key Google AI Studio',
   },
   {
+    id: 'groq',
+    label: '⚡ Groq (Miễn Phí)',
+    shortDesc: 'Free Tier siêu nhanh (>300 tok/s): Llama 3.3 70B, Qwen3, Kimi...',
+    defaultUrl: 'https://api.groq.com/openai/v1',
+    keyPlaceholder: 'Dán Groq API Key (gsk_...) vào đây...',
+    docsUrl: 'https://console.groq.com/keys',
+    docsLabel: 'Lấy Key Groq Miễn Phí',
+  },
+  {
     id: 'custom',
     label: '⚙️ Custom Gateway',
     shortDesc: 'Tự nhập bất kỳ endpoint chuẩn OpenAI (/v1) nào khác',
@@ -79,6 +89,7 @@ export function detectPresetFromUrl(url: string): GatewayProviderPreset {
   if (u.includes(':20128') || u.includes('9router')) return '9router';
   if (u.includes('openrouter.ai')) return 'openrouter';
   if (u.includes('127.0.0.1:8787') || u.includes('localhost:8787')) return 'lnc_google';
+  if (u.includes('api.groq.com') || u.includes('groq.com')) return 'groq';
   return 'custom';
 }
 
@@ -130,6 +141,141 @@ function splitHttpStatus(rawOutput: string): { status: number; body: string } {
   return { status: 200, body: rawOutput.trim() };
 }
 
+/** Các mã HTTP được coi là lỗi tạm thời / hết hạn mức → nên tự động dò model khác */
+export const SWITCHABLE_HTTP_STATUSES = [402, 404, 429, 500, 502, 503, 504];
+
+export interface DetailedGatewayError {
+  status: number;
+  message: string;
+  errorType?: string;
+  providerName?: string;
+}
+
+/**
+ * Bóc tách lỗi chi tiết từ mọi Gateway:
+ * - OpenRouter: { error: { code, message: "Provider returned error", metadata: { raw, provider_name } } }
+ * - 9Router: { error: { message: '[429]: {"type":"error","error":{"type":"FreeUsageLimitError",...}}' } }
+ * - LNC Local: { error: { message, code } }
+ */
+export function extractDetailedGatewayError(
+  statusCode: number,
+  parsed: any,
+  rawBody = ''
+): DetailedGatewayError {
+  const errObj = parsed?.error ?? parsed;
+  let status = statusCode;
+  // Ưu tiên mã lỗi số trong body (Tauri call_ai_gateway không trả HTTP status)
+  const bodyCode = Number(errObj?.code);
+  if ((!status || status < 400) && bodyCode >= 400 && bodyCode < 600) status = bodyCode;
+
+  let message =
+    typeof errObj === 'string'
+      ? errObj
+      : String(errObj?.message || parsed?.message || rawBody || 'Lỗi không xác định').trim();
+  let errorType: string | undefined = typeof errObj?.type === 'string' ? errObj.type : undefined;
+  const providerName: string | undefined = errObj?.metadata?.provider_name || undefined;
+
+  // OpenRouter: chi tiết thật nằm trong metadata.raw
+  const metaRaw = errObj?.metadata?.raw;
+  if (metaRaw) {
+    const rawStr = typeof metaRaw === 'string' ? metaRaw : JSON.stringify(metaRaw);
+    let detail = rawStr;
+    try {
+      const inner = JSON.parse(rawStr);
+      detail = inner?.error?.message || inner?.message || rawStr;
+    } catch {
+      // giữ nguyên chuỗi raw
+    }
+    message = `${message}${providerName ? ` [${providerName}]` : ''}: ${String(detail).slice(0, 400)}`;
+  }
+
+  // 9Router: chuỗi dạng "[429]: {json lồng}"
+  const nested = /^\s*\[(\d{3})\]\s*:\s*(\{[\s\S]*\})\s*$/.exec(message);
+  if (nested) {
+    const nestedCode = parseInt(nested[1], 10);
+    if (nestedCode >= 400) status = nestedCode;
+    try {
+      const inner = JSON.parse(nested[2]);
+      const innerErr = inner?.error ?? inner;
+      errorType = innerErr?.type || errorType;
+      message = String(innerErr?.message || message);
+    } catch {
+      // giữ nguyên
+    }
+  }
+
+  return { status: status || 500, message: message.replace(/\s+/g, ' ').trim(), errorType, providerName };
+}
+
+/**
+ * Chấm điểm "chất lượng" model theo tên để sắp xếp từ TỐT NHẤT đến TỆ NHẤT.
+ * Công thức: điểm dòng model (tier) + phiên bản × 3 − phạt (mini/lite/nhỏ/preview/free).
+ * Trả về -999 với model không dùng để chat (embedding, tts, image, video...).
+ */
+export function scoreModelQuality(modelId: string): number {
+  const id = (modelId || '').toLowerCase();
+  // Loại bỏ model không dùng để chat văn bản thông thường (embedding, tts, audio, image, robotics, guard...)
+  if (
+    /(embed|tts|whisper|imagen|image-gen|veo|aqa|moderation|audio|transcrib|rerank|robotics|computer-use|deep-research|native-audio|learnlm|safeguard|prompt-guard|llama-guard|shieldgemma|\blive\b)/.test(
+      id
+    )
+  ) {
+    return -999;
+  }
+
+  // Điểm theo dòng model (lấy mức cao nhất khớp được)
+  const tiers: Array<[RegExp, number]> = [
+    [/opus/, 100],
+    [/argon/, 96],
+    [/\bgpt-5\b/, 95],
+    [/\bo3\b|o3-pro/, 92],
+    [/gemini-[\d.]+-pro|gemini-pro|-pro\b/, 90],
+    [/sonnet/, 88],
+    [/grok-4/, 86],
+    [/gpt-4\.1|gpt-4o/, 84],
+    [/deepseek-(r1|reasoner)/, 84],
+    [/deepseek/, 80],
+    [/qwen3|qwen-max|qwen-plus/, 78],
+    [/kimi|glm-4|minimax/, 76],
+    [/flash/, 70],
+    [/haiku/, 68],
+    [/llama/, 60],
+    [/mistral|mixtral/, 60],
+    [/gemma/, 55],
+  ];
+  let score = 40;
+  for (const [re, val] of tiers) {
+    if (re.test(id)) score = Math.max(score, val);
+  }
+
+  // Cộng điểm phiên bản (VD: gemini-3.7 → +11.1, gpt-4.1 → +12.3)
+  const ver = /(?:^|[-_/ v])(\d{1,2}(?:\.\d{1,2})?)(?=[-_.:]|$)/.exec(id);
+  if (ver) {
+    const v = parseFloat(ver[1]);
+    if (v > 0 && v < 20) score += v * 3;
+  }
+  // Model lớn (70b, 405b...) cộng điểm
+  const size = /(\d{2,3})b\b/.exec(id);
+  if (size) score += Math.min(10, parseInt(size[1], 10) / 40);
+
+  // Phạt các bản thu nhỏ / thử nghiệm / miễn phí (dùng ranh giới từ để không phạt nhầm "gemini" hay "minimax")
+  if (/(?:^|[-_/.])(mini|nano|lite|small|tiny)\b/.test(id)) score -= 15;
+  if (/\b([1-9])b\b/.test(id)) score -= 20;
+  if (/preview|exp/.test(id)) score -= 3;
+  if (/:free|-free\b/.test(id)) score -= 2;
+  if (/thinking/.test(id)) score += 2;
+  return score;
+}
+
+/** Sắp xếp danh sách model từ tốt nhất đến tệ nhất, bỏ model không dùng để chat */
+export function rankModelsBestToWorst<T extends { id: string }>(models: T[]): T[] {
+  return models
+    .map((m) => ({ m, s: scoreModelQuality(m.id) }))
+    .filter((x) => x.s > -999)
+    .sort((a, b) => b.s - a.s)
+    .map((x) => x.m);
+}
+
 /**
  * Quy tắc nhân vật mặc định của Chuyên Gia Tử Vi AI theo đúng yêu cầu của người dùng.
  */
@@ -172,23 +318,66 @@ const AI_GATEWAY_CFG_KEY = 'lnc4tl:ai_gateway_config_v2';
 const isTauriRuntime = (): boolean =>
   typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
-/** Đọc cấu hình AI Proxy/Gateway hiện tại (không gán cứng mặc định gemini-argon) */
+/** Lấy hồ sơ cấu hình riêng (URL, API Key, Model) của từng Provider — không dùng chung 1 Key cho tất cả */
+export function getProviderProfile(
+  preset: GatewayProviderPreset,
+  cfg: AiGatewayConfig = getAiGatewayConfig()
+): GatewayProviderProfile {
+  const saved = cfg.providerProfiles?.[preset];
+  const presetInfo = GATEWAY_PRESETS.find((p) => p.id === preset);
+  if (saved) {
+    return {
+      gatewayUrl: (saved.gatewayUrl || presetInfo?.defaultUrl || '').trim(),
+      apiKey: (saved.apiKey ?? '').trim(),
+      model: (saved.model ?? '').trim(),
+    };
+  }
+  // Nếu preset chưa từng lưu riêng, chỉ lấy từ cấu hình hiện hành khi đúng preset đó
+  if (cfg.providerPreset === preset) {
+    return {
+      gatewayUrl: (cfg.gatewayUrl || presetInfo?.defaultUrl || '').trim(),
+      apiKey: (cfg.virtualKey ?? '').trim(),
+      model: (cfg.model ?? '').trim(),
+    };
+  }
+  return {
+    gatewayUrl: presetInfo?.defaultUrl || '',
+    apiKey: '',
+    model: '',
+  };
+}
+
+/** Đọc cấu hình AI Proxy/Gateway hiện tại (lưu riêng API Key & Model theo từng Provider) */
 export function getAiGatewayConfig(): AiGatewayConfig {
   try {
     const raw = localStorage.getItem(AI_GATEWAY_CFG_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<AiGatewayConfig>;
-      const gwUrl = (parsed.gatewayUrl || DEFAULT_GATEWAY_URL).trim();
+      const gwUrl = (parsed.gatewayUrl || 'http://localhost:20128/v1').trim();
+      const activePreset = parsed.providerPreset || detectPresetFromUrl(gwUrl);
+      const profiles: Partial<Record<GatewayProviderPreset, GatewayProviderProfile>> = {
+        ...(parsed.providerProfiles || {}),
+      };
+      // Di trú dữ liệu cũ: chỉ gán key hiện có vào đúng preset đang hoạt động, không rải sang provider khác
+      if (!profiles[activePreset]) {
+        profiles[activePreset] = {
+          gatewayUrl: gwUrl,
+          apiKey: (parsed.virtualKey ?? '').trim(),
+          model: (parsed.model ?? '').trim(),
+        };
+      }
+      const activeProf = profiles[activePreset]!;
       return {
-        providerPreset: parsed.providerPreset || detectPresetFromUrl(gwUrl),
-        gatewayUrl: gwUrl,
-        virtualKey: (parsed.virtualKey ?? '').trim(),
-        model: (parsed.model ?? '').trim(),
+        providerPreset: activePreset,
+        gatewayUrl: (activeProf.gatewayUrl || gwUrl).trim(),
+        virtualKey: (activeProf.apiKey ?? '').trim(),
+        model: (activeProf.model ?? '').trim(),
         thinkingLevel:
           parsed.thinkingLevel === 'LOW' || parsed.thinkingLevel === 'HIGH'
             ? parsed.thinkingLevel
             : 'MEDIUM',
         systemPersona: (parsed.systemPersona || MASTER_TUVI_SYSTEM_PROMPT).trim(),
+        providerProfiles: profiles,
       };
     }
   } catch {
@@ -201,21 +390,50 @@ export function getAiGatewayConfig(): AiGatewayConfig {
     model: '',
     thinkingLevel: 'MEDIUM',
     systemPersona: MASTER_TUVI_SYSTEM_PROMPT,
+    providerProfiles: {
+      '9router': {
+        gatewayUrl: 'http://localhost:20128/v1',
+        apiKey: '',
+        model: '',
+      },
+    },
   };
 }
 
-/** Lưu cấu hình AI Proxy/Gateway */
+/** Lưu cấu hình AI Proxy/Gateway (lưu tách biệt API Key, URL, Model vào hồ sơ riêng của từng Provider) */
 export function saveAiGatewayConfig(cfg: Partial<AiGatewayConfig>): AiGatewayConfig {
   const cur = getAiGatewayConfig();
-  const nextUrl = (cfg.gatewayUrl ?? cur.gatewayUrl).trim() || 'http://localhost:20128/v1';
-  const nextPreset = cfg.providerPreset ?? detectPresetFromUrl(nextUrl);
+  const nextPreset =
+    cfg.providerPreset ??
+    (cfg.gatewayUrl ? detectPresetFromUrl(cfg.gatewayUrl) : cur.providerPreset || '9router');
+  const presetInfo = GATEWAY_PRESETS.find((p) => p.id === nextPreset);
+  const prevProfile = getProviderProfile(nextPreset, cur);
+
+  const nextUrl =
+    (cfg.gatewayUrl !== undefined ? cfg.gatewayUrl : prevProfile.gatewayUrl).trim() ||
+    presetInfo?.defaultUrl ||
+    '';
+  const nextKey = (cfg.virtualKey !== undefined ? cfg.virtualKey : prevProfile.apiKey).trim();
+  const nextModel = (cfg.model !== undefined ? cfg.model : prevProfile.model).trim();
+
+  const nextProfiles: Partial<Record<GatewayProviderPreset, GatewayProviderProfile>> = {
+    ...(cur.providerProfiles || {}),
+    ...(cfg.providerProfiles || {}),
+    [nextPreset]: {
+      gatewayUrl: nextUrl,
+      apiKey: nextKey,
+      model: nextModel,
+    },
+  };
+
   const next: AiGatewayConfig = {
     providerPreset: nextPreset,
     gatewayUrl: nextUrl,
-    virtualKey: (cfg.virtualKey ?? cur.virtualKey).trim(),
-    model: (cfg.model ?? cur.model).trim(),
+    virtualKey: nextKey,
+    model: nextModel,
     thinkingLevel: cfg.thinkingLevel ?? cur.thinkingLevel,
     systemPersona: (cfg.systemPersona ?? cur.systemPersona).trim() || MASTER_TUVI_SYSTEM_PROMPT,
+    providerProfiles: nextProfiles,
   };
   try {
     localStorage.setItem(AI_GATEWAY_CFG_KEY, JSON.stringify(next));
@@ -355,7 +573,8 @@ export async function fetchAccountModelsFromGateway(
         ok: Boolean(parsed.ok),
         hasArgonAccess: parsed.hasArgonAccess,
         note: parsed.note,
-        models: Array.isArray(parsed.models) ? parsed.models : [],
+        // Sắp xếp sẵn từ model tốt nhất đến tệ nhất
+        models: Array.isArray(parsed.models) ? rankModelsBestToWorst(parsed.models) : [],
         error: parsed.error,
       };
     }
@@ -400,18 +619,20 @@ export async function fetchAccountModelsFromGateway(
       ? parsed
       : [];
 
-    const models: GatewayModelItem[] = rawList
-      .map((item) => {
-        const id = String(item?.id || item?.name || '').replace(/^models\//, '').trim();
-        const displayName = String(item?.name || item?.displayName || item?.owned_by || id).trim();
-        const description = String(item?.description || '').trim();
-        return { id, displayName, description };
-      })
-      .filter((m) => Boolean(m.id));
+    const models: GatewayModelItem[] = rankModelsBestToWorst(
+      rawList
+        .map((item) => {
+          const id = String(item?.id || item?.name || '').replace(/^models\//, '').trim();
+          const displayName = String(item?.name || item?.displayName || item?.owned_by || id).trim();
+          const description = String(item?.description || '').trim();
+          return { id, displayName, description };
+        })
+        .filter((m) => Boolean(m.id))
+    );
 
     return {
       ok: true,
-      note: `Đã tải ${models.length} model/combo từ ${endpoints.modelsUrl}. Hãy chọn 1 model bên dưới!`,
+      note: `Đã tải ${models.length} model/combo từ ${endpoints.modelsUrl} (đã sắp xếp từ mạnh nhất đến yếu nhất). Hãy chọn 1 model bên dưới!`,
       models,
     };
   } catch (err) {
@@ -438,13 +659,38 @@ export interface GatewayConnectionTestResult {
   quotaHint?: string;
   isZeroQuotaLimit?: boolean;
   retrySeconds?: number;
+  errorType?: string;
+}
+
+/** Gợi ý xử lý tiếng Việt theo mã lỗi / loại lỗi thực tế */
+function buildSmartHint(status: number, errorType: string | undefined, model: string, url: string): string {
+  if (errorType === 'FreeUsageLimitError') {
+    return `Kết nối Gateway đã thông suốt, nhưng nhà cung cấp của model "${model}" đã hết hạn mức miễn phí. Hệ thống sẽ dò model khác đang hoạt động (ưu tiên model mạnh nhất).`;
+  }
+  if (status === 429) {
+    return `Kết nối & API Key đã đúng, nhưng model "${model}" đang bị giới hạn tốc độ / hết hạn mức (HTTP 429). Hãy dùng nút "🔍 Tự Động Dò Model Tốt Nhất Đang Hoạt Động".`;
+  }
+  if (status === 502 || status === 503 || status === 504) {
+    return `Kết nối & API Key đã đúng, nhưng model "${model}" đang quá tải tạm thời (HTTP ${status}). Hãy dùng nút "🔍 Tự Động Dò Model Tốt Nhất Đang Hoạt Động".`;
+  }
+  if (status === 401 || status === 403) {
+    return `API Key không hợp lệ hoặc không có quyền (HTTP ${status}). Hãy kiểm tra lại API Key.`;
+  }
+  if (status === 402) {
+    return `Tài khoản không đủ credit cho model "${model}" (HTTP 402). Hãy nạp thêm credit hoặc dò model miễn phí khác.`;
+  }
+  if (status === 404) {
+    return `Không tìm thấy model "${model}" trên Gateway (HTTP 404). Hãy tải lại danh sách model.`;
+  }
+  return `Hãy kiểm tra lại URL Gateway (${url}), API Key và tên Model "${model}".`;
 }
 
 /**
  * Kiểm tra kết nối toàn diện tới Gateway đang chọn (9Router, OpenRouter, LNC Local, hoặc Custom).
+ * fastProbe = true: bỏ qua các lần thử lại (dùng khi dò model hàng loạt).
  */
 export async function testAiGatewayConnection(
-  params?: { model?: string; thinkingLevel?: string },
+  params?: { model?: string; thinkingLevel?: string; fastProbe?: boolean },
   cfg: AiGatewayConfig = getAiGatewayConfig()
 ): Promise<GatewayConnectionTestResult> {
   const activeModel = (params?.model ?? cfg.model).trim();
@@ -467,6 +713,7 @@ export async function testAiGatewayConnection(
       const bodyJson = JSON.stringify({
         model: activeModel,
         thinkingLevel: params?.thinkingLevel || cfg.thinkingLevel || 'LOW',
+        fastProbe: Boolean(params?.fastProbe),
       });
       let raw = '';
       if (isTauriRuntime()) {
@@ -508,6 +755,7 @@ export async function testAiGatewayConnection(
     ],
     maxTokens: 64,
     skipSystemPrompt: true,
+    _noRetry: Boolean(params?.fastProbe),
     cfg: {
       ...cfg,
       model: activeModel,
@@ -527,15 +775,256 @@ export async function testAiGatewayConnection(
     };
   }
 
+  // Trả đúng mã HTTP thực tế (429, 503, 401...) thay vì gán cứng 400
+  const realStatus = res.status || 400;
   return {
     ok: false,
-    status: 400,
+    status: realStatus,
     latencyMs,
     requestedModel: activeModel,
     targetModel: activeModel,
+    errorType: res.errorType,
     error: res.error || `Không gọi được ${endpoints.chatCompletionsUrl}.`,
-    quotaHint: `Hãy kiểm tra lại URL Gateway (${endpoints.chatCompletionsUrl}), API Key và tên Model "${activeModel}".`,
+    quotaHint: buildSmartHint(realStatus, res.errorType, activeModel, endpoints.chatCompletionsUrl),
   };
+}
+
+/** Lỗi có nên tự động dò & chuyển model khác không */
+export function isSwitchableModelError(status?: number, errorType?: string): boolean {
+  if (errorType === 'FreeUsageLimitError') return true;
+  return typeof status === 'number' && SWITCHABLE_HTTP_STATUSES.includes(status);
+}
+
+export interface FindWorkingModelResult {
+  ok: boolean;
+  model?: string;
+  testResult?: GatewayConnectionTestResult;
+  tried: Array<{ model: string; status?: number; error?: string }>;
+  error?: string;
+}
+
+/** Xếp xen kẽ Round-Robin theo nhóm (VD: theo nhánh provider) để không bị kẹt ở 1 nhánh lỗi */
+function interleaveByGroup<T>(items: T[], getGroup: (item: T) => string): T[] {
+  const buckets = new Map<string, T[]>();
+  for (const item of items) {
+    const key = getGroup(item);
+    const list = buckets.get(key);
+    if (list) list.push(item);
+    else buckets.set(key, [item]);
+  }
+  const result: T[] = [];
+  const queues = Array.from(buckets.values());
+  let remaining = true;
+  while (remaining) {
+    remaining = false;
+    for (const q of queues) {
+      if (q.length > 0) {
+        result.push(q.shift()!);
+        if (q.length > 0) remaining = true;
+      }
+    }
+  }
+  return result;
+}
+
+/**
+ * Xây dựng hàng đợi ứng viên thông minh (từ tốt nhất đến tệ nhất) theo từng loại Gateway,
+ * tránh bị kẹt ở Top 10 cùng 1 nhóm lỗi (trả phí 402 trên OpenRouter, Pro limit=0 trên Google, 1 nhánh chết trên 9Router).
+ */
+export function buildSmartProbeQueue(
+  models: GatewayModelItem[],
+  cfg: AiGatewayConfig,
+  opts?: { excludeModels?: string[]; skipProviderPrefix?: string; maxCandidates?: number }
+): string[] {
+  const exclude = new Set((opts?.excludeModels || []).map((m) => m.trim()).filter(Boolean));
+  const skipPrefix = (opts?.skipProviderPrefix || '').trim();
+  const limit = opts?.maxCandidates ?? 18;
+  const preset = cfg.providerPreset || detectPresetFromUrl(cfg.gatewayUrl);
+
+  const ranked = rankModelsBestToWorst(models)
+    .filter((m) => !exclude.has(m.id))
+    .filter((m) => !skipPrefix || !m.id.startsWith(skipPrefix));
+
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const pushUnique = (id: string) => {
+    if (!id || seen.has(id) || exclude.has(id)) return;
+    seen.add(id);
+    out.push(id);
+  };
+
+  if (preset === 'openrouter') {
+    // Tầng 1: Tối đa 2 model trả phí mạnh nhất (nếu lỗi 402 sẽ bỏ qua ngay toàn bộ nhóm trả phí)
+    const paid = ranked.filter((m) => !/:free\b/i.test(m.id) && m.id !== 'openrouter/free');
+    for (const m of paid.slice(0, 2)) pushUnique(m.id);
+
+    // Tầng 2: Luôn ưu tiên openrouter/free (bộ định tuyến miễn phí chính thức của OpenRouter)
+    pushUnique('openrouter/free');
+
+    // Tầng 3: Các model :free xếp từ mạnh đến yếu, xen kẽ đa họ model để tránh nghẽn 1 nhà cung cấp
+    const freeList = ranked.filter((m) => /:free\b/i.test(m.id));
+    for (const m of interleaveByGroup(freeList, (x) => providerPrefixOf(x.id) || 'other')) {
+      pushUnique(m.id);
+    }
+    return out.slice(0, limit);
+  }
+
+  if (preset === 'lnc_google') {
+    // Tầng 1: Tối đa 2 bản Pro mới nhất (nếu limit: 0 sẽ nhảy thẳng xuống tầng Flash)
+    const pros = ranked.filter((m) => /\bpro\b|-pro\b/i.test(m.id));
+    const flashes = ranked.filter(
+      (m) => /flash/i.test(m.id) && !/lite/i.test(m.id) && !/\bpro\b|-pro\b/i.test(m.id)
+    );
+    const litesAndGemma = ranked.filter(
+      (m) => /lite|gemma/i.test(m.id) && !/\bpro\b|-pro\b/i.test(m.id)
+    );
+    for (const m of pros.slice(0, 2)) pushUnique(m.id);
+    for (const m of flashes.slice(0, 6)) pushUnique(m.id);
+    for (const m of litesAndGemma.slice(0, 8)) pushUnique(m.id);
+    for (const m of ranked) pushUnique(m.id);
+    return out.slice(0, limit);
+  }
+
+  // 9Router / Groq / Custom: xen kẽ Round-Robin theo nhánh Provider (mạnh nhất mỗi nhánh trước)
+  const diverse = interleaveByGroup(ranked, (x) => providerPrefixOf(x.id) || '_root');
+  for (const m of diverse) pushUnique(m.id);
+  return out.slice(0, limit);
+}
+
+/**
+ * Tự động dò model đang hoạt động, thử lần lượt TỪ TỐT NHẤT ĐẾN TỆ NHẤT
+ * kết hợp phân tầng thông minh & loại trừ động (Dynamic Pruning) các nhánh lỗi.
+ */
+export async function findWorkingModelOnGateway(
+  cfg: AiGatewayConfig = getAiGatewayConfig(),
+  opts?: {
+    excludeModels?: string[];
+    skipProviderPrefix?: string;
+    maxCandidates?: number;
+    onProgress?: (info: { index: number; total: number; model: string }) => void;
+  }
+): Promise<FindWorkingModelResult> {
+  const tried: FindWorkingModelResult['tried'] = [];
+  const listRes = await fetchAccountModelsFromGateway(cfg);
+  if (!listRes.ok || listRes.models.length === 0) {
+    return {
+      ok: false,
+      tried,
+      error: listRes.error || 'Không tải được danh sách model để dò.',
+    };
+  }
+
+  const preset = cfg.providerPreset || detectPresetFromUrl(cfg.gatewayUrl);
+  const maxCandidates = opts?.maxCandidates ?? 18;
+  const queue = buildSmartProbeQueue(listRes.models, cfg, { ...opts, maxCandidates });
+
+  // Bộ lọc loại trừ động trong lúc dò
+  let skipPaidOpenRouter = false;
+  let skipGooglePro = false;
+  const deadPrefixes = new Set<string>();
+  if (opts?.skipProviderPrefix) deadPrefixes.add(opts.skipProviderPrefix);
+
+  let attempted = 0;
+  for (let i = 0; i < queue.length; i++) {
+    const modelId = queue[i];
+    const pfx = providerPrefixOf(modelId);
+
+    // Áp dụng loại trừ động để không đốt lượt vào nhóm đã biết là chết
+    if (skipPaidOpenRouter && !/:free\b/i.test(modelId) && modelId !== 'openrouter/free') {
+      continue;
+    }
+    if (skipGooglePro && /\bpro\b|-pro\b/i.test(modelId)) {
+      continue;
+    }
+    if (pfx && deadPrefixes.has(pfx)) {
+      continue;
+    }
+
+    attempted++;
+    opts?.onProgress?.({ index: attempted, total: queue.length, model: modelId });
+    const r = await testAiGatewayConnection(
+      { model: modelId, thinkingLevel: 'LOW', fastProbe: true },
+      { ...cfg, model: modelId }
+    );
+    if (r.ok) {
+      return { ok: true, model: modelId, testResult: r, tried };
+    }
+    tried.push({ model: modelId, status: r.status, error: r.error });
+
+    // Nếu API Key của Gateway trực tiếp sai (401) -> dừng sớm ngay lập tức
+    if (
+      r.status === 401 &&
+      (preset === 'openrouter' || preset === 'groq' || preset === 'lnc_google')
+    ) {
+      return {
+        ok: false,
+        tried,
+        error: `API Key của ${preset.toUpperCase()} không hợp lệ hoặc đã hết hạn (HTTP 401). Hãy kiểm tra lại API Key.`,
+      };
+    }
+
+    // OpenRouter gặp 402 (hết credit) -> bỏ qua toàn bộ model trả phí còn lại
+    if (preset === 'openrouter' && r.status === 402) {
+      skipPaidOpenRouter = true;
+    }
+
+    // Google AI Studio gặp limit: 0 trên bản Pro -> nhảy thẳng xuống tầng Flash & Gemma
+    if (preset === 'lnc_google' && r.isZeroQuotaLimit && /\bpro\b|-pro\b/i.test(modelId)) {
+      skipGooglePro = true;
+    }
+
+    // 9Router / Custom gặp lỗi hết hạn mức hoặc xác thực theo nhánh -> loại bỏ cả nhánh đó
+    if (
+      pfx &&
+      preset !== 'openrouter' &&
+      (r.errorType === 'FreeUsageLimitError' ||
+        r.status === 401 ||
+        r.status === 402 ||
+        r.status === 403)
+    ) {
+      deadPrefixes.add(pfx);
+    }
+  }
+
+  return {
+    ok: false,
+    tried,
+    error: `Đã thử ${tried.length} model (từ mạnh nhất đến yếu nhất, đã tự động lọc nhánh lỗi) nhưng chưa có model nào phản hồi trên ${preset.toUpperCase()}. Hãy xem bảng chi tiết bên dưới hoặc chuyển sang nguồn thay thế (như ⚡ Groq Free).`,
+  };
+}
+
+/** Lấy tiền tố nhà cung cấp (VD: "oc/" từ "oc/deepseek-v4.1-flash-free") */
+function providerPrefixOf(modelId: string): string {
+  const idx = modelId.indexOf('/');
+  return idx > 0 ? modelId.slice(0, idx + 1) : '';
+}
+
+/**
+ * Gọi AI với cơ chế tự động chuyển model (Auto-Failover):
+ * nếu model hiện tại lỗi 429/503/hết hạn mức → dò model tốt nhất còn hoạt động,
+ * lưu lại vào cấu hình và gửi lại yêu cầu.
+ */
+async function callWithAutoFailover(params: {
+  messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
+}): Promise<{ ok: boolean; content?: string; error?: string; switchedFrom?: string; switchedTo?: string }> {
+  const cfg = getAiGatewayConfig();
+  const first = await callMasterGatewayCompletion({ messages: params.messages, cfg });
+  if (first.ok && first.content) return first;
+  if (!cfg.model || !isSwitchableModelError(first.status, first.errorType)) return first;
+
+  const found = await findWorkingModelOnGateway(cfg, {
+    excludeModels: [cfg.model],
+    skipProviderPrefix: first.errorType === 'FreeUsageLimitError' ? providerPrefixOf(cfg.model) : '',
+    maxCandidates: 6,
+  });
+  if (!found.ok || !found.model) return first;
+
+  const newCfg = saveAiGatewayConfig({ model: found.model });
+  const second = await callMasterGatewayCompletion({ messages: params.messages, cfg: newCfg });
+  if (second.ok && second.content) {
+    return { ...second, switchedFrom: cfg.model, switchedTo: found.model };
+  }
+  return second;
 }
 
 function formatPalaceLine(p: PalaceData): string {
@@ -721,7 +1210,17 @@ export async function callMasterGatewayCompletion(params: {
   maxTokens?: number;
   skipSystemPrompt?: boolean;
   _retried402?: boolean;
-}): Promise<{ ok: boolean; content?: string; upstreamModel?: string; error?: string }> {
+  /** Bỏ qua thử lại 503 (dùng khi dò model hàng loạt) */
+  _noRetry?: boolean;
+  _retried503?: boolean;
+}): Promise<{
+  ok: boolean;
+  content?: string;
+  upstreamModel?: string;
+  error?: string;
+  status?: number;
+  errorType?: string;
+}> {
   const cfg = params.cfg || getAiGatewayConfig();
   if (!cfg.model || !cfg.model.trim()) {
     return {
@@ -819,12 +1318,8 @@ export async function callMasterGatewayCompletion(params: {
     }
 
     if (statusCode >= 400 || parsed?.error) {
-      const errMsg =
-        typeof parsed?.error === 'string'
-          ? parsed.error
-          : parsed?.error?.message ||
-            parsed?.message ||
-            JSON.stringify(parsed?.error || parsed);
+      const detail = extractDetailedGatewayError(statusCode, parsed, rawBody);
+      const errMsg = detail.message;
 
       // Tự động co giãn max_tokens nếu OpenRouter báo "can only afford X" (HTTP 402)
       const affordMatch = /can only afford\s+(\d+)/i.exec(String(errMsg));
@@ -842,9 +1337,23 @@ export async function callMasterGatewayCompletion(params: {
         }
       }
 
+      // Quá tải tạm thời (502/503/504) ở Gateway ngoài: chờ 1.5s rồi thử lại 1 lần
+      // (LNC Local đã tự retry phía server.mjs nên bỏ qua)
+      if (
+        [502, 503, 504].includes(detail.status) &&
+        !endpoints.isLncLocal &&
+        !params._noRetry &&
+        !params._retried503
+      ) {
+        await new Promise((r) => setTimeout(r, 1500));
+        return callMasterGatewayCompletion({ ...params, _retried503: true });
+      }
+
       return {
         ok: false,
-        error: `Lỗi từ Gateway (${endpoints.chatCompletionsUrl}, HTTP ${statusCode}): ${errMsg}`,
+        status: detail.status,
+        errorType: detail.errorType,
+        error: `Lỗi từ Gateway (${endpoints.chatCompletionsUrl}, HTTP ${detail.status}): ${errMsg}`,
       };
     }
 
@@ -914,13 +1423,16 @@ export async function autoGenerateMasterChartReading(params: {
       `3. Bấm Độn Nhật Vận Lưu Nhật ngày ${dateStr} (Ngày ${lunarInfo.dayCanChi}) & Bí Pháp Phong Thủy Cải Vận.`,
     ].join('\n');
 
-    const res = await callMasterGatewayCompletion({
+    const res = await callWithAutoFailover({
       messages: [{ role: 'user', content: autoPrompt }],
     });
 
     if (res.ok && res.content) {
+      const switchNote = res.switchedTo
+        ? `> ⚙️ Model "${res.switchedFrom}" đang quá tải / hết hạn mức — đã tự động chuyển sang model "${res.switchedTo}".\n\n`
+        : '';
       return {
-        content: res.content,
+        content: switchNote + res.content,
         fromGateway: true,
       };
     }
@@ -977,11 +1489,14 @@ export async function sendChatToMasterAi(params: {
     },
   ];
 
-  const res = await callMasterGatewayCompletion({ messages });
+  const res = await callWithAutoFailover({ messages });
   if (res.ok && res.content) {
+    const switchNote = res.switchedTo
+      ? `> ⚙️ Model "${res.switchedFrom}" đang quá tải / hết hạn mức — đã tự động chuyển sang model "${res.switchedTo}".\n\n`
+      : '';
     return {
       ok: true,
-      reply: res.content,
+      reply: switchNote + res.content,
       fromGateway: true,
     };
   }

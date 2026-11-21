@@ -493,10 +493,9 @@ export interface AuthSession {
   loggedInAt: string;
 }
 
-/** Thông tin tài khoản đã lưu khi tích chọn "Nhớ tui" */
+/** Thông tin tài khoản đã lưu khi tích chọn "Nhớ tui" (tuyệt đối KHÔNG lưu mật khẩu dạng rõ) */
 export interface RememberedAccount {
   username: string;
-  password?: string;
   displayName: string;
   avatar: string;
   familyName: string;
@@ -519,7 +518,14 @@ export interface SupabaseAuthConfig {
 export type ArgonThinkingLevel = 'LOW' | 'MEDIUM' | 'HIGH';
 
 /** Các nguồn Gateway AI hỗ trợ chọn nhanh hoặc tự nhập */
-export type GatewayProviderPreset = '9router' | 'openrouter' | 'lnc_google' | 'custom';
+export type GatewayProviderPreset = '9router' | 'openrouter' | 'lnc_google' | 'groq' | 'custom';
+
+/** Hồ sơ cấu hình lưu riêng cho từng nhà cung cấp Gateway (không dùng chung 1 API Key) */
+export interface GatewayProviderProfile {
+  gatewayUrl: string;
+  apiKey: string;
+  model: string;
+}
 
 /** Cấu hình kết nối AI Proxy / Gateway cho Chuyên Gia Tử Vi AI */
 export interface AiGatewayConfig {
@@ -529,6 +535,8 @@ export interface AiGatewayConfig {
   model: string;
   thinkingLevel: ArgonThinkingLevel;
   systemPersona: string;
+  /** Lưu riêng URL, API Key và Model cho từng Provider (9router, openrouter, lnc_google, groq, custom) */
+  providerProfiles?: Partial<Record<GatewayProviderPreset, GatewayProviderProfile>>;
 }
 
 /** Một tin nhắn trong lịch sử luận giải & trò chuyện với Chuyên Gia Tử Vi AI */

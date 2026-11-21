@@ -77,10 +77,8 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => {
     const saved = getRememberedAccounts();
     setRememberedList(saved);
     if (saved.length > 0) {
+      // Chỉ tự điền tên đăng nhập đã nhớ, tuyệt đối không lưu hay tự điền mật khẩu dạng rõ từ localStorage
       setUsername(saved[0].username);
-      if (saved[0].password) {
-        setPassword(saved[0].password);
-      }
       setRememberMe(true);
     }
 
@@ -93,7 +91,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => {
   const handleSelectRemembered = (acc: RememberedAccount) => {
     setErrorMsg(null);
     setUsername(acc.username);
-    setPassword(acc.password || '');
+    setPassword('');
     setRememberMe(true);
   };
 

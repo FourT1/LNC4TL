@@ -55,12 +55,13 @@ export const SUGGESTED_AVATARS: string[] = [
 ];
 
 /**
- * Tài khoản khởi tạo sẵn (seed) cho T (Four) và L (Nyra) theo yêu cầu.
+ * Tài khoản khởi tạo sẵn (seed) cho T (Four) và L (Nyra) — chỉ lưu mã băm PBKDF2-SHA256,
+ * KHÔNG lưu mật khẩu dạng rõ trong mã nguồn.
  */
 export interface SeededAccountSpec {
   id: string;
   username: string;
-  defaultPassword: string;
+  defaultPasswordHash: string;
   displayName: string;
   memberId: PersonId;
   familyId: string;
@@ -70,7 +71,8 @@ export const SEEDED_ACCOUNTS: SeededAccountSpec[] = [
   {
     id: 'acc_t_four',
     username: 'Four',
-    defaultPassword: '11022003TLinh.#',
+    defaultPasswordHash:
+      'pbkdf2_sha256:100000:b37cd731a07eb1a15dd7c1905e92eeda:8815e4afffcd1c582c081c5dd1bc2907110f36beec9195e9895cfc9b39bd6f98',
     displayName: 'T (Four)',
     memberId: 'T',
     familyId: DEFAULT_FAMILY_ID,
@@ -78,7 +80,8 @@ export const SEEDED_ACCOUNTS: SeededAccountSpec[] = [
   {
     id: 'acc_l_nyra',
     username: 'Nyra',
-    defaultPassword: '051102TLinh.#',
+    defaultPasswordHash:
+      'pbkdf2_sha256:100000:6e1cb5c1600069a3b6483f8e7dc0f213:afc87f2937348bf65dde43673dc50973a5fe586084de8d4c41270e0d3678e117',
     displayName: 'L (Nyra)',
     memberId: 'L',
     familyId: DEFAULT_FAMILY_ID,
@@ -90,19 +93,41 @@ export function normalizeUsername(username: string): string {
   return (username || '').trim().toLowerCase();
 }
 
-/**
- * Băm mật khẩu kèm salt bằng SHA-256 (Web Crypto API, có fallback thuần TS).
- */
-export async function hashPassword(password: string, salt: string): Promise<string> {
+const PBKDF2_ITERATIONS = 100_000;
+
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function hexToBytes(hex: string): Uint8Array {
+  const clean = hex.trim();
+  const out = new Uint8Array(Math.floor(clean.length / 2));
+  for (let i = 0; i < out.length; i++) {
+    out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16) || 0;
+  }
+  return out;
+}
+
+/** So sánh 2 chuỗi hash theo thời gian hằng (chống timing attack) */
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+/** Băm mật khẩu chuẩn cũ (SHA-256 1 vòng) — chỉ dùng để xác minh & tự động nâng cấp tài khoản cũ */
+async function hashPasswordLegacy(password: string, salt: string): Promise<string> {
   const raw = `lnc4tl_v1:${normalizeUsername(salt)}:${password}`;
   if (typeof crypto !== 'undefined' && crypto.subtle) {
     const encoded = new TextEncoder().encode(raw);
     const buffer = await crypto.subtle.digest('SHA-256', encoded);
-    return Array.from(new Uint8Array(buffer))
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('');
+    return bytesToHex(new Uint8Array(buffer));
   }
-  // Fallback FNV-1a mở rộng nếu môi trường thiếu WebCrypto
   let h1 = 0xdeadbeef ^ raw.length;
   let h2 = 0x41c6ce57 ^ raw.length;
   for (let i = 0; i < raw.length; i++) {
@@ -113,6 +138,77 @@ export async function hashPassword(password: string, salt: string): Promise<stri
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+}
+
+async function derivePbkdf2Hex(
+  password: string,
+  saltBytes: Uint8Array,
+  iterations: number
+): Promise<string> {
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(password),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  const derivedBits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: saltBytes as BufferSource, iterations, hash: 'SHA-256' },
+    keyMaterial,
+    256
+  );
+  return bytesToHex(new Uint8Array(derivedBits));
+}
+
+/**
+ * Băm mật khẩu an toàn bằng PBKDF2-SHA256 (100.000 vòng + salt ngẫu nhiên 16 byte).
+ * Định dạng lưu trữ: pbkdf2_sha256:100000:<saltHex>:<hashHex>
+ */
+export async function hashPassword(password: string, saltFallback: string): Promise<string> {
+  if (typeof crypto !== 'undefined' && crypto.subtle && typeof crypto.getRandomValues === 'function') {
+    const saltBytes = new Uint8Array(16);
+    crypto.getRandomValues(saltBytes);
+    const derivedHex = await derivePbkdf2Hex(password, saltBytes, PBKDF2_ITERATIONS);
+    return `pbkdf2_sha256:${PBKDF2_ITERATIONS}:${bytesToHex(saltBytes)}:${derivedHex}`;
+  }
+  return hashPasswordLegacy(password, saltFallback);
+}
+
+/**
+ * Xác minh mật khẩu (hỗ trợ cả PBKDF2-SHA256 mới lẫn SHA-256 cũ).
+ * Trả về needsRehash = true nếu tài khoản vẫn đang dùng hash cũ để tự động nâng cấp lên PBKDF2.
+ */
+export async function verifyPassword(
+  password: string,
+  username: string,
+  storedHash: string
+): Promise<{ valid: boolean; needsRehash: boolean }> {
+  const hashStr = (storedHash || '').trim();
+  if (!hashStr) return { valid: false, needsRehash: false };
+
+  if (hashStr.startsWith('pbkdf2_sha256:')) {
+    const parts = hashStr.split(':');
+    if (parts.length !== 4) return { valid: false, needsRehash: false };
+    const iterations = parseInt(parts[1], 10);
+    const saltHex = parts[2];
+    const expectedHex = parts[3];
+    if (!iterations || iterations < 10_000 || !saltHex || !expectedHex) {
+      return { valid: false, needsRehash: false };
+    }
+    if (typeof crypto === 'undefined' || !crypto.subtle) {
+      return { valid: false, needsRehash: false };
+    }
+    const derivedHex = await derivePbkdf2Hex(password, hexToBytes(saltHex), iterations);
+    return {
+      valid: constantTimeEqual(derivedHex, expectedHex),
+      needsRehash: iterations < PBKDF2_ITERATIONS,
+    };
+  }
+
+  // Tương thích ngược với tài khoản băm SHA-256 1 vòng trước đây
+  const legacyCandidate = await hashPasswordLegacy(password, username);
+  const valid = constantTimeEqual(legacyCandidate, hashStr);
+  return { valid, needsRehash: valid };
 }
 
 /** Tạo mã mời Gia đình ngẫu nhiên (VD: LNC-8392) */
@@ -253,9 +349,15 @@ ALTER TABLE public.lnc_families ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.lnc_family_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.lnc_accounts ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Allow anon access lnc_families" ON public.lnc_families FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow anon access lnc_family_members" ON public.lnc_family_members FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow anon access lnc_accounts" ON public.lnc_accounts FOR ALL USING (true) WITH CHECK (true);`;
+-- LƯU Ý BẢO MẬT QUAN TRỌNG:
+-- Mặc định RLS đang khóa toàn bộ truy cập anon (deny-all) để tránh lộ mật khẩu băm (password_hash) và dữ liệu gia đình khác.
+-- Khi triển khai sản phẩm thực tế, hãy dùng Supabase Auth (auth.uid()) hoặc RPC/Edge Function xác thực thay vì mở policy USING (true) cho role anon!
+-- Ví dụ chính sách tối thiểu chỉ cho phép người dùng đã đăng nhập Supabase Auth:
+CREATE POLICY "Authenticated read own family" ON public.lnc_families FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Authenticated write own family" ON public.lnc_families FOR INSERT TO authenticated WITH CHECK (true);
+CREATE POLICY "Authenticated update own family" ON public.lnc_families FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Authenticated access lnc_family_members" ON public.lnc_family_members FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Authenticated access lnc_accounts" ON public.lnc_accounts FOR ALL TO authenticated USING (true) WITH CHECK (true);`;
 
 function buildSupabaseHeaders(cfg: SupabaseAuthConfig, prefer?: string): Record<string, string> {
   const headers: Record<string, string> = {
@@ -267,7 +369,7 @@ function buildSupabaseHeaders(cfg: SupabaseAuthConfig, prefer?: string): Record<
   return headers;
 }
 
-/** Đẩy thông tin Gia đình, Thành viên và Tài khoản lên Supabase Postgres (nếu đã bật) */
+/** Đẩy thông tin Gia đình, Thành viên và Tài khoản lên Supabase Postgres (kiểm tra rõ response.ok) */
 export async function syncAuthBundleToSupabase(params: {
   family: FamilySpace;
   members: FamilyMember[];
@@ -278,7 +380,7 @@ export async function syncAuthBundleToSupabase(params: {
 
   try {
     // 1. Upsert family
-    await fetch(`${cfg.url}/rest/v1/lnc_families?on_conflict=id`, {
+    const famRes = await fetch(`${cfg.url}/rest/v1/lnc_families?on_conflict=id`, {
       method: 'POST',
       headers: buildSupabaseHeaders(cfg, 'resolution=merge-duplicates,return=minimal'),
       body: JSON.stringify({
@@ -290,10 +392,14 @@ export async function syncAuthBundleToSupabase(params: {
         updated_at: new Date().toISOString(),
       }),
     });
+    if (!famRes.ok) {
+      console.warn('[Supabase] Upsert family failed:', famRes.status);
+      return false;
+    }
 
     // 2. Upsert family members (tối đa 5 người)
     if (params.members.length > 0) {
-      await fetch(`${cfg.url}/rest/v1/lnc_family_members?on_conflict=family_id,id`, {
+      const memRes = await fetch(`${cfg.url}/rest/v1/lnc_family_members?on_conflict=family_id,id`, {
         method: 'POST',
         headers: buildSupabaseHeaders(cfg, 'resolution=merge-duplicates,return=minimal'),
         body: JSON.stringify(
@@ -310,11 +416,15 @@ export async function syncAuthBundleToSupabase(params: {
           }))
         ),
       });
+      if (!memRes.ok) {
+        console.warn('[Supabase] Upsert family members failed:', memRes.status);
+        return false;
+      }
     }
 
     // 3. Upsert account nếu có
     if (params.account) {
-      await fetch(`${cfg.url}/rest/v1/lnc_accounts?on_conflict=username_norm`, {
+      const accRes = await fetch(`${cfg.url}/rest/v1/lnc_accounts?on_conflict=username_norm`, {
         method: 'POST',
         headers: buildSupabaseHeaders(cfg, 'resolution=merge-duplicates,return=minimal'),
         body: JSON.stringify({
@@ -328,6 +438,10 @@ export async function syncAuthBundleToSupabase(params: {
           created_at: params.account.createdAt,
         }),
       });
+      if (!accRes.ok) {
+        console.warn('[Supabase] Upsert account failed:', accRes.status);
+        return false;
+      }
     }
 
     saveSupabaseConfig({ ...cfg, lastSyncedAt: new Date().toISOString() });

@@ -40,11 +40,14 @@ import {
   GATEWAY_PRESETS,
   detectPresetFromUrl,
   getAiGatewayConfig,
+  getProviderProfile,
   saveAiGatewayConfig,
   checkGatewayHealth,
   setupGatewayAccountAuth,
   fetchAccountModelsFromGateway,
   testAiGatewayConnection,
+  findWorkingModelOnGateway,
+  isSwitchableModelError,
   type GatewayConnectionTestResult,
 } from '../core/ai_chat_service';
 import {
@@ -101,6 +104,12 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
   const [modelsNote, setModelsNote] = useState<string | null>(null);
   const [testingConn, setTestingConn] = useState(false);
   const [connTestResult, setConnTestResult] = useState<GatewayConnectionTestResult | null>(null);
+  // Trạng thái dò model tự động (từ tốt nhất đến tệ nhất)
+  const [scanningModels, setScanningModels] = useState(false);
+  const [scanProgress, setScanProgress] = useState<string | null>(null);
+  const [scanTriedLog, setScanTriedLog] = useState<
+    Array<{ model: string; status?: number; error?: string }>
+  >([]);
 
   // Form Đổi mật khẩu
   const [oldPass, setOldPass] = useState('');
@@ -229,18 +238,32 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
   };
 
   const handleSelectPreset = (presetId: GatewayProviderPreset) => {
+    // Lưu lại URL / API Key / Model hiện tại vào hồ sơ riêng của provider cũ trước khi chuyển
+    const updated = saveAiGatewayConfig({
+      providerPreset,
+      gatewayUrl,
+      virtualKey,
+      model,
+      thinkingLevel,
+      systemPersona,
+    });
+    // Nạp hồ sơ riêng của provider mới (mỗi provider có API Key & Model độc lập, không dùng chung)
+    const nextProfile = getProviderProfile(presetId, updated);
     setProviderPreset(presetId);
+    setGatewayUrl(nextProfile.gatewayUrl);
+    setVirtualKey(nextProfile.apiKey);
+    setModel(nextProfile.model);
     setMsg(null);
     setConnTestResult(null);
     setAccountModels([]);
     setModelsNote(null);
-    const presetInfo = GATEWAY_PRESETS.find((p) => p.id === presetId);
-    if (presetInfo && presetInfo.defaultUrl) {
-      setGatewayUrl(presetInfo.defaultUrl);
-      if (presetId === 'lnc_google' && virtualKey === 'sk-lnc4tl-argon-local') {
-        setVirtualKey('');
-      }
-    }
+    setScanTriedLog([]);
+    saveAiGatewayConfig({
+      providerPreset: presetId,
+      gatewayUrl: nextProfile.gatewayUrl,
+      virtualKey: nextProfile.apiKey,
+      model: nextProfile.model,
+    });
   };
 
   const handleInspectAccountModels = async () => {
@@ -341,8 +364,70 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
         savedCfg
       );
       setConnTestResult(res);
+      // Lỗi 429/503/hết hạn mức → tự động dò model tốt nhất đang hoạt động
+      if (!res.ok && savedCfg.model && isSwitchableModelError(res.status, res.errorType)) {
+        setTestingConn(false);
+        await handleAutoFindWorkingModel(res);
+      }
     } finally {
       setTestingConn(false);
+    }
+  };
+
+  /**
+   * Dò lần lượt các model trên Gateway TỪ TỐT NHẤT ĐẾN TỆ NHẤT,
+   * chọn & lưu model đầu tiên phản hồi thành công.
+   */
+  const handleAutoFindWorkingModel = async (failed?: GatewayConnectionTestResult | null) => {
+    const savedCfg = saveAiGatewayConfig({
+      providerPreset,
+      gatewayUrl,
+      virtualKey,
+      model,
+      thinkingLevel,
+      systemPersona,
+    });
+    const failedModel = failed?.requestedModel || savedCfg.model;
+    const slashIdx = failedModel ? failedModel.indexOf('/') : -1;
+    const skipPrefix =
+      failed?.errorType === 'FreeUsageLimitError' && slashIdx > 0
+        ? failedModel.slice(0, slashIdx + 1)
+        : '';
+
+    setScanningModels(true);
+    setScanTriedLog([]);
+    setScanProgress('Đang tải danh sách model và phân tầng dò từ mạnh nhất đến yếu nhất...');
+    try {
+      const found = await findWorkingModelOnGateway(savedCfg, {
+        excludeModels: failedModel ? [failedModel] : [],
+        skipProviderPrefix: skipPrefix,
+        maxCandidates: 18,
+        onProgress: ({ index, total, model: m }) =>
+          setScanProgress(`Đang thử model ${index}/${total}: ${m}`),
+      });
+      if (found.ok && found.model) {
+        setModel(found.model);
+        saveAiGatewayConfig({
+          providerPreset,
+          gatewayUrl,
+          virtualKey,
+          model: found.model,
+        });
+        if (found.testResult) setConnTestResult(found.testResult);
+        setScanTriedLog([]);
+        setMsg({
+          ok: true,
+          text: failedModel
+            ? `Model "${failedModel}" đang lỗi — đã tự động chuyển sang model tốt nhất đang hoạt động: "${found.model}".`
+            : `Đã chọn model tốt nhất đang hoạt động: "${found.model}".`,
+        });
+      } else {
+        setScanTriedLog(found.tried || []);
+        setMsg({ ok: false, text: found.error || 'Không tìm được model nào đang hoạt động.' });
+      }
+    } finally {
+      setScanningModels(false);
+      setScanProgress(null);
     }
   };
 
@@ -769,11 +854,12 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
                   <div>
                     <h4 className="text-sm font-bold text-amber-300 flex items-center gap-2">
                       <Server className="w-4 h-4" />
-                      <span>1. Chọn Nguồn AI Gateway (9Router, OpenRouter, Google AI, Custom)</span>
+                      <span>1. Chọn Nguồn AI Gateway (Lưu API Key Riêng Từng Nhà Cung Cấp)</span>
                     </h4>
                     <p className="text-xs text-slate-400 mt-0.5">
-                      Hỗ trợ kết nối trực tiếp vào <strong>9Router</strong> (models &amp; combos),{' '}
-                      <strong>OpenRouter.ai</strong> hoặc bất kỳ API tương thích OpenAI nào.
+                      Mỗi nguồn (<strong>9Router</strong>, <strong>OpenRouter</strong>,{' '}
+                      <strong>Google AI</strong>, <strong>Groq Free</strong>, <strong>Custom</strong>)
+                      đều lưu API Key và Model độc lập.
                     </p>
                   </div>
 
@@ -788,10 +874,14 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
                   </button>
                 </div>
 
-                {/* 4 Nút Chọn Nhanh Nguồn Gateway */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {/* 5 Nút Chọn Nhanh Nguồn Gateway (lưu key riêng từng nguồn) */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
                   {GATEWAY_PRESETS.map((p) => {
                     const isActive = providerPreset === p.id;
+                    const prof = getProviderProfile(p.id);
+                    const hasSavedKey = Boolean(
+                      prof.apiKey && prof.apiKey !== 'sk-lnc4tl-argon-local'
+                    );
                     return (
                       <button
                         key={p.id}
@@ -803,7 +893,15 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
                             : 'bg-slate-900/90 border-slate-800 text-slate-300 hover:border-slate-700'
                         }`}
                       >
-                        <p className="text-xs font-bold truncate">{p.label}</p>
+                        <div className="flex items-center justify-between gap-1">
+                          <p className="text-xs font-bold truncate">{p.label}</p>
+                          {hasSavedKey && (
+                            <span
+                              className="w-2 h-2 rounded-full bg-emerald-400 shrink-0"
+                              title="Đã lưu API Key riêng"
+                            />
+                          )}
+                        </div>
                         <p className="text-[10px] text-slate-400 truncate mt-0.5">{p.shortDesc}</p>
                       </button>
                     );
@@ -930,8 +1028,62 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
                             💡 {connTestResult.quotaHint}
                           </p>
                         )}
+                        <button
+                          type="button"
+                          disabled={scanningModels}
+                          onClick={() => void handleAutoFindWorkingModel(connTestResult)}
+                          className="mt-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 disabled:opacity-50"
+                        >
+                          <Search className="w-3.5 h-3.5" />
+                          <span>
+                            {scanningModels
+                              ? 'Đang dò model...'
+                              : '🔍 Tự Động Dò Model Tốt Nhất Đang Hoạt Động'}
+                          </span>
+                        </button>
                       </div>
                     )}
+                  </div>
+                )}
+
+                {/* Tiến trình dò model tự động (từ mạnh nhất đến yếu nhất) */}
+                {scanningModels && scanProgress && (
+                  <div className="p-3 rounded-xl border border-sky-500/40 bg-sky-950/40 text-xs text-sky-200 flex items-center gap-2">
+                    <RotateCcw className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    <span>{scanProgress}</span>
+                  </div>
+                )}
+
+                {/* Bảng nhật ký chi tiết các model vừa dò (khi không tìm thấy model sống) */}
+                {!scanningModels && scanTriedLog.length > 0 && (
+                  <div className="p-3.5 rounded-xl border border-amber-500/35 bg-slate-900/90 text-xs space-y-2.5">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <span className="font-bold text-amber-300">
+                        📋 Nhật ký dò ({scanTriedLog.length} model đã thử từ mạnh → yếu):
+                      </span>
+                      {providerPreset !== 'groq' && (
+                        <button
+                          type="button"
+                          onClick={() => handleSelectPreset('groq')}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 font-bold text-[11px]"
+                        >
+                          ⚡ Thử Nguồn Thay Thế: Groq (Miễn Phí Siêu Nhanh)
+                        </button>
+                      )}
+                    </div>
+                    <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
+                      {scanTriedLog.map((item, idx) => (
+                        <div
+                          key={`${item.model}-${idx}`}
+                          className="flex items-center justify-between gap-2 px-2 py-1 rounded bg-slate-950/70 border border-slate-800/80 text-[11px]"
+                        >
+                          <span className="font-mono text-slate-200 truncate">{item.model}</span>
+                          <span className="px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 font-mono shrink-0">
+                            HTTP {item.status || '?'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
@@ -947,19 +1099,31 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
                     <span>2. Tải Danh Sách &amp; Tự Chọn Model / Combo AI</span>
                   </h4>
 
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handleInspectAccountModels()}
-                    className="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 flex items-center gap-1.5 text-xs font-bold"
-                  >
-                    <Search className="w-3.5 h-3.5" />
-                    <span>
-                      {busy
-                        ? 'Đang tải danh sách...'
-                        : '🔍 Tải Danh Sách Model Từ Gateway (/models)'}
-                    </span>
-                  </button>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleInspectAccountModels()}
+                      className="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 flex items-center gap-1.5 text-xs font-bold"
+                    >
+                      <Search className="w-3.5 h-3.5" />
+                      <span>
+                        {busy
+                          ? 'Đang tải danh sách...'
+                          : '🔍 Tải Danh Sách Model Từ Gateway (/models)'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={scanningModels}
+                      onClick={() => void handleAutoFindWorkingModel(null)}
+                      title="Thử lần lượt các model từ mạnh nhất đến yếu nhất và chọn model đầu tiên hoạt động"
+                      className="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 flex items-center gap-1.5 text-xs font-bold disabled:opacity-50"
+                    >
+                      <Zap className="w-3.5 h-3.5" />
+                      <span>{scanningModels ? 'Đang dò...' : '⚡ Tự Chọn Model Tốt Nhất'}</span>
+                    </button>
+                  </div>
                 </div>
 
                 {modelsNote && (

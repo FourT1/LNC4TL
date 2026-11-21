@@ -479,7 +479,9 @@ export function buildDailyAiReading(date: Date): DailyAiReadingResult {
  */
 export async function fetchMasterDailyAiReading(date: Date): Promise<DailyAiReadingResult> {
   const base = buildDailyAiReading(date);
-  const cacheStorageKey = `lnc4tl:master_daily_ai_v1:${base.dateStr}:${profilesData.T.name}:${profilesData.L.name}`;
+  // Khóa cache gắn chặt vào ngày + ngày sinh + giờ sinh + tên để tránh rò rỉ chéo giữa các gia đình / hồ sơ đã sửa
+  const profileFingerprint = `${profilesData.T.id}_${profilesData.T.name}_${profilesData.T.solarBirthDate}_${profilesData.T.birthTimeIndex}__${profilesData.L.id}_${profilesData.L.name}_${profilesData.L.solarBirthDate}_${profilesData.L.birthTimeIndex}`;
+  const cacheStorageKey = `lnc4tl:master_daily_ai_v2:${base.dateStr}:${profileFingerprint}`;
 
   try {
     const cached = localStorage.getItem(cacheStorageKey);

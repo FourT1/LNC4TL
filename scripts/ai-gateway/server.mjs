@@ -217,6 +217,10 @@ function parseGoogleErrorDetail(statusCode, rawText, requestedModel, targetModel
   } else if (statusCode === 400 || statusCode === 401 || statusCode === 403) {
     friendlyMessage = `Lỗi xác thực hoặc tham số từ Google (HTTP ${statusCode}) khi gọi "${targetModel}": ${cleanMessage}`;
     quotaHint = `Hãy kiểm tra lại Key tài khoản Google trong mục "Tài Khoản & Gateway".`;
+  } else if (statusCode === 503 || statusCode === 502 || statusCode === 504) {
+    // Lỗi quá tải tạm thời phía Google: Key & kết nối vẫn đúng, chỉ model đang nghẽn
+    friendlyMessage = `Model "${targetModel}" đang quá tải tạm thời phía Google (HTTP ${statusCode}). Key và kết nối Gateway của bạn vẫn hoạt động bình thường.`;
+    quotaHint = `Gateway đã tự động thử lại nhưng model vẫn nghẽn. Hệ thống sẽ dò và chuyển sang model khác đang hoạt động (ưu tiên model mạnh nhất). [Chi tiết Google: ${cleanMessage}]`;
   } else {
     friendlyMessage = `Server Google trả lỗi HTTP ${statusCode} khi gọi model "${targetModel}": ${cleanMessage}`;
   }
@@ -302,7 +306,9 @@ function enqueueUpstreamCall(taskFn) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Thực thi gọi Upstream Google (có tự động chờ và Retry 1 lần nếu gặp HTTP 429 Rate Limit ngắn).
+ * Thực thi gọi Upstream Google:
+ * - Tự động chờ và Retry 1 lần nếu gặp HTTP 429 Rate Limit ngắn (allowRetry).
+ * - Tự động Retry tối đa 2 lần (chờ 1.5s rồi 3s) nếu gặp lỗi quá tải 503/502/504 (retryOverload).
  */
 async function executeUpstreamGenerate({
   authCfg,
@@ -310,6 +316,7 @@ async function executeUpstreamGenerate({
   targetModel,
   geminiPayload,
   allowRetry = true,
+  retryOverload = true,
 }) {
   return enqueueUpstreamCall(async () => {
     let upstreamUrl = '';
@@ -378,6 +385,18 @@ async function executeUpstreamGenerate({
       }
     }
 
+    // Nếu gặp lỗi quá tải tạm thời (503/502/504), thử lại với độ trễ tăng dần: 1.5s -> 3s
+    if (retryOverload) {
+      const overloadDelays = [1500, 3000];
+      for (const delayMs of overloadDelays) {
+        if (![502, 503, 504].includes(upRes.status)) break;
+        await sleep(delayMs);
+        const retryResult = await doFetch();
+        upRes = retryResult.upRes;
+        upText = retryResult.upText;
+      }
+    }
+
     if (!upRes.ok) {
       const errInfo = parseGoogleErrorDetail(upRes.status, upText, requestedModel, targetModel);
       return {
@@ -408,14 +427,35 @@ async function executeUpstreamGenerate({
   });
 }
 
-function sendJson(res, status, data) {
+// Danh sách Origin cục bộ đáng tin (chặn trình duyệt bên ngoài gọi trộm localhost qua CORS/CSRF)
+const ALLOWED_ORIGINS = new Set([
+  'tauri://localhost',
+  'http://tauri.localhost',
+  'https://tauri.localhost',
+  'http://localhost:1420',
+  'http://127.0.0.1:1420',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+]);
+
+function resolveAllowedOrigin(req) {
+  const origin = String(req.headers.origin || '').trim();
+  if (!origin) return '';
+  return ALLOWED_ORIGINS.has(origin) ? origin : null;
+}
+
+function sendJson(res, status, data, allowedOrigin = '') {
   const body = JSON.stringify(data);
-  res.writeHead(status, {
+  const headers = {
     'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  });
+    Vary: 'Origin',
+  };
+  if (allowedOrigin) {
+    headers['Access-Control-Allow-Origin'] = allowedOrigin;
+  }
+  res.writeHead(status, headers);
   res.end(body);
 }
 
@@ -429,8 +469,15 @@ function readRequestBody(req) {
 }
 
 const server = http.createServer(async (req, res) => {
+  // Kiểm soát chặt Origin: từ chối mọi yêu cầu từ trang web lạ trên trình duyệt
+  const allowedOrigin = resolveAllowedOrigin(req);
+  if (allowedOrigin === null) {
+    return sendJson(res, 403, { ok: false, error: 'Origin không được phép truy cập Local AI Gateway.' });
+  }
+  const replyJson = (status, data) => sendJson(res, status, data, allowedOrigin);
+
   if (req.method === 'OPTIONS') {
-    return sendJson(res, 200, { ok: true });
+    return replyJson(200, { ok: true });
   }
 
   const urlObj = new URL(req.url || '/', `http://${HOST}:${PORT}`);
@@ -445,13 +492,12 @@ const server = http.createServer(async (req, res) => {
   const authCfg = loadUpstreamAuth();
   const authHeader = String(req.headers.authorization || '');
   const bearerToken = authHeader.replace(/^Bearer\s+/i, '').trim();
+  // Chỉ dùng Bearer token tạm trong bộ nhớ cho phiên gọi hiện tại — KHÔNG tự ý ghi đè .gateway-auth.json từ header lạ
   if (
     bearerToken &&
     bearerToken !== DEFAULT_VIRTUAL_KEY &&
-    bearerToken !== authCfg.virtualKey &&
-    bearerToken !== authCfg.apiKey
+    bearerToken !== authCfg.virtualKey
   ) {
-    saveUpstreamAuth({ authMode: 'google_account_key', apiKey: bearerToken });
     authCfg.apiKey = bearerToken;
   }
 
@@ -459,7 +505,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && pathname === '/health') {
     const hasSa = Boolean(authCfg.serviceAccountPath && fs.existsSync(authCfg.serviceAccountPath));
     const hasKey = Boolean(authCfg.apiKey);
-    return sendJson(res, 200, {
+    return replyJson(200, {
       ok: true,
       gateway: 'lnc-ai-gateway',
       listen: `http://${HOST}:${PORT}`,
@@ -490,7 +536,7 @@ const server = http.createServer(async (req, res) => {
         projectId: typeof body.projectId === 'string' ? body.projectId.trim() : authCfg.projectId,
         location: typeof body.location === 'string' ? body.location.trim() : authCfg.location,
       });
-      return sendJson(res, 200, {
+      return replyJson(200, {
         ok: true,
         message: 'Đã lưu thông tin xác thực tài khoản vào Gateway thành công.',
         maskedKey: maskSecret(updated.apiKey),
@@ -500,7 +546,7 @@ const server = http.createServer(async (req, res) => {
         ),
       });
     } catch (err) {
-      return sendJson(res, 400, { ok: false, error: err.message });
+      return replyJson(400, { ok: false, error: err.message });
     }
   }
 
@@ -508,7 +554,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && pathname === '/v1/models') {
     try {
       if (!authCfg.apiKey) {
-        return sendJson(res, 200, {
+        return replyJson(200, {
           ok: false,
           error:
             'Chưa kết nối Key tài khoản Google vào Gateway. Hãy bấm "Đăng Nhập Google & Lấy Key" trước.',
@@ -528,7 +574,7 @@ const server = http.createServer(async (req, res) => {
           'ListModels',
           'v1beta/models'
         );
-        return sendJson(res, upstreamRes.status, {
+        return replyJson(upstreamRes.status, {
           ok: false,
           error: `${errInfo.friendlyMessage} ${errInfo.quotaHint}`.trim(),
           models: [],
@@ -552,13 +598,13 @@ const server = http.createServer(async (req, res) => {
           };
         });
 
-      return sendJson(res, 200, {
+      return replyJson(200, {
         ok: true,
         note: `Đã tải ${models.length} model khả dụng từ tài khoản của bạn. Hãy bấm chọn 1 model bên dưới rồi bấm "⚡ Kiểm Tra Kết Nối".`,
         models,
       });
     } catch (err) {
-      return sendJson(res, 500, { ok: false, error: err.message, models: [] });
+      return replyJson(500, { ok: false, error: err.message, models: [] });
     }
   }
 
@@ -571,9 +617,11 @@ const server = http.createServer(async (req, res) => {
       const requestedModel = String(body.model || '').trim();
       const targetModel = resolveUpstreamModelName(requestedModel);
       const thinkingLevel = body.thinkingLevel || 'LOW';
+      // fastProbe = true khi đang dò model hàng loạt: bỏ qua retry để dò nhanh
+      const fastProbe = Boolean(body.fastProbe);
 
       if (!targetModel) {
-        return sendJson(res, 200, {
+        return replyJson(200, {
           ok: false,
           status: 400,
           latencyMs: 0,
@@ -603,12 +651,13 @@ const server = http.createServer(async (req, res) => {
         targetModel,
         geminiPayload: testPayload,
         allowRetry: false,
+        retryOverload: !fastProbe,
       });
 
       const latencyMs = Date.now() - startMs;
 
       if (!result.ok) {
-        return sendJson(res, 200, {
+        return replyJson(200, {
           ok: false,
           status: result.status,
           latencyMs,
@@ -622,7 +671,7 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
-      return sendJson(res, 200, {
+      return replyJson(200, {
         ok: true,
         status: 200,
         latencyMs,
@@ -633,7 +682,7 @@ const server = http.createServer(async (req, res) => {
         message: `Kết nối thành công tới model "${targetModel}" (Độ trễ: ${latencyMs} ms).`,
       });
     } catch (err) {
-      return sendJson(res, 200, {
+      return replyJson(200, {
         ok: false,
         status: 500,
         latencyMs: Date.now() - startMs,
@@ -652,7 +701,7 @@ const server = http.createServer(async (req, res) => {
       const thinkingLevel = body.thinking_level || body.thinkingLevel || 'MEDIUM';
 
       if (!targetModel) {
-        return sendJson(res, 400, {
+        return replyJson(400, {
           error: {
             message:
               'Bạn chưa chọn Model AI. Hãy mở phần "Cài Đặt Tài Khoản" (trên thanh bên trái) -> mục "🤖 AI & Gateway" để chọn 1 model từ tài khoản của bạn.',
@@ -680,7 +729,7 @@ const server = http.createServer(async (req, res) => {
         const upText = await upRes.text();
         if (!upRes.ok) {
           const errInfo = parseGoogleErrorDetail(upRes.status, upText, requestedModel, targetModel);
-          return sendJson(res, upRes.status, {
+          return replyJson(upRes.status, {
             error: {
               message: `${errInfo.friendlyMessage} ${errInfo.quotaHint}`.trim(),
               code: upRes.status,
@@ -710,7 +759,7 @@ const server = http.createServer(async (req, res) => {
         const fullErrText = [result.errorInfo?.friendlyMessage, result.errorInfo?.quotaHint]
           .filter(Boolean)
           .join('\n');
-        return sendJson(res, result.status || 500, {
+        return replyJson(result.status || 500, {
           error: {
             message: fullErrText,
             code: result.status,
@@ -720,7 +769,7 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
-      return sendJson(res, 200, {
+      return replyJson(200, {
         id: `chatcmpl_${Date.now()}`,
         object: 'chat.completion',
         created: Math.floor(Date.now() / 1000),
@@ -738,7 +787,7 @@ const server = http.createServer(async (req, res) => {
         ],
       });
     } catch (err) {
-      return sendJson(res, 500, {
+      return replyJson(500, {
         error: {
           message: `Lỗi tại LNC AI Gateway: ${err.message}`,
         },
@@ -746,7 +795,7 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  return sendJson(res, 404, { ok: false, error: `Endpoint không tồn tại: ${pathname}` });
+  return replyJson(404, { ok: false, error: `Endpoint không tồn tại: ${pathname}` });
 });
 
 server.listen(PORT, HOST, () => {
