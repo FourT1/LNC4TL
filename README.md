@@ -81,7 +81,7 @@ LNC4TL/
 │   └── main.tsx
 ├── src-tauri/              # Mã nguồn Rust & cấu hình Tauri v2 (tauri.conf.json, Cargo.toml)
 ├── scripts/
-│   ├── ai-gateway/         # Trạm trung chuyển AI cục bộ (server.mjs, litellm_config.yaml, edge fn)
+│   ├── ai-gateway/         # Trạm trung chuyển AI cục bộ (server.mjs, supabase-edge-index.ts)
 │   ├── build-app.ps1       # Script build 5 bước (TSC, Vite, đóng app, NSIS, mở lại app)
 │   ├── start-ai-gateway.ps1# Khởi động/khởi động lại trạm AI Gateway trên cổng 8787
 │   └── publish-update.ps1  # Nâng version, đóng gói và gửi thông báo cập nhật
