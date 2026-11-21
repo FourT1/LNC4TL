@@ -304,62 +304,54 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
       : 0;
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
-      {/* HEADER BAR */}
-      <div className="card flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
+    <div className="p-5 max-w-7xl mx-auto space-y-5 animate-fade-in">
+      {/* HEADER BAR gọn sạch (tránh lặp bộ lọc Thành viên/Máy đã có trên TopWorkspaceBar & Sidebar) */}
+      <div className="card py-4 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-amber-400 shrink-0">
             <Wallet className="w-5 h-5" />
           </div>
-          <div>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-lg font-bold text-white tracking-wide">
-                Quản Lý Tài Chính: Nguồn Thu, Chi Tiêu &amp; Kho Vàng
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-base font-bold text-white tracking-wide">
+                Nguồn Thu, Chi Tiêu &amp; Kho Vàng
               </h1>
               <span
-                className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
                   isBothSelected
-                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                    ? 'bg-amber-500/15 text-amber-300 border-amber-500/35'
                     : hasT
-                    ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
-                    : 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                    ? 'bg-sky-500/15 text-sky-300 border-sky-500/35'
+                    : 'bg-rose-500/15 text-rose-300 border-rose-500/35'
                 }`}
               >
                 {activeLabel}
               </span>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold border bg-slate-900 border-slate-700/80 text-slate-300 flex items-center gap-1 shadow-inner">
-                <span>💻</span>
-                <span>
-                  {deviceOwner === 'L'
-                    ? `${profilesData.L.avatar} Máy của ${profilesData.L.name}`
-                    : `${profilesData.T.avatar} Máy của ${profilesData.T.name}`}
-                </span>
-              </span>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
-              Đối chiếu dòng tiền Thu - Chi • Kho Vàng Dự Trữ Chung (T &amp; L) • Đồng bộ 07:00 sáng
+              Đối chiếu dòng tiền Thu – Chi • Kho Vàng Dự Trữ Chung ({profilesData.T.name} &amp; {profilesData.L.name})
             </p>
           </div>
         </div>
 
         {/* Bộ điều hướng tháng & Nút Thêm Thu / Chi */}
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <div className="flex items-center gap-1 bg-slate-950/80 border border-slate-800 rounded-xl p-1">
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1 bg-[#0e1118] border border-slate-800 rounded-xl p-1">
             <button
               type="button"
               onClick={() => changeMonth(-1)}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors focus-ring"
               title="Tháng trước"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="px-3 text-xs font-bold text-amber-300 min-w-[105px] text-center">
+            <span className="px-3 text-xs font-bold text-amber-300 min-w-[105px] text-center num-tabular">
               {monthTitle}
             </span>
             <button
               type="button"
               onClick={() => changeMonth(1)}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors focus-ring"
               title="Tháng sau"
             >
               <ChevronRight className="w-4 h-4" />
@@ -369,7 +361,7 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
           <button
             type="button"
             onClick={() => openAddModal('income')}
-            className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-all shadow-md shadow-emerald-500/20"
+            className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-all shadow-md shadow-emerald-500/20 focus-ring"
           >
             <Plus className="w-4 h-4" />
             Thêm Nguồn Thu
@@ -378,7 +370,7 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
           <button
             type="button"
             onClick={() => openAddModal('expense')}
-            className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-all shadow-md shadow-amber-500/20"
+            className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-all shadow-md shadow-amber-500/20 focus-ring"
           >
             <Plus className="w-4 h-4" />
             Thêm Khoản Chi
@@ -389,7 +381,7 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
       {/* HÀNG 3 THẺ TỔNG QUAN DÒNG TIỀN (NGUỒN THU - KHOẢN CHI - TÍCH LŨY RÒNG & KHO VÀNG CHUNG) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Thẻ 1: TỔNG NGUỒN THU (XANH NGỌC) */}
-        <div className="card border-emerald-500/35 bg-gradient-to-br from-emerald-950/25 via-slate-900 to-slate-900 flex flex-col justify-between space-y-3">
+        <div className="card border-emerald-500/35 bg-gradient-to-br from-emerald-950/25 via-[#131722] to-[#131722] flex flex-col justify-between space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
               <TrendingUp className="w-4 h-4" />
@@ -399,10 +391,10 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
               Thu nhập (+)
             </span>
           </div>
-          <div className="text-2xl font-extrabold text-emerald-300 tracking-tight">
+          <div className="text-2xl font-extrabold text-emerald-300 tracking-tight num-tabular">
             + {formatVnd(summary.totalIncome)}
           </div>
-          <div className="flex items-center justify-between text-xs pt-2 border-t border-emerald-500/20">
+          <div className="flex items-center justify-between text-xs pt-2 border-t border-emerald-500/20 num-tabular">
             <span className="text-sky-300 font-medium">
               {profilesData.T.avatar} {profilesData.T.name}: {formatVnd(summary.totalIncomeT)}
             </span>
@@ -413,20 +405,20 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
         </div>
 
         {/* Thẻ 2: TỔNG KHOẢN CHI (ĐỎ HỒNG) */}
-        <div className="card border-rose-500/35 bg-gradient-to-br from-rose-950/25 via-slate-900 to-slate-900 flex flex-col justify-between space-y-3">
+        <div className="card border-rose-500/35 bg-gradient-to-br from-rose-950/25 via-[#131722] to-[#131722] flex flex-col justify-between space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-rose-400 flex items-center gap-1.5">
               <TrendingDown className="w-4 h-4" />
               Tổng Khoản Chi ({monthTitle})
             </span>
-            <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">
+            <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30 num-tabular">
               {summary.transactionCount} giao dịch
             </span>
           </div>
-          <div className="text-2xl font-extrabold text-rose-300 tracking-tight">
+          <div className="text-2xl font-extrabold text-rose-300 tracking-tight num-tabular">
             - {formatVnd(summary.totalExpense)}
           </div>
-          <div className="flex items-center justify-between text-xs pt-2 border-t border-rose-500/20">
+          <div className="flex items-center justify-between text-xs pt-2 border-t border-rose-500/20 num-tabular">
             <span className="text-sky-300 font-medium">
               {profilesData.T.avatar} {profilesData.T.name}: {formatVnd(summary.totalExpenseT)}
             </span>
@@ -436,15 +428,15 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
           </div>
         </div>
 
-        {/* Thẻ 3: TÍCH LŨY RÒNG (THU - CHI) & KHO VÀNG DỰ TRỮ CHUNG (KHÔNG ĐỊNH GIÁ) */}
-        <div className="card border-amber-500/40 bg-gradient-to-br from-amber-950/30 via-slate-900 to-slate-900 flex flex-col justify-between space-y-3">
+        {/* Thẻ 3: TÍCH LŨY RÒNG (THU - CHI) & KHO VÀNG DỰ TRỮ CHUNG */}
+        <div className="card border-amber-500/40 bg-gradient-to-br from-amber-950/25 via-[#131722] to-[#131722] flex flex-col justify-between space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
               <Scale className="w-4 h-4" />
               Tích Lũy Ròng (Thu - Chi)
             </span>
             <span
-              className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+              className={`px-2 py-0.5 rounded text-[10px] font-bold border num-tabular ${
                 summary.totalIncome > 0 && summary.savingsRate >= 0
                   ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
                   : 'bg-slate-800 text-slate-300 border-slate-700'
@@ -457,7 +449,7 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
           </div>
 
           <div
-            className={`text-2xl font-extrabold tracking-tight ${
+            className={`text-2xl font-extrabold tracking-tight num-tabular ${
               isPositiveNet ? 'text-white' : 'text-rose-400'
             }`}
           >
@@ -467,9 +459,9 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
 
           <div className="flex items-center justify-between text-xs pt-2 border-t border-amber-500/20">
             <span className="text-amber-300/90 font-medium">
-              🟡 Kho Vàng Dự Trữ Chung (T &amp; L):
+              🟡 Kho Vàng Chung:
             </span>
-            <strong className="text-amber-300">
+            <strong className="text-amber-300 num-tabular">
               {goldReserve.currentReserveChi} Chỉ ({(goldReserve.currentReserveChi / 10).toFixed(2)} Lượng)
             </strong>
           </div>
@@ -733,10 +725,10 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
         </div>
       </div>
 
-      {/* KHU VỰC LỊCH SỬ GIAO DỊCH (2/3) & ĐỒNG BỘ GOOGLE DRIVE (1/3) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        {/* LỊCH SỬ GIAO DỊCH THU & CHI (2 PHẦN) */}
-        <div className="lg:col-span-2 card space-y-4">
+      {/* KHU VỰC LỊCH SỬ GIAO DỊCH TOÀN CHIỀU RỘNG + THANH ĐỒNG BỘ GOOGLE DRIVE GỌN */}
+      <div className="space-y-4">
+        {/* LỊCH SỬ GIAO DỊCH THU & CHI */}
+        <div className="card space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
             <h2 className="text-sm font-bold uppercase tracking-wider text-white flex items-center gap-2">
               <History className="w-4 h-4 text-sky-400" />
@@ -744,11 +736,11 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
             </h2>
 
             {/* Bộ lọc Tất cả / Nguồn Thu / Khoản Chi */}
-            <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-950 border border-slate-800 text-xs">
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-[#0e1118] border border-slate-800 text-xs">
               <button
                 type="button"
                 onClick={() => setHistoryFilter('all')}
-                className={`px-2.5 py-1 rounded-lg font-medium transition-colors ${
+                className={`px-2.5 py-1 rounded-lg font-medium transition-colors num-tabular focus-ring ${
                   historyFilter === 'all'
                     ? 'bg-slate-800 text-white'
                     : 'text-slate-400 hover:text-slate-200'
@@ -759,7 +751,7 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
               <button
                 type="button"
                 onClick={() => setHistoryFilter('income')}
-                className={`px-2.5 py-1 rounded-lg font-medium transition-colors ${
+                className={`px-2.5 py-1 rounded-lg font-medium transition-colors focus-ring ${
                   historyFilter === 'income'
                     ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
                     : 'text-slate-400 hover:text-emerald-300'
@@ -770,7 +762,7 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
               <button
                 type="button"
                 onClick={() => setHistoryFilter('expense')}
-                className={`px-2.5 py-1 rounded-lg font-medium transition-colors ${
+                className={`px-2.5 py-1 rounded-lg font-medium transition-colors focus-ring ${
                   historyFilter === 'expense'
                     ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
                     : 'text-slate-400 hover:text-rose-300'
@@ -782,11 +774,11 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
           </div>
 
           {displayedTransactions.length === 0 ? (
-            <p className="text-xs text-slate-500 text-center py-8">
+            <p className="text-xs text-slate-400 text-center py-8">
               Không có giao dịch nào khớp với bộ lọc hiện tại.
             </p>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-[380px] overflow-y-auto pr-1">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5 max-h-[380px] overflow-y-auto pr-1">
               {displayedTransactions.map((tx) => {
                 const cat = getCategoryById(tx.categoryId);
                 const isIncome = resolveTransactionType(tx) === 'income';
@@ -794,7 +786,7 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
                 return (
                   <div
                     key={tx.id}
-                    className="p-3 rounded-xl bg-slate-950/70 border border-slate-800/90 hover:border-slate-700 transition-all flex items-center justify-between gap-2"
+                    className="p-3 rounded-xl bg-[#0e1118]/90 border border-slate-800/90 hover:border-slate-700 transition-all flex items-center justify-between gap-2"
                   >
                     <div className="flex items-start gap-2.5 min-w-0">
                       <span
@@ -811,7 +803,7 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
                         <p className="text-xs font-semibold text-slate-100 truncate">
                           {cat.icon} {tx.note}
                         </p>
-                        <p className="text-[11px] text-slate-400 mt-0.5">
+                        <p className="text-[11px] text-slate-400 mt-0.5 num-tabular">
                           📅 {formatDisplayDate(tx.solarDate)} • {cat.name}
                           {tx.goldChi > 0 && (
                             <span className="ml-1.5 text-amber-300 font-semibold">
@@ -824,7 +816,7 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
 
                     <div className="flex items-center gap-2 shrink-0">
                       <span
-                        className={`text-xs font-bold ${
+                        className={`text-xs font-bold num-tabular ${
                           isIncome ? 'text-emerald-400' : 'text-rose-400'
                         }`}
                       >
@@ -839,7 +831,7 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
                             setModalOpen(true);
                           }}
                           title="Chỉnh sửa"
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-slate-800 transition-colors"
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-slate-800 transition-colors focus-ring"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
@@ -847,7 +839,7 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
                           type="button"
                           onClick={() => void handleDeleteTransaction(tx)}
                           title="Xóa"
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-slate-800 transition-colors"
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-slate-800 transition-colors focus-ring"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -860,90 +852,74 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
           )}
         </div>
 
-        {/* CỘT PHẢI: ĐỒNG BỘ GOOGLE DRIVE */}
-        <div className="card flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-              <Cloud className="w-4 h-4 text-emerald-400" />
-              Đồng Bộ Google Drive
-            </span>
-            <span
-              className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
-                isAppsScriptUrl(syncConfig.folderPath)
-                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                  : !syncConfig.isWebUrl
-                  ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
-                  : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-              }`}
-            >
-              {isAppsScriptUrl(syncConfig.folderPath)
-                ? '🟢 Tự động (Web API)'
-                : !syncConfig.isWebUrl
-                ? '🔵 Tự động (Thư mục máy)'
-                : '🟡 Chế độ xem Web'}
-            </span>
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-1.5 text-xs text-slate-300">
-              <span className="shrink-0">
-                {isAppsScriptUrl(syncConfig.folderPath) ? '⚡' : '📁'}
-              </span>
-              <span
-                className="truncate font-mono text-[11px] text-amber-300 hover:text-amber-200 hover:underline cursor-pointer"
-                title={`Đường dẫn hiện tại: ${syncConfig.folderPath}`}
-                onClick={handleOpenDriveLink}
-              >
-                {syncConfig.folderPath}
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-400">
-              🔄 Chu kỳ 07:00 sáng • Lần cuối: {syncConfig.lastSyncTime}
-            </p>
-            <p className="text-[11px] text-slate-500">
-              Đồng bộ cả Thu - Chi cá nhân và Kho Vàng Dự Trữ Chung của 2 người.
-            </p>
-
-            {isGoogleDriveFolderWebUrl(syncConfig.folderPath) && !syncStatusMsg && (
-              <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 leading-relaxed">
-                ⚠️ Đang ở link xem thư mục trên trình duyệt (chưa truyền dữ liệu ngầm). Hãy bấm{' '}
-                <button
-                  type="button"
-                  onClick={handleOpenEditDriveModal}
-                  className="font-bold text-amber-300 underline hover:text-white"
+        {/* THANH TRẠNG THÁI ĐỒNG BỘ GOOGLE DRIVE GỌN 1 DÒNG (Progressive Disclosure) */}
+        <div className="card-subtle flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <Cloud className="w-4 h-4 text-emerald-400 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-semibold text-slate-200">Đồng Bộ Google Drive</span>
+                <span
+                  className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
+                    isAppsScriptUrl(syncConfig.folderPath)
+                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                      : !syncConfig.isWebUrl
+                      ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
+                      : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                  }`}
                 >
-                  Sửa Link (Thiết lập Phương án A)
-                </button>{' '}
-                để kết nối Web App đồng bộ tự động 100%!
+                  {isAppsScriptUrl(syncConfig.folderPath)
+                    ? '🟢 Tự động (Web API)'
+                    : !syncConfig.isWebUrl
+                    ? '🔵 Thư mục máy'
+                    : '🟡 Chế độ xem Web'}
+                </span>
+                <span className="text-[11px] text-slate-400 truncate">
+                  Chu kỳ 07:00 • Lần cuối: {syncConfig.lastSyncTime}
+                </span>
               </div>
-            )}
 
-            {syncStatusMsg && (
-              <p
-                className={`text-[11px] font-medium leading-relaxed ${
-                  syncStatusMsg.ok ? 'text-emerald-400' : 'text-amber-300'
-                }`}
-              >
-                {syncStatusMsg.text}
-              </p>
-            )}
+              {syncStatusMsg ? (
+                <p
+                  className={`text-[11px] font-medium mt-0.5 ${
+                    syncStatusMsg.ok ? 'text-emerald-400' : 'text-amber-300'
+                  }`}
+                >
+                  {syncStatusMsg.text}
+                </p>
+              ) : (
+                isGoogleDriveFolderWebUrl(syncConfig.folderPath) && (
+                  <p className="text-[11px] text-amber-200/90 mt-0.5">
+                    ⚠️ Đang ở link xem thư mục — hãy bấm{' '}
+                    <button
+                      type="button"
+                      onClick={handleOpenEditDriveModal}
+                      className="font-semibold text-amber-300 underline hover:text-white"
+                    >
+                      Cấu hình
+                    </button>{' '}
+                    để dán Web App URL đồng bộ ngầm.
+                  </p>
+                )
+              )}
+            </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-slate-800/80">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={handleOpenEditDriveModal}
-              title="Cấu hình Google Apps Script Web App (Phương án A)"
-              className="py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium flex items-center justify-center gap-1 transition-colors"
+              title="Cấu hình Google Apps Script Web App hoặc thư mục đồng bộ"
+              className="py-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1 transition-colors focus-ring"
             >
               <Pencil className="w-3 h-3 text-amber-400" />
-              Sửa Link
+              Cấu hình
             </button>
             <button
               type="button"
               onClick={handleOpenDriveLink}
               title="Mở thư mục Google Drive trên trình duyệt mặc định"
-              className="py-1.5 px-2 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-medium flex items-center justify-center gap-1 transition-colors"
+              className="py-1.5 px-2.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-medium flex items-center gap-1 transition-colors focus-ring"
             >
               <ExternalLink className="w-3 h-3" />
               Mở Drive
@@ -953,7 +929,7 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
               disabled={syncing}
               onClick={() => void handleManualSync()}
               title="Đồng bộ dữ liệu ngầm ngay lập tức"
-              className="py-1.5 px-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1 transition-colors disabled:opacity-50"
+              className="py-1.5 px-2.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center gap-1 transition-colors disabled:opacity-50 focus-ring"
             >
               <RefreshCw className={`w-3 h-3 ${syncing ? 'animate-spin' : ''}`} />
               Đồng Bộ
@@ -1005,13 +981,13 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
           </div>
         </div>
 
-        {/* 3 Ô Chỉ Số Tồn Kho Vàng (Không định giá, không thanh mục tiêu) */}
+        {/* 3 Ô Chỉ Số Tồn Kho Vàng */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="p-4 rounded-xl bg-slate-950/75 border border-amber-500/35 space-y-1">
+          <div className="card-subtle border-amber-500/35 space-y-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Tổng Vàng Dự Trữ Hiện Có (T &amp; L)
             </span>
-            <div className="text-2xl font-black text-amber-300">
+            <div className="text-2xl font-black text-amber-300 num-tabular">
               {goldReserve.currentReserveChi} Chỉ{' '}
               <span className="text-sm font-bold text-amber-200/80">
                 ({(goldReserve.currentReserveChi / 10).toFixed(2)} Lượng / Cây)
@@ -1022,26 +998,26 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-slate-950/75 border border-emerald-500/25 space-y-1">
+          <div className="card-subtle border-emerald-500/25 space-y-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Tổng Đã Mua Vào Tích Lũy
             </span>
-            <div className="text-2xl font-black text-emerald-400">
+            <div className="text-2xl font-black text-emerald-400 num-tabular">
               + {goldReserve.totalBoughtChi} Chỉ
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-slate-400 num-tabular">
               Qua {goldReserve.buyCount} lần mua vào kho dự trữ
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-slate-950/75 border border-rose-500/25 space-y-1">
+          <div className="card-subtle border-rose-500/25 space-y-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Tổng Đã Bán Ra / Chốt Lời
             </span>
-            <div className="text-2xl font-black text-rose-400">
+            <div className="text-2xl font-black text-rose-400 num-tabular">
               - {goldReserve.totalSoldChi} Chỉ
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-slate-400 num-tabular">
               {goldReserve.sellCount > 0
                 ? `Qua ${goldReserve.sellCount} lần xuất bán từ kho chung`
                 : 'Chưa bán ra — Giữ nguyên 100% tích sản'}
@@ -1093,7 +1069,7 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
                         key={log.id}
                         className="hover:bg-slate-900/50 transition-colors"
                       >
-                        <td className="py-2.5 px-4 font-semibold text-slate-200 whitespace-nowrap">
+                        <td className="py-2.5 px-4 font-semibold text-slate-200 whitespace-nowrap num-tabular">
                           📅 {formatDisplayDate(log.solarDate)}
                         </td>
                         <td className="py-2.5 px-4 whitespace-nowrap">
@@ -1108,7 +1084,7 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
                           </span>
                         </td>
                         <td
-                          className={`py-2.5 px-4 font-extrabold whitespace-nowrap ${
+                          className={`py-2.5 px-4 font-extrabold whitespace-nowrap num-tabular ${
                             isBuy ? 'text-amber-300' : 'text-rose-300'
                           }`}
                         >

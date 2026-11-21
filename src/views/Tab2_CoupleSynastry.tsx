@@ -68,21 +68,21 @@ const Tab2_CoupleSynastry: React.FC<Tab2Props> = ({ selectedPeople }) => {
     const prof = solo === 'T' ? profiles.T : profiles.L;
     const isT = solo === 'T';
     return (
-      <div className="w-full max-w-5xl mx-auto p-6 space-y-6 min-w-0">
+      <div className="w-full max-w-6xl mx-auto p-5 space-y-5 min-w-0 animate-fade-in">
         {/* Title */}
         <div className="flex items-center gap-2">
           <Heart className="w-5 h-5 text-rose-400" />
-          <h1 className="text-xl font-bold text-white">
+          <h1 className="text-lg font-bold text-white">
             Duyên Phận — Góc Nhìn Tình Duyên Của {prof.name}
           </h1>
         </div>
 
         {/* Gợi ý chọn cả hai để đối chiếu */}
-        <div className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900/70 border border-slate-700/50 text-xs text-slate-400">
+        <div className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#0e1118]/90 border border-slate-800 text-xs text-slate-400">
           <Info className="w-4 h-4 text-amber-400 flex-shrink-0" />
           <span>
             Đang hiển thị góc nhìn riêng của <strong className={isT ? 'text-amber-400' : 'text-rose-400'}>{prof.name}</strong>.
-            Chọn cả <strong className="text-amber-400">T</strong> và <strong className="text-rose-400">L</strong> ở mục &ldquo;Hiển thị cho&rdquo; bên trái để xem đối chiếu cặp đôi.
+            Chọn cả <strong className="text-amber-400">{profiles.T.name}</strong> và <strong className="text-rose-400">{profiles.L.name}</strong> ở thanh công cụ phía trên để xem đối chiếu cặp đôi.
           </span>
         </div>
 
@@ -189,16 +189,16 @@ const Tab2_CoupleSynastry: React.FC<Tab2Props> = ({ selectedPeople }) => {
   }
 
   return (
-    <div className="w-full max-w-5xl mx-auto p-6 space-y-6 min-w-0">
+    <div className="w-full max-w-6xl mx-auto p-5 space-y-5 min-w-0 animate-fade-in">
       {/* Title */}
       <div className="flex items-center gap-2">
         <Heart className="w-5 h-5 text-rose-400" />
-        <h1 className="text-xl font-bold text-white">Duyên Phận — Đối Chiếu Lá Số</h1>
+        <h1 className="text-lg font-bold text-white">Duyên Phận — Đối Chiếu Lá Số</h1>
       </div>
 
-      {/* Overview Card */}
+      {/* Overview Card dạng Hero ngang cân đối cho màn hình PC */}
       <div className="card glow-rose">
-        <div className="flex items-center justify-center gap-6 py-4">
+        <div className="flex items-center justify-center gap-8 sm:gap-12 py-3">
           {/* T */}
           <div className="text-center">
             <div className="text-4xl mb-1">{profiles.T.avatar}</div>
@@ -206,14 +206,14 @@ const Tab2_CoupleSynastry: React.FC<Tab2Props> = ({ selectedPeople }) => {
           </div>
 
           {/* Heart + Score */}
-          <div className="text-center px-4">
-            <div className="text-3xl text-rose-400 mb-2">♥</div>
+          <div className="text-center px-6">
+            <div className="text-2xl text-rose-400 mb-1">♥</div>
             <div
-              className={`text-4xl font-bold ${gradeColor(result.overallScore)}`}
+              className={`text-4xl font-bold num-tabular ${gradeColor(result.overallScore)}`}
             >
               {result.overallScore}
             </div>
-            <p className="text-sm text-slate-400 mt-1">trên 100</p>
+            <p className="text-xs text-slate-400 mt-1">trên 100</p>
             <div className="mt-2">
               <span
                 className={`inline-block px-3 py-1 rounded-full text-xs font-medium border ${
@@ -262,7 +262,7 @@ const Tab2_CoupleSynastry: React.FC<Tab2Props> = ({ selectedPeople }) => {
           <div className="mb-3">
             <div className="flex justify-between text-sm mb-1">
               <span className="text-slate-400">Điểm</span>
-              <span className={gradeColor(result.wuxingCompatibility.score)}>
+              <span className={`num-tabular font-semibold ${gradeColor(result.wuxingCompatibility.score)}`}>
                 {result.wuxingCompatibility.score}
               </span>
             </div>
@@ -290,7 +290,7 @@ const Tab2_CoupleSynastry: React.FC<Tab2Props> = ({ selectedPeople }) => {
           <div className="mb-3">
             <div className="flex justify-between text-sm mb-1">
               <span className="text-slate-400">Điểm</span>
-              <span className={gradeColor(result.palaceInteraction.score)}>
+              <span className={`num-tabular font-semibold ${gradeColor(result.palaceInteraction.score)}`}>
                 {result.palaceInteraction.score}
               </span>
             </div>
@@ -329,7 +329,7 @@ const Tab2_CoupleSynastry: React.FC<Tab2Props> = ({ selectedPeople }) => {
           <div className="mb-3">
             <div className="flex justify-between text-sm mb-1">
               <span className="text-slate-400">Điểm</span>
-              <span className={gradeColor(result.phiTinhAnalysis.score)}>
+              <span className={`num-tabular font-semibold ${gradeColor(result.phiTinhAnalysis.score)}`}>
                 {result.phiTinhAnalysis.score}
               </span>
             </div>

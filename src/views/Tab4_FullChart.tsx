@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { X, Sparkles } from 'lucide-react';
 import type {
   PersonId,
@@ -152,36 +152,44 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
     });
 
     const centerContent = (
-      <div className="col-span-2 row-span-2 min-w-0 min-h-0 overflow-hidden bg-slate-900/40 border border-slate-700/30 rounded-xl p-5 flex flex-col items-center justify-center text-center leading-relaxed">
-        <div className="text-3xl mb-2">{profile.avatar}</div>
+      <div className="col-span-2 row-span-2 min-w-0 min-h-0 overflow-hidden bg-[#0e1118]/70 border border-slate-700/40 rounded-xl p-5 flex flex-col items-center justify-center text-center leading-relaxed shadow-[inset_0_1px_0_0_rgba(255,255,255,0.03)]">
+        <div className="text-3xl mb-1.5">{profile.avatar}</div>
         <h3 className={`text-xl font-bold ${isT ? 'text-amber-400' : 'text-rose-400'}`}>
           {profile.name}
         </h3>
-        <p className="text-base text-slate-400 mt-1">
+        <p className="text-sm text-slate-400 mt-1 num-tabular">
           Sinh: {chart.solarDate}
         </p>
-        <p className="text-base text-slate-400">
+        <p className="text-sm text-slate-400">
           Âm: {chart.lunarDate}
         </p>
         <div className="mt-3 space-y-1 text-center">
           <p className="text-sm">
-            <span className="text-slate-500">Mệnh:</span>{' '}
+            <span className="text-slate-400">Mệnh:</span>{' '}
             <span className="text-amber-400 font-medium">{chart.soul}</span>
           </p>
           <p className="text-sm">
-            <span className="text-slate-500">Thân:</span>{' '}
-            <span className="text-slate-300">{chart.body}</span>
+            <span className="text-slate-400">Thân:</span>{' '}
+            <span className="text-slate-200">{chart.body}</span>
           </p>
           <p className="text-sm">
-            <span className="text-slate-500">Ngũ hành cục:</span>{' '}
+            <span className="text-slate-400">Ngũ hành cục:</span>{' '}
             <span className="text-sky-400">{chart.fiveElement}</span>
           </p>
         </div>
         {overlayMode === 'daily' && horoscope && (
-          <div className="mt-3 pt-2 border-t border-slate-700/30 text-center">
-            <p className="text-sm text-sky-400">Lưu Nhật: {formatDate(overlayDate)}</p>
+          <div className="mt-2.5 pt-2 border-t border-slate-700/40 text-center">
+            <p className="text-xs text-sky-400 num-tabular">Lưu Nhật: {formatDate(overlayDate)}</p>
           </div>
         )}
+        <button
+          type="button"
+          onClick={() => setShowReading(true)}
+          className="mt-3 px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold transition-all flex items-center gap-1.5 focus-ring"
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>Hỏi Đại Sư Tử Vi</span>
+        </button>
       </div>
     );
 
@@ -338,34 +346,30 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
   };
 
   return (
-    <div className="space-y-4 min-w-0">
-      {/* Chart Info Bar */}
-      <div className={`card py-3 px-5 ${isT ? 'border-amber-500/30' : 'border-rose-500/30'}`}>
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <div className="flex items-center gap-3">
+    <div className="space-y-3 min-w-0">
+      {/* Chart Info Bar gộp trực tiếp nút Luận Giải Lá Số AI giúp tiết kiệm chiều dọc màn hình PC */}
+      <div className={`card py-3 px-4 ${isT ? 'border-amber-500/30' : 'border-rose-500/30'}`}>
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <span className="text-lg">{profile.avatar}</span>
             <span className={`text-base font-bold ${isT ? 'text-amber-400' : 'text-rose-400'}`}>
               Lá số của {profile.name}
             </span>
-            <span className="text-sm text-slate-400">{chart.solarDate}</span>
+            <span className="text-sm text-slate-400 num-tabular">{chart.solarDate}</span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="badge-gold">{chart.soul}</span>
             <span className="badge-sky">{chart.fiveElement}</span>
+            <button
+              type="button"
+              onClick={() => setShowReading(true)}
+              className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-400 text-slate-950 text-xs font-bold hover:from-amber-300 hover:to-yellow-300 shadow-md shadow-amber-500/20 transition-all flex items-center gap-1.5 focus-ring"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              Luận Giải Lá Số AI
+            </button>
           </div>
         </div>
-      </div>
-
-      {/* Nút Luận Giải Lá Số AI căn giữa */}
-      <div className="flex justify-center">
-        <button
-          type="button"
-          onClick={() => setShowReading(true)}
-          className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-400 text-slate-950 text-sm font-bold hover:from-amber-300 hover:to-yellow-300 shadow-lg shadow-amber-500/20 transition-all flex items-center gap-2"
-        >
-          <Sparkles className="w-4 h-4" />
-          Luận Giải Lá Số AI — {profile.name}
-        </button>
       </div>
 
       {/* Chart Grid */}
@@ -395,28 +399,38 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
   const [overlayMode, setOverlayMode] = useState<OverlayMode>('natal');
   const [overlayDate, setOverlayDate] = useState<Date>(selectedDate);
 
+  // Đồng bộ ngày Lưu Nhật khi thay đổi từ TopWorkspaceBar
+  useEffect(() => {
+    setOverlayDate(selectedDate);
+  }, [selectedDate]);
+
   return (
-    <div className="w-full max-w-7xl mx-auto p-6 space-y-6 min-w-0">
-      {/* Controls: chỉ giữ chế độ Tiên Thiên / Lưu Nhật (bỏ công tắc T/L riêng) */}
-      <div className="flex items-center justify-end flex-wrap gap-3">
+    <div className="w-full max-w-7xl mx-auto p-5 space-y-5 min-w-0 animate-fade-in">
+      {/* Thanh chế độ Tiên Thiên / Lưu Nhật gọn sát phải */}
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <p className="text-xs text-slate-400">
+          Bấm vào bất kỳ cung nào trên Tinh Bàn 12 cung để xem chi tiết chính tinh, phụ tinh &amp; Tứ Hóa.
+        </p>
         <div className="flex items-center gap-2">
-          <div className="flex gap-1">
+          <div className="flex gap-1 p-1 rounded-lg bg-[#0e1118] border border-slate-800">
             <button
+              type="button"
               onClick={() => setOverlayMode('natal')}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
+              className={`px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-all focus-ring ${
                 overlayMode === 'natal'
-                  ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40'
-                  : 'bg-slate-800 text-slate-400 border border-slate-700/50 hover:text-slate-200'
+                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                  : 'text-slate-400 hover:text-slate-200 border border-transparent'
               }`}
             >
               Tiên Thiên
             </button>
             <button
+              type="button"
               onClick={() => setOverlayMode('daily')}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
+              className={`px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-all focus-ring ${
                 overlayMode === 'daily'
-                  ? 'bg-sky-500/20 text-sky-400 border border-sky-500/40'
-                  : 'bg-slate-800 text-slate-400 border border-slate-700/50 hover:text-slate-200'
+                  ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
+                  : 'text-slate-400 hover:text-slate-200 border border-transparent'
               }`}
             >
               Lưu Nhật
@@ -428,7 +442,7 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
               type="date"
               value={formatDate(overlayDate)}
               onChange={(e) => setOverlayDate(new Date(e.target.value + 'T00:00:00'))}
-              className="input-field w-auto text-sm py-1.5 px-2"
+              className="input-field w-auto text-xs py-1.5 px-2.5 num-tabular"
             />
           )}
         </div>

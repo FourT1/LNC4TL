@@ -24,6 +24,8 @@ import {
 } from './data/profile_store';
 import { checkForAppUpdate, openUpdateDownload, type UpdateCheckResult } from './core/updater';
 import Sidebar from './components/Sidebar';
+import TopWorkspaceBar from './components/TopWorkspaceBar';
+import CommandPalette from './components/CommandPalette';
 import ReminderPopup from './components/ReminderPopup';
 import LoginScreen from './components/LoginScreen';
 import AccountSwitchModal from './components/AccountSwitchModal';
@@ -65,6 +67,15 @@ const App: React.FC = () => {
   const [dbError, setDbError] = useState<string | null>(null);
   const [authSession, setAuthSession] = useState<AuthSession | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
+  // Trạng thái thu gọn Sidebar (lưu localStorage) & Command Palette (Ctrl+K)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('lnc4tl:sidebar_collapsed_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
 
   // Pop-up Chào Ngày Mới (3/4 màn hình) mở ngay khi đăng nhập vào phần mềm
   const [reminderOpen, setReminderOpen] = useState(false);
@@ -80,6 +91,57 @@ const App: React.FC = () => {
       setProfileRevision((r) => r + 1);
     });
   }, []);
+
+  const toggleSidebar = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('lnc4tl:sidebar_collapsed_v1', next ? '1' : '0');
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
+  // Phím tắt PC: Ctrl+K (Command Palette), Ctrl+B (Thu gọn Sidebar), Alt+1..6 (Chuyển Tab)
+  useEffect(() => {
+    if (!authSession) return;
+    const TAB_SHORTCUTS: Record<string, TabId> = {
+      '1': 'daily',
+      '2': 'calendar',
+      '3': 'chart',
+      '4': 'synastry',
+      '5': 'expense',
+      '6': 'gold',
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen((open) => !open);
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        toggleSidebar();
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (isTyping) return;
+      if (e.altKey && !e.ctrlKey && !e.metaKey && TAB_SHORTCUTS[e.key]) {
+        e.preventDefault();
+        setActiveTab(TAB_SHORTCUTS[e.key]);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [authSession, toggleSidebar]);
 
   const handleTogglePerson = (person: PersonId) => {
     const next = togglePerson(selectedPeople, person);
@@ -177,6 +239,7 @@ const App: React.FC = () => {
           <Tab1_DailyDashboard
             key={viewKey}
             selectedDate={selectedDate}
+            onDateChange={setSelectedDate}
             selectedPeople={selectedPeople}
           />
         );
@@ -231,64 +294,95 @@ const App: React.FC = () => {
   }
 
   return (
-    <div className="h-screen w-full flex overflow-hidden bg-slate-950">
+    <div className="h-screen w-full flex overflow-hidden bg-[#090b10]">
       <Sidebar
         activeTab={activeTab}
         onTabChange={setActiveTab}
-        selectedPeople={selectedPeople}
-        onTogglePerson={handleTogglePerson}
-        onOpenReminder={() => setReminderOpen(true)}
         authSession={authSession}
         familyMembers={familyMembers}
-        selectedMemberIds={selectedMemberIds}
-        onToggleMember={handleToggleMember}
         onOpenAccountModal={() => setAccountModalOpen(true)}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={toggleSidebar}
       />
-      <main className="flex-1 min-w-0 min-h-0 h-full overflow-y-auto overflow-x-hidden">
-        {/* Banner thông báo cập nhật phiên bản mới (Auto-Update) */}
-        {updateAvailable && updateAvailable.hasUpdate && (
-          <div className="mx-4 mt-3 px-4 py-2.5 bg-gradient-to-r from-amber-950/80 via-slate-900 to-amber-950/70 border border-amber-500/50 rounded-xl text-xs flex flex-wrap items-center justify-between gap-3 shadow-lg animate-fade-in">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="p-1.5 rounded-lg bg-amber-500/20 text-amber-400 shrink-0">
-                <Sparkles className="w-4 h-4" />
-              </span>
-              <div className="min-w-0">
-                <p className="font-bold text-white tracking-wide truncate">
-                  Đã có bản cập nhật mới v{updateAvailable.latestVersion}!
-                </p>
-                <p className="text-[11px] text-amber-200/80 truncate">
-                  {updateAvailable.changelog || 'Bổ sung tính năng mới & tối ưu trải nghiệm'}
-                </p>
+
+      <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
+        <TopWorkspaceBar
+          activeTab={activeTab}
+          selectedDate={selectedDate}
+          onDateChange={setSelectedDate}
+          selectedPeople={selectedPeople}
+          onTogglePerson={handleTogglePerson}
+          familyMembers={familyMembers}
+          selectedMemberIds={selectedMemberIds}
+          onToggleMember={handleToggleMember}
+          onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+          onOpenReminder={() => setReminderOpen(true)}
+          reminderCount={upcomingSpecialEvents.length + upcomingHolidays.length}
+          onOpenAccountModal={() => setAccountModalOpen(true)}
+        />
+
+        <main className="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden">
+          {/* Banner thông báo cập nhật phiên bản mới (Auto-Update) */}
+          {updateAvailable && updateAvailable.hasUpdate && (
+            <div className="mx-5 mt-3 px-4 py-2.5 bg-gradient-to-r from-amber-950/80 via-[#131722] to-amber-950/70 border border-amber-500/50 rounded-xl text-xs flex flex-wrap items-center justify-between gap-3 shadow-lg animate-fade-in">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="p-1.5 rounded-lg bg-amber-500/20 text-amber-400 shrink-0">
+                  <Sparkles className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-bold text-white tracking-wide truncate">
+                    Đã có bản cập nhật mới v{updateAvailable.latestVersion}!
+                  </p>
+                  <p className="text-[11px] text-amber-200/80 truncate">
+                    {updateAvailable.changelog || 'Bổ sung tính năng mới & tối ưu trải nghiệm'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => openUpdateDownload(updateAvailable.downloadUrl)}
+                  className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-md transition-all flex items-center gap-1.5"
+                >
+                  <span>Cập Nhật Ngay</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUpdateAvailable(null)}
+                  className="p-1 rounded-lg text-slate-400 hover:text-white transition-colors"
+                  title="Đóng thông báo"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
             </div>
+          )}
 
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => openUpdateDownload(updateAvailable.downloadUrl)}
-                className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-md transition-all flex items-center gap-1.5"
-              >
-                <span>Cập Nhật Ngay</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setUpdateAvailable(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white transition-colors"
-                title="Đóng thông báo"
-              >
-                <X className="w-4 h-4" />
-              </button>
+          {dbError && (
+            <div className="mx-5 mt-3 px-3.5 py-2 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
+              ⚠ Lỗi cơ sở dữ liệu: {dbError}
             </div>
-          </div>
-        )}
+          )}
+          {renderActiveView()}
+        </main>
+      </div>
 
-        {dbError && (
-          <div className="mx-4 mt-2 px-3 py-2 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
-            ⚠ Lỗi cơ sở dữ liệu: {dbError}
-          </div>
-        )}
-        {renderActiveView()}
-      </main>
+      {/* Bảng lệnh nhanh (Ctrl+K) */}
+      <CommandPalette
+        isOpen={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+        onTabChange={setActiveTab}
+        selectedDate={selectedDate}
+        onDateChange={setSelectedDate}
+        familyMembers={familyMembers}
+        onTogglePerson={handleTogglePerson}
+        onToggleMember={handleToggleMember}
+        onOpenReminder={() => setReminderOpen(true)}
+        onOpenAccountModal={() => setAccountModalOpen(true)}
+        sidebarCollapsed={sidebarCollapsed}
+        onToggleSidebar={toggleSidebar}
+      />
 
       {/* Pop-up Chào Ngày Mới (3/4 màn hình) */}
       <ReminderPopup

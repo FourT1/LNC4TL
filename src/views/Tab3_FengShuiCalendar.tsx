@@ -593,16 +593,16 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
     !!selectedDayHoliday || upcomingHolidays.length > 0;
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-6 min-w-0">
+    <div className="w-full max-w-7xl mx-auto p-5 min-w-0 animate-fade-in">
       {/* Header */}
-      <div className="flex flex-wrap items-center gap-2 mb-5">
+      <div className="flex flex-wrap items-center gap-2 mb-4">
         <CalendarDays className="w-5 h-5 text-amber-400" />
-        <h1 className="text-xl font-bold text-white">{headerTitle}</h1>
+        <h1 className="text-lg font-bold text-white">{headerTitle}</h1>
         <div className="ml-auto flex items-center gap-2">
           <button
             type="button"
             onClick={() => openModal('event', selectedDay)}
-            className="btn-rose-gold flex items-center gap-1.5"
+            className="btn-rose-gold flex items-center gap-1.5 focus-ring"
             title="Thêm sự kiện đặc biệt cho ngày đang chọn"
           >
             <CalendarPlus className="w-4 h-4 text-amber-300" />
@@ -611,7 +611,7 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
           <button
             type="button"
             onClick={() => setTrachNhatOpen(true)}
-            className="btn-primary flex items-center gap-1.5"
+            className="btn-primary flex items-center gap-1.5 focus-ring"
             title="Tìm ngày đẹp theo việc cần làm"
           >
             <Sparkles className="w-4 h-4" />
@@ -620,7 +620,7 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 min-w-0">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 min-w-0">
         {/* Calendar (2/3) */}
         <div className="xl:col-span-2 min-w-0">
           {/* Month Navigation */}
@@ -691,16 +691,17 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
                     return (
                       <button
                         key={idx}
+                        type="button"
                         onClick={() => handleDayClick(cell)}
-                        className={`relative min-w-0 p-1.5 rounded-lg border text-center leading-normal transition-all duration-150 min-h-[64px]
+                        className={`relative min-w-0 p-1.5 rounded-lg border text-center leading-normal transition-all duration-150 min-h-[66px] focus-ring
                           ${cell.isCurrentMonth ? '' : 'opacity-30'}
                           ${calClass}
-                          ${selected ? 'ring-2 ring-amber-400/70' : ''}
-                          ${cell.isToday ? 'ring-1 ring-amber-500/40' : ''}
-                          ${!calClass ? 'border-slate-700/30 hover:border-slate-600/50' : ''}
+                          ${selected ? 'ring-2 ring-amber-400 shadow-md shadow-amber-500/15' : ''}
+                          ${cell.isToday && !selected ? 'ring-1 ring-sky-400/60' : ''}
+                          ${!calClass ? 'border-slate-700/35 hover:border-slate-500/60' : 'hover:brightness-110'}
                         `}
                       >
-                        <div className="text-base font-medium">{cell.solarDay}</div>
+                        <div className="text-base font-semibold num-tabular">{cell.solarDay}</div>
                         <div
                           className={`text-[11px] mt-0.5 truncate ${
                             isSpecialLunar
@@ -815,7 +816,7 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
                   <div className="pt-2 border-t border-slate-700/30">
                     <div className="flex items-center justify-between text-sm mb-1">
                       <span className="text-slate-400">{scoreLabel}</span>
-                      <span className="text-white font-bold">
+                      <span className="text-white font-bold num-tabular">
                         {activeSelectedScore.overall}/100
                       </span>
                     </div>

@@ -25,6 +25,7 @@ import JournalModal from '../components/JournalModal';
 
 interface Tab1Props {
   selectedDate: Date;
+  onDateChange?: (date: Date) => void;
   selectedPeople: PersonId[];
 }
 
@@ -57,9 +58,15 @@ const categoryBadgeClass: Record<string, string> = {
 
 const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
   selectedDate: initialDate,
+  onDateChange,
   selectedPeople,
 }) => {
   const [currentDate, setCurrentDate] = useState<Date>(initialDate);
+
+  // Đồng bộ ngày khi người dùng thay đổi từ TopWorkspaceBar hoặc Command Palette
+  useEffect(() => {
+    setCurrentDate(initialDate);
+  }, [initialDate]);
   const [lunarInfo, setLunarInfo] = useState<LunarDateInfo | null>(null);
   const [horoscopeT, setHoroscopeT] = useState<DailyHoroscope | null>(null);
   const [horoscopeL, setHoroscopeL] = useState<DailyHoroscope | null>(null);
@@ -112,12 +119,19 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
   }, [loadData]);
 
   const goDay = (delta: number) => {
-    setCurrentDate((prev) => {
-      const d = new Date(prev);
-      d.setDate(d.getDate() + delta);
-      return d;
-    });
+    const next = new Date(currentDate);
+    next.setDate(next.getDate() + delta);
+    setCurrentDate(next);
+    onDateChange?.(next);
   };
+
+  const goToday = () => {
+    const now = new Date();
+    setCurrentDate(now);
+    onDateChange?.(now);
+  };
+
+  const isViewingToday = formatDate(currentDate) === formatDate(new Date());
 
   const handleJournalSave = async (data: Partial<JournalEntry>): Promise<void> => {
     try {
@@ -172,40 +186,61 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
   }
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-6 space-y-5 min-w-0">
-      {/* Date Banner */}
-      <div className="card glow-gold">
-        <div className="flex items-center justify-between">
-          <button onClick={() => goDay(-1)} className="btn-secondary p-2">
+    <div className="w-full max-w-7xl mx-auto p-5 space-y-4 min-w-0 animate-fade-in">
+      {/* Date Banner gọn chuẩn PC */}
+      <div className="card py-4 glow-gold">
+        <div className="flex items-center justify-between gap-4">
+          <button
+            type="button"
+            onClick={() => goDay(-1)}
+            className="btn-secondary p-2 focus-ring"
+            title="Ngày trước"
+          >
             <ChevronLeft className="w-4 h-4" />
           </button>
 
-          <div className="text-center">
-            <h2 className="text-lg font-bold text-white">{formatDateVN(currentDate)}</h2>
+          <div className="text-center min-w-0">
+            <div className="flex items-center justify-center gap-2 flex-wrap">
+              <h2 className="text-lg font-bold text-white num-tabular">{formatDateVN(currentDate)}</h2>
+              {!isViewingToday && (
+                <button
+                  type="button"
+                  onClick={goToday}
+                  className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/40 hover:bg-amber-500/25 transition-colors focus-ring"
+                >
+                  Về hôm nay
+                </button>
+              )}
+            </div>
             {lunarInfo && (
-              <div className="mt-1 space-y-0.5">
-                <p className="text-base text-amber-400">
+              <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-sm">
+                <span className="text-amber-400 font-medium">
                   Âm lịch: {lunarInfo.lunarDayName} {lunarInfo.lunarMonthName}
                   {lunarInfo.isLeapMonth ? ' (nhuận)' : ''}
-                </p>
-                <p className="text-sm text-slate-400">
+                </span>
+                <span className="text-slate-400">
                   Ngày {lunarInfo.dayCanChi} — Năm {lunarInfo.yearCanChi} ({lunarInfo.zodiac})
-                </p>
+                </span>
                 {lunarInfo.jieQi && (
-                  <p className="text-sm text-emerald-400">🌿 Tiết: {lunarInfo.jieQi}</p>
+                  <span className="text-emerald-400">🌿 Tiết: {lunarInfo.jieQi}</span>
                 )}
               </div>
             )}
           </div>
 
-          <button onClick={() => goDay(1)} className="btn-secondary p-2">
+          <button
+            type="button"
+            onClick={() => goDay(1)}
+            className="btn-secondary p-2 focus-ring"
+            title="Ngày kế tiếp"
+          >
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
       </div>
 
       {/* 2-column layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 min-w-0">
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 min-w-0">
         {/* Left Column (60%) */}
         <div className="lg:col-span-3 space-y-4 min-w-0">
           {/* Day Quality */}
@@ -226,7 +261,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
                   {lunarInfo.isHuangDao ? '✦ Hoàng Đạo' : '✧ Hắc Đạo'}
                 </span>
                 {activeDayScore && (
-                  <span className={categoryBadgeClass[activeDayScore.category]}>
+                  <span className={`${categoryBadgeClass[activeDayScore.category]} num-tabular`}>
                     {categoryLabel[activeDayScore.category]} — {activeDayScore.overall}đ
                   </span>
                 )}
@@ -237,7 +272,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
                 <div className="mb-3">
                   <div className="flex items-center justify-between text-sm mb-1">
                     <span className="text-slate-400">{scoreHeading}</span>
-                    <span className="text-white font-bold">
+                    <span className="text-white font-bold num-tabular">
                       {activeDayScore.overall}/100
                     </span>
                   </div>
@@ -322,7 +357,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
               </div>
               {coupleScore && (
                 <div className="mt-2 pt-2 border-t border-slate-700/30">
-                  <span className={`text-xs ${categoryBadgeClass[coupleScore.scoreT.category]}`}>
+                  <span className={`text-xs num-tabular ${categoryBadgeClass[coupleScore.scoreT.category]}`}>
                     {coupleScore.scoreT.overall}đ — {categoryLabel[coupleScore.scoreT.category]}
                   </span>
                 </div>
@@ -345,7 +380,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
               </div>
               {coupleScore && (
                 <div className="mt-2 pt-2 border-t border-slate-700/30">
-                  <span className={`text-xs ${categoryBadgeClass[coupleScore.scoreL.category]}`}>
+                  <span className={`text-xs num-tabular ${categoryBadgeClass[coupleScore.scoreL.category]}`}>
                     {coupleScore.scoreL.overall}đ — {categoryLabel[coupleScore.scoreL.category]}
                   </span>
                 </div>
@@ -416,7 +451,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
         </div>
 
         {/* Khí vận chung của ngày */}
-        <div className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800">
+        <div className="card-subtle">
           <p className="text-sm text-slate-200 leading-relaxed">
             🔮 <strong className="text-amber-300">Tổng quan khí vận:</strong> {dailyAi.overallEnergy}
           </p>
@@ -429,13 +464,13 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
           } gap-4`}
         >
           {showT && (
-            <div className="p-4 rounded-xl bg-slate-950/70 border border-amber-500/30 space-y-2">
+            <div className="card-subtle border-amber-500/30 space-y-2">
               <div className="flex items-center justify-between">
                 <h4 className="text-sm font-bold text-amber-400 flex items-center gap-1.5">
                   <span>{dailyAi.readingT.avatar}</span>
                   <span>Nhật vận AI của {dailyAi.readingT.name}</span>
                 </h4>
-                <span className="badge-gold">{dailyAi.readingT.score}/100đ</span>
+                <span className="badge-gold num-tabular">{dailyAi.readingT.score}/100đ</span>
               </div>
               <p className="text-xs text-amber-200/90 font-medium">
                 • {dailyAi.readingT.menhSummary}
@@ -455,13 +490,13 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
           )}
 
           {showL && (
-            <div className="p-4 rounded-xl bg-slate-950/70 border border-rose-500/30 space-y-2">
+            <div className="card-subtle border-rose-500/30 space-y-2">
               <div className="flex items-center justify-between">
                 <h4 className="text-sm font-bold text-rose-400 flex items-center gap-1.5">
                   <span>{dailyAi.readingL.avatar}</span>
                   <span>Nhật vận AI của {dailyAi.readingL.name}</span>
                 </h4>
-                <span className="badge-rose">{dailyAi.readingL.score}/100đ</span>
+                <span className="badge-rose num-tabular">{dailyAi.readingL.score}/100đ</span>
               </div>
               <p className="text-xs text-rose-200/90 font-medium">
                 • {dailyAi.readingL.menhSummary}

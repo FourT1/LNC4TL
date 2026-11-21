@@ -165,14 +165,14 @@ const Tab6_GoldPrice: React.FC = () => {
   const rows = GOLD_TYPES.map((t) => snapshot?.quotes[t.code]).filter((q): q is GoldQuote => !!q);
 
   return (
-    <div className="p-6 space-y-5 animate-fade-in">
+    <div className="p-5 max-w-7xl mx-auto space-y-4 animate-fade-in">
       {/* ===== HEADER ===== */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-amber-400 tracking-wide flex items-center gap-2">
+          <h2 className="text-lg font-bold text-amber-400 tracking-wide flex items-center gap-2">
             <TrendingUp className="w-5 h-5" /> Tỷ Giá &amp; Biểu Đồ Vàng
           </h2>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-slate-400 mt-0.5">
             Nguồn: Vang Today API • Đơn vị: triệu đồng/lượng (VND) · USD/ounce (thế giới)
           </p>
         </div>
@@ -187,9 +187,9 @@ const Tab6_GoldPrice: React.FC = () => {
             {error ? 'Mất kết nối – đang dùng dữ liệu đã lưu' : 'Trực tiếp'}
             {!error && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />}
           </span>
-          <span className="text-slate-400">
+          <span className="text-slate-400 num-tabular">
             Cập nhật: <b className="text-slate-200">{snapshot ? fmtClock(snapshot.fetchedAt) : '—'}</b>
-            <span className="text-slate-600"> · làm mới sau </span>
+            <span className="text-slate-500"> · làm mới sau </span>
             <Countdown nextAt={nextAt} />
           </span>
           <button
@@ -197,7 +197,7 @@ const Tab6_GoldPrice: React.FC = () => {
             id="gold-refresh-btn"
             onClick={() => void refresh()}
             disabled={loading}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 font-semibold hover:bg-amber-500/25 disabled:opacity-60 transition-all"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 font-semibold hover:bg-amber-500/25 disabled:opacity-60 transition-all focus-ring"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             Làm mới
@@ -216,7 +216,7 @@ const Tab6_GoldPrice: React.FC = () => {
               type="button"
               id={`gold-card-${c}`}
               onClick={() => setCode(c)}
-              className={`text-left p-4 rounded-xl border transition-all duration-200 bg-gradient-to-br from-slate-900 via-slate-900 to-amber-950/30 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-amber-900/20 ${
+              className={`text-left p-4 rounded-xl border transition-all duration-150 bg-gradient-to-br from-[#131722] via-[#131722] to-amber-950/25 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-amber-900/15 focus-ring ${
                 active ? 'border-amber-400/70 ring-1 ring-amber-400/30' : 'border-slate-700/50'
               }`}
             >
@@ -256,14 +256,14 @@ const Tab6_GoldPrice: React.FC = () => {
       </div>
 
       {/* ===== BIỂU ĐỒ ===== */}
-      <section className="rounded-xl border border-slate-700/50 bg-slate-900/60 p-4">
+      <section className="card p-4">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
           <div className="flex items-center gap-3">
             <select
               id="gold-type-select"
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              className="bg-slate-800 border border-slate-700 text-slate-200 text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-amber-500"
+              className="bg-[#0e1118] border border-slate-700 text-slate-200 text-sm rounded-lg px-2.5 py-1.5 focus-ring"
             >
               {GOLD_TYPES.map((t) => (
                 <option key={t.code} value={t.code}>
@@ -272,7 +272,7 @@ const Tab6_GoldPrice: React.FC = () => {
               ))}
             </select>
             {rangeStats && (
-              <span className="text-xs text-slate-400 flex items-center gap-2">
+              <span className="text-xs text-slate-400 flex items-center gap-2 num-tabular">
                 <ChangeBadge value={rangeStats.diff} currency={currency} />
                 <span className={rangeStats.pct >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
                   {rangeStats.pct >= 0 ? '+' : ''}
@@ -285,14 +285,14 @@ const Tab6_GoldPrice: React.FC = () => {
               </span>
             )}
           </div>
-          <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-800/70 border border-slate-700/50">
+          <div className="flex items-center gap-1 p-1 rounded-lg bg-[#0e1118] border border-slate-700/60">
             {RANGES.map((r) => (
               <button
                 key={String(r.id)}
                 type="button"
                 id={`gold-range-${r.id}`}
                 onClick={() => setRange(r.id)}
-                className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
+                className={`px-3 py-1 rounded-md text-xs font-semibold transition-all focus-ring ${
                   range === r.id ? 'bg-amber-500 text-slate-950 shadow' : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
@@ -330,10 +330,10 @@ const Tab6_GoldPrice: React.FC = () => {
       </section>
 
       {/* ===== BẢNG GIÁ CÁC THƯƠNG HIỆU ===== */}
-      <section className="rounded-xl border border-slate-700/50 bg-slate-900/60 overflow-hidden">
+      <section className="card p-0 overflow-hidden">
         <div className="px-4 py-3 border-b border-slate-700/50 flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-200">Bảng giá vàng các thương hiệu</h3>
-          <span className="text-[11px] text-slate-500">Bấm vào một dòng để xem biểu đồ</span>
+          <span className="text-[11px] text-slate-400">Bấm vào một dòng để xem biểu đồ</span>
         </div>
         <table className="w-full text-sm">
           <thead>
