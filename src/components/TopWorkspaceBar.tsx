@@ -16,6 +16,7 @@ import type {
   ChartSubView,
   PersonId,
   FamilyMember,
+  AccountSpaceMode,
 } from '../core/types';
 import { getLunarDateInfo, formatDMY } from '../core/calendar_engine';
 import { exportDatabase, importDatabase } from '../data/db';
@@ -32,6 +33,7 @@ interface TopWorkspaceBarProps {
   selectedPeople: PersonId[];
   onTogglePerson: (person: PersonId) => void;
   familyMembers: FamilyMember[];
+  accountMode: AccountSpaceMode;
   selectedMemberIds: string[];
   onToggleMember: (memberId: string) => void;
   onOpenCommandPalette: () => void;
@@ -64,6 +66,7 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
   selectedPeople,
   onTogglePerson,
   familyMembers,
+  accountMode,
   selectedMemberIds,
   onToggleMember,
   onOpenCommandPalette,
@@ -358,8 +361,16 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
             <button
               type="button"
               onClick={onOpenAccountModal}
-              title={`Thêm thành viên gia đình (${familyMembers.length}/5)`}
-              aria-label="Thêm thành viên gia đình"
+              title={
+                accountMode === 'solo'
+                  ? 'Lập Gia Đình / Thêm Người Yêu · Vợ'
+                  : `Thêm thành viên gia đình (${familyMembers.length}/5)`
+              }
+              aria-label={
+                accountMode === 'solo'
+                  ? 'Lập Gia Đình hoặc thêm Người Yêu'
+                  : 'Thêm thành viên gia đình'
+              }
               className="p-1 rounded-md text-slate-400 hover:text-amber-300 hover:bg-slate-800/80 transition-colors focus-ring"
             >
               <UserPlus className="w-3.5 h-3.5" />

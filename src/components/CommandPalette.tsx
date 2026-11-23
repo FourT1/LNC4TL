@@ -21,6 +21,7 @@ import type {
   ChartSubView,
   PersonId,
   FamilyMember,
+  AccountSpaceMode,
 } from '../core/types';
 
 interface CommandItem {
@@ -42,6 +43,7 @@ interface CommandPaletteProps {
   selectedDate: Date;
   onDateChange: (date: Date) => void;
   familyMembers: FamilyMember[];
+  accountMode: AccountSpaceMode;
   onTogglePerson: (person: PersonId) => void;
   onToggleMember: (memberId: string) => void;
   onOpenReminder: () => void;
@@ -69,6 +71,7 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
   selectedDate,
   onDateChange,
   familyMembers,
+  accountMode,
   onTogglePerson,
   onToggleMember,
   onOpenReminder,
@@ -128,7 +131,10 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: 'tab-chart-synastry',
         group: 'Chuyển phân hệ',
-        label: 'Mở Duyên Phận / Nhân Duyên (Đối chiếu cặp đôi)',
+        label:
+          accountMode === 'solo'
+            ? 'Mở Duyên Phận (Chấm điểm đối tượng)'
+            : 'Mở Duyên Phận (Đối chiếu cặp đôi)',
         icon: <Heart className="w-4 h-4 text-rose-400" />,
         run: () => {
           onNavigateChart('synastry');
@@ -188,7 +194,10 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: 'util-account',
         group: 'Tiện ích & Cài đặt',
-        label: 'Mở Cài Đặt Tài Khoản, Gia Đình & AI Gateway',
+        label:
+          accountMode === 'solo'
+            ? 'Mở Cài Đặt Tài Khoản & AI Gateway'
+            : 'Mở Cài Đặt Tài Khoản, Gia Đình & AI Gateway',
         icon: <Users className="w-4 h-4 text-sky-400" />,
         run: () => {
           onClose();
@@ -208,7 +217,7 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
       },
     ];
 
-    if (familyMembers.length === 2) {
+    if (accountMode === 'family' && familyMembers.length === 2) {
       list.push(
         {
           id: 'member-T',
@@ -231,7 +240,7 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
           },
         }
       );
-    } else if (familyMembers.length > 2) {
+    } else if (accountMode === 'family' && familyMembers.length > 2) {
       for (const m of familyMembers) {
         list.push({
           id: `member-${m.id}`,
@@ -259,6 +268,7 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
     sidebarCollapsed,
     onToggleSidebar,
     familyMembers,
+    accountMode,
     onTogglePerson,
     onToggleMember,
   ]);

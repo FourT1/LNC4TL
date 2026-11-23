@@ -23,6 +23,7 @@ import type {
   AuthSession,
   FamilyMember,
   FamilyMemberRole,
+  AccountSpaceMode,
   ArgonThinkingLevel,
   GatewayProviderPreset,
   GatewayHealthStatus,
@@ -33,6 +34,7 @@ import {
   MAX_FAMILY_MEMBERS,
   BIRTH_HOUR_OPTIONS,
   SUGGESTED_AVATARS,
+  hasCompleteBirthProfile,
   getSupabaseConfig,
   saveSupabaseConfig,
   SUPABASE_SCHEMA_SQL,
@@ -64,7 +66,9 @@ interface AccountSwitchModalProps {
   isOpen: boolean;
   onClose: () => void;
   session: AuthSession;
+  accountMode: AccountSpaceMode;
   onLogout: () => void;
+  onStartRegisterNewAccount: () => void;
   onMembersChanged: (members: FamilyMember[]) => void;
 }
 
@@ -86,7 +90,9 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
   isOpen,
   onClose,
   session,
+  accountMode,
   onLogout,
+  onStartRegisterNewAccount,
   onMembersChanged,
 }) => {
   const [section, setSection] = useState<ModalSection>('members');
@@ -511,23 +517,32 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
           <div>
             <h2 className="text-base font-bold text-white flex items-center gap-2">
               <Users className="w-4 h-4 text-amber-400" />
-              <span>{session.familyName} — Cài Đặt Tài Khoản, Gia Đình &amp; AI Gateway</span>
+              <span>
+                {accountMode === 'solo'
+                  ? 'Hồ Sơ Cá Nhân & Cài Đặt AI Gateway'
+                  : `${session.familyName} — Cài Đặt Tài Khoản, Gia Đình & AI Gateway`}
+              </span>
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
               Đang đăng nhập:{' '}
               <strong className="text-amber-300">
                 {session.displayName} ({session.username})
-              </strong>{' '}
-              • Mã Gia Đình:{' '}
-              <button
-                type="button"
-                onClick={() => void copyInviteCode()}
-                className="inline-flex items-center gap-1 font-mono font-bold text-rose-300 hover:text-rose-200 underline"
-                title="Bấm để sao chép Mã Gia Đình"
-              >
-                <span>{session.inviteCode}</span>
-                {copiedInvite ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-              </button>
+              </strong>
+              {accountMode === 'family' && (
+                <>
+                  {' '}
+                  • Mã Gia Đình:{' '}
+                  <button
+                    type="button"
+                    onClick={() => void copyInviteCode()}
+                    className="inline-flex items-center gap-1 font-mono font-bold text-rose-300 hover:text-rose-200 underline"
+                    title="Bấm để sao chép Mã Gia Đình"
+                  >
+                    <span>{session.inviteCode}</span>
+                    {copiedInvite ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                  </button>
+                </>
+              )}
             </p>
           </div>
           <button
@@ -555,7 +570,9 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
           >
             <Users className="w-3.5 h-3.5" />
             <span>
-              Thành Viên ({members.length}/{MAX_FAMILY_MEMBERS})
+              {accountMode === 'solo'
+                ? 'Hồ Sơ Cá Nhân'
+                : `Thành Viên (${members.length}/${MAX_FAMILY_MEMBERS})`}
             </span>
           </button>
 
@@ -633,9 +650,17 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <p className="text-xs text-slate-400">
-                  Mỗi gia đình được phép thêm tối đa{' '}
-                  <strong className="text-amber-300">{MAX_FAMILY_MEMBERS} thành viên</strong> để xem
-                  Lá Số Tử Vi, Trạch Nhật và Quản Lý Chi Tiêu.
+                  {accountMode === 'solo' ? (
+                    <>
+                      Bạn đang ở <strong className="text-amber-300">Chế độ Cá nhân</strong>. Thêm Vợ / Chồng / Người yêu để mở không gian Gia đình và tự động đối chiếu Duyên Phận.
+                    </>
+                  ) : (
+                    <>
+                      Mỗi gia đình được phép thêm tối đa{' '}
+                      <strong className="text-amber-300">{MAX_FAMILY_MEMBERS} thành viên</strong> để xem
+                      Lá Số Tử Vi, Trạch Nhật và Quản Lý Chi Tiêu.
+                    </>
+                  )}
                 </p>
                 {members.length < MAX_FAMILY_MEMBERS && !showMemberForm && (
                   <button
@@ -644,7 +669,11 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
                     className="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-semibold flex items-center gap-1.5"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
-                    <span>Thêm Thành Viên ({members.length}/{MAX_FAMILY_MEMBERS})</span>
+                    <span>
+                      {accountMode === 'solo'
+                        ? 'Lập Gia Đình / Thêm Người Yêu · Vợ'
+                        : `Thêm Thành Viên (${members.length}/${MAX_FAMILY_MEMBERS})`}
+                    </span>
                   </button>
                 )}
               </div>
@@ -682,9 +711,15 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
                             )}
                           </div>
                           <p className="text-[11px] text-slate-400 mt-0.5">
-                            Sinh: {m.solarBirthDate}
+                            {hasCompleteBirthProfile(m) ? (
+                              <>Sinh: {m.solarBirthDate}</>
+                            ) : (
+                              <span className="text-amber-300/90">Chưa nhập hồ sơ lá số</span>
+                            )}
                           </p>
-                          <p className="text-[10px] text-slate-500 truncate">{hourLabel}</p>
+                          <p className="text-[10px] text-slate-500 truncate">
+                            {hasCompleteBirthProfile(m) ? hourLabel : 'Bấm biểu tượng bút để bổ sung'}
+                          </p>
                         </div>
                       </div>
 
@@ -750,15 +785,14 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
                     </div>
                     <div>
                       <label className="block text-[11px] text-slate-400 mb-1">
-                        Ngày sinh Dương lịch
+                        Ngày sinh Dương lịch (nhập sau được)
                       </label>
                       <input
                         type="text"
                         value={mBirthDate}
                         onChange={(e) => setMBirthDate(e.target.value)}
                         placeholder="dd/mm/yyyy"
-                        className="input-field text-xs py-1.5"
-                        required
+                        className="input-field text-xs py-1.5 num-tabular"
                       />
                     </div>
                     <div>
@@ -1390,12 +1424,20 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
           )}
         </div>
 
-        {/* Footer: Nút Đăng xuất / Chuyển tài khoản */}
-        <div className="px-6 py-3.5 bg-slate-950/90 border-t border-slate-800 flex items-center justify-between gap-3">
+        {/* Footer: Đăng Ký Tài Khoản Mới & Đăng xuất / Chuyển tài khoản */}
+        <div className="px-6 py-3.5 bg-slate-950/90 border-t border-slate-800 flex items-center justify-between gap-3 flex-wrap">
           <span className="text-[11px] text-slate-500">
             Cài đặt Tài khoản, Gia đình &amp; Chuyên Gia Tử Vi AI
           </span>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onStartRegisterNewAccount}
+              className="px-3.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-xs font-semibold flex items-center gap-1.5 transition-all"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>Đăng Ký Tài Khoản Mới</span>
+            </button>
             <button
               type="button"
               onClick={onLogout}

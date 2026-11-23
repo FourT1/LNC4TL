@@ -6,6 +6,7 @@
 
 import type {
   PersonId,
+  AccountSpaceMode,
   FamilySpace,
   FamilyMember,
   FamilyMemberRole,
@@ -241,6 +242,51 @@ export function normalizeSolarBirthDate(dmy: string): string {
   const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(trimmed);
   if (!match) return trimmed;
   return `${match[1].padStart(2, '0')}/${match[2].padStart(2, '0')}/${match[3]}`;
+}
+
+/** Kiểm tra tính hợp lệ của tên đăng nhập (>= 3 ký tự, chỉ chữ/số/_/.) */
+export function validateUsername(username: string): string | null {
+  const trimmed = (username || '').trim();
+  if (trimmed.length < 3) {
+    return 'Tên đăng nhập phải có ít nhất 3 ký tự.';
+  }
+  if (!/^[a-zA-Z0-9_.]+$/.test(trimmed)) {
+    return 'Tên đăng nhập chỉ được gồm chữ cái không dấu, số, dấu gạch dưới (_) hoặc dấu chấm (.).';
+  }
+  return null;
+}
+
+/** Kiểm tra thành viên đã nhập ngày sinh hợp lệ để dựng hồ sơ lá số hay chưa */
+export function hasCompleteBirthProfile(
+  member?: { solarBirthDate?: string } | null
+): boolean {
+  if (!member || !member.solarBirthDate) return false;
+  return validateSolarBirthDate(member.solarBirthDate);
+}
+
+/**
+ * Phân loại chế độ không gian tài khoản:
+ * - 'family': có từ 2 thành viên thật trở lên trong cùng gia đình.
+ * - 'solo': mặc định khi tài khoản chưa thuộc gia đình nào (chỉ 1 thành viên thật).
+ */
+export function resolveAccountSpaceMode(
+  members: FamilyMember[],
+  defaultLBirthDate?: string
+): AccountSpaceMode {
+  const list = Array.isArray(members) ? members : [];
+  const realMembers = list.filter((m) => {
+    if (m.familyId !== DEFAULT_FAMILY_ID && m.role === 'partner') {
+      const normName = (m.name || '').trim().toLowerCase();
+      if (
+        normName === 'bạn đời' &&
+        (!defaultLBirthDate || m.solarBirthDate === defaultLBirthDate)
+      ) {
+        return false;
+      }
+    }
+    return true;
+  });
+  return realMembers.length >= 2 ? 'family' : 'solo';
 }
 
 /**

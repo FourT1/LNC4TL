@@ -51,6 +51,9 @@ interface Tab3Props {
   onOpenDailyDetail?: (date: Date) => void;
   selectedPeople: PersonId[];
   embedded?: boolean;
+  isSoloAccount?: boolean;
+  hasBirthProfile?: boolean;
+  onRequireBirthProfile?: (featureName: string, onReady: () => void) => void;
 }
 
 const dayOfWeekHeaders = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
@@ -147,6 +150,9 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
   onOpenDailyDetail,
   selectedPeople,
   embedded = false,
+  isSoloAccount = false,
+  hasBirthProfile = true,
+  onRequireBirthProfile,
 }) => {
   const [currentYear, setCurrentYear] = useState(selectedDate.getFullYear());
   const [currentMonth, setCurrentMonth] = useState(selectedDate.getMonth());
@@ -169,8 +175,8 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
   const [trachNhatOpen, setTrachNhatOpen] = useState(false);
 
   const today = useMemo(() => new Date(), []);
-  const both = isBoth(selectedPeople);
-  const solo = soloPerson(selectedPeople);
+  const both = !isSoloAccount && isBoth(selectedPeople);
+  const solo = isSoloAccount ? 'T' : soloPerson(selectedPeople);
 
   // Đồng bộ khi selectedDate từ App thay đổi (ví dụ chọn từ Popup nhắc nhở)
   useEffect(() => {
@@ -619,7 +625,13 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
           </button>
           <button
             type="button"
-            onClick={() => setTrachNhatOpen(true)}
+            onClick={() => {
+              if (!hasBirthProfile && onRequireBirthProfile) {
+                onRequireBirthProfile('Tìm Ngày Đẹp', () => setTrachNhatOpen(true));
+              } else {
+                setTrachNhatOpen(true);
+              }
+            }}
             className="btn-primary flex items-center gap-1.5 focus-ring"
             title="Tìm ngày đẹp theo việc cần làm"
           >
@@ -1103,7 +1115,8 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
         mode={modalMode}
         date={formatDate(modalDate)}
         initialTitle={modalInitialTitle}
-        defaultPersonId={defaultEntryPerson(selectedPeople)}
+        defaultPersonId={isSoloAccount ? 'T' : defaultEntryPerson(selectedPeople)}
+        isSoloAccount={isSoloAccount}
         existingEntry={editingEvent}
         onSave={handleModalSave}
       />

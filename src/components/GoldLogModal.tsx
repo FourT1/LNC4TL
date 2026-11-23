@@ -10,6 +10,8 @@ interface GoldLogModalProps {
   onSave: (entry: Omit<GoldLogEntry, 'id'>) => Promise<void>;
   defaultDate: string;
   defaultAction?: 'buy' | 'sell';
+  isSoloAccount?: boolean;
+  ownerName?: string;
 }
 
 export const GoldLogModal: React.FC<GoldLogModalProps> = ({
@@ -18,6 +20,8 @@ export const GoldLogModal: React.FC<GoldLogModalProps> = ({
   onSave,
   defaultDate,
   defaultAction = 'buy',
+  isSoloAccount = false,
+  ownerName,
 }) => {
   const [action, setAction] = useState<'buy' | 'sell'>(defaultAction);
   const [solarDate, setSolarDate] = useState<string>(defaultDate);
@@ -101,12 +105,18 @@ export const GoldLogModal: React.FC<GoldLogModalProps> = ({
             </div>
             <div>
               <h3 className="text-sm font-bold text-white">
-                {isBuy
+                {isSoloAccount
+                  ? isBuy
+                    ? 'Nhập Vàng Mua Vào Kho Cá Nhân'
+                    : 'Ghi Nhận Bán Vàng Từ Kho Cá Nhân'
+                  : isBuy
                   ? 'Nhập Vàng Mua Vào Kho Dự Trữ Chung'
                   : 'Ghi Nhận Bán Vàng Từ Kho Dự Trữ Chung'}
               </h3>
               <p className="text-[11px] text-amber-300/80">
-                Kho vàng dự trữ chung của T &amp; L • Theo dõi số chỉ tích sản
+                {isSoloAccount
+                  ? `Kho vàng tích lũy cá nhân của ${ownerName || 'bạn'} • Theo dõi số chỉ tích sản`
+                  : 'Kho vàng dự trữ chung của T & L • Theo dõi số chỉ tích sản'}
               </p>
             </div>
           </div>

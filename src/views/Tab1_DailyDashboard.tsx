@@ -28,6 +28,7 @@ interface Tab1Props {
   onDateChange?: (date: Date) => void;
   selectedPeople: PersonId[];
   embedded?: boolean;
+  isSoloAccount?: boolean;
 }
 
 /** Format Date to YYYY-MM-DD */
@@ -62,6 +63,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
   onDateChange,
   selectedPeople,
   embedded = false,
+  isSoloAccount = false,
 }) => {
   const [currentDate, setCurrentDate] = useState<Date>(initialDate);
 
@@ -79,10 +81,10 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
   const [modalOpen, setModalOpen] = useState(false);
 
   const dateStr = formatDate(currentDate);
-  const showT = selectedPeople.includes('T');
-  const showL = selectedPeople.includes('L');
-  const both = isBoth(selectedPeople);
-  const solo = soloPerson(selectedPeople);
+  const showT = isSoloAccount || selectedPeople.includes('T');
+  const showL = !isSoloAccount && selectedPeople.includes('L');
+  const both = !isSoloAccount && isBoth(selectedPeople);
+  const solo = isSoloAccount ? 'T' : soloPerson(selectedPeople);
 
   const loadData = useCallback(async () => {
     setLoading(true);

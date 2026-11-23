@@ -10,6 +10,9 @@ interface CalendarHubViewProps {
   selectedDate: Date;
   onDateChange: (date: Date) => void;
   selectedPeople: PersonId[];
+  isSoloAccount: boolean;
+  hasBirthProfile: boolean;
+  onRequireBirthProfile: (featureName: string, onReady: () => void) => void;
 }
 
 /**
@@ -22,10 +25,16 @@ const CalendarHubView: React.FC<CalendarHubViewProps> = ({
   selectedDate,
   onDateChange,
   selectedPeople,
+  isSoloAccount,
+  hasBirthProfile,
+  onRequireBirthProfile,
 }) => {
   const handleOpenDailyForDate = (date: Date) => {
     onDateChange(date);
-    onSubViewChange('daily');
+    onRequireBirthProfile('Trạch Nhật chi tiết', () => {
+      onDateChange(date);
+      onSubViewChange('daily');
+    });
   };
 
   if (subView === 'month') {
@@ -35,6 +44,9 @@ const CalendarHubView: React.FC<CalendarHubViewProps> = ({
         onDateSelect={onDateChange}
         onOpenDailyDetail={handleOpenDailyForDate}
         selectedPeople={selectedPeople}
+        isSoloAccount={isSoloAccount}
+        hasBirthProfile={hasBirthProfile}
+        onRequireBirthProfile={onRequireBirthProfile}
       />
     );
   }
@@ -56,6 +68,7 @@ const CalendarHubView: React.FC<CalendarHubViewProps> = ({
         selectedDate={selectedDate}
         onDateChange={onDateChange}
         selectedPeople={selectedPeople}
+        isSoloAccount={isSoloAccount}
         embedded
       />
     </div>

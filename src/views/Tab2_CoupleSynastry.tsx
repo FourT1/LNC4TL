@@ -22,6 +22,7 @@ import type {
 import {
   BIRTH_HOUR_OPTIONS,
   SUGGESTED_AVATARS,
+  hasCompleteBirthProfile,
   validateSolarBirthDate,
   normalizeSolarBirthDate,
 } from '../core/auth';
@@ -42,6 +43,7 @@ interface Tab2Props {
   authSession: AuthSession;
   familyMembers: FamilyMember[];
   onMembersChanged: (members: FamilyMember[]) => void;
+  onRequestMemberBirthProfile?: (member: FamilyMember, featureName: string) => void;
   embedded?: boolean;
   onBackToChart?: () => void;
 }
@@ -328,6 +330,7 @@ const Tab2_CoupleSynastry: React.FC<Tab2Props> = ({
   authSession,
   familyMembers,
   onMembersChanged,
+  onRequestMemberBirthProfile,
   embedded = false,
   onBackToChart,
 }) => {
@@ -441,6 +444,12 @@ const Tab2_CoupleSynastry: React.FC<Tab2Props> = ({
     setFormError(null);
     setPromoteFeedback(null);
 
+    if (!hasCompleteBirthProfile(selfMember)) {
+      onRequestMemberBirthProfile?.(selfMember, 'Duyên Phận');
+      setFormError('Vui lòng bổ sung hồ sơ lá số của bạn trước khi chấm điểm Duyên Phận.');
+      return;
+    }
+
     const cleanName = targetName.trim();
     if (!cleanName) {
       setFormError('Vui lòng nhập tên đối tượng cần so sánh.');
@@ -540,6 +549,47 @@ const Tab2_CoupleSynastry: React.FC<Tab2Props> = ({
 
   // CHẾ ĐỘ 1: Đã có người yêu / vợ / chồng trong gia đình -> Tự động đối chiếu ngay
   if (synastryContext.mode === 'family_couple' && familyPair) {
+    const missingMember = !hasCompleteBirthProfile(familyPair.pairA)
+      ? familyPair.pairA
+      : !hasCompleteBirthProfile(familyPair.pairB)
+      ? familyPair.pairB
+      : null;
+
+    if (missingMember) {
+      return (
+        <div
+          className={`w-full max-w-4xl mx-auto ${containerPadding} space-y-5 min-w-0 animate-fade-in`}
+        >
+          <div className="flex items-center gap-2">
+            <Heart className="w-5 h-5 text-rose-400" />
+            <h1 className="text-lg font-bold text-white">
+              Duyên Phận — Đối Chiếu Trong Gia Đình
+            </h1>
+          </div>
+
+          <div className="card border-amber-500/35 text-center py-8 space-y-3">
+            <div className="text-3xl">{missingMember.avatar}</div>
+            <h2 className="text-base font-bold text-amber-300">
+              Cần bổ sung hồ sơ lá số của {missingMember.name}
+            </h2>
+            <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
+              Để đối chiếu tương hợp Ngũ hành, Mệnh – Phu Thê và Phi Tinh chính xác, hãy nhập Ngày sinh Dương lịch, Giờ sinh và Giới tính cho {missingMember.name}.
+            </p>
+            {onRequestMemberBirthProfile && (
+              <button
+                type="button"
+                onClick={() => onRequestMemberBirthProfile(missingMember, 'Duyên Phận')}
+                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 transition-all focus-ring"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Bổ sung hồ sơ lá số cho {missingMember.name}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div
         className={`w-full max-w-6xl mx-auto ${containerPadding} space-y-5 min-w-0 animate-fade-in`}
@@ -819,6 +869,26 @@ const Tab2_CoupleSynastry: React.FC<Tab2Props> = ({
             ) : undefined
           }
         />
+      ) : !hasCompleteBirthProfile(selfMember) ? (
+        <div className="card border-amber-500/35 text-center py-8 space-y-3">
+          <div className="text-3xl">{selfMember.avatar}</div>
+          <h2 className="text-base font-bold text-amber-300">
+            Cần bổ sung hồ sơ lá số của bạn để chấm điểm Duyên Phận
+          </h2>
+          <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
+            Nhập Ngày sinh Dương lịch, Giờ sinh Âm lịch và Giới tính của bạn trước khi đối chiếu với đối tượng so sánh.
+          </p>
+          {onRequestMemberBirthProfile && (
+            <button
+              type="button"
+              onClick={() => onRequestMemberBirthProfile(selfMember, 'Duyên Phận')}
+              className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 transition-all focus-ring"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Bổ sung hồ sơ lá số ngay</span>
+            </button>
+          )}
+        </div>
       ) : (
         /* Khi chưa chọn/nhập đối tượng nào: Hiển thị góc nhìn tình duyên cá nhân */
         singleView && (

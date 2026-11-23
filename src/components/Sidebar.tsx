@@ -9,7 +9,12 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react';
-import type { TabId, AuthSession, FamilyMember } from '../core/types';
+import type {
+  TabId,
+  AuthSession,
+  FamilyMember,
+  AccountSpaceMode,
+} from '../core/types';
 import { CURRENT_APP_VERSION } from '../core/version';
 import { checkForAppUpdate, openUpdateDownload, type UpdateCheckResult } from '../core/updater';
 
@@ -17,6 +22,7 @@ interface SidebarProps {
   activeTab: TabId;
   onTabChange: (tab: TabId) => void;
   authSession: AuthSession;
+  accountMode: AccountSpaceMode;
   familyMembers: FamilyMember[];
   onOpenAccountModal: () => void;
   collapsed: boolean;
@@ -55,6 +61,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   activeTab,
   onTabChange,
   authSession,
+  accountMode,
   familyMembers,
   onOpenAccountModal,
   collapsed,
@@ -93,7 +100,9 @@ const Sidebar: React.FC<SidebarProps> = ({
               <span>Lưu Nhật Các</span>
             </h1>
             <p className="text-[10px] text-slate-400 truncate">
-              {authSession.familyName || 'Không gian gia đình'}
+              {accountMode === 'solo'
+                ? 'Không gian cá nhân'
+                : authSession.familyName || 'Không gian gia đình'}
             </p>
           </div>
         )}
@@ -158,7 +167,11 @@ const Sidebar: React.FC<SidebarProps> = ({
         <button
           type="button"
           onClick={onOpenAccountModal}
-          title="Quản lý Tài khoản, Thành viên (tối đa 5) & Cài Đặt AI Gateway"
+          title={
+            accountMode === 'solo'
+              ? 'Quản lý Hồ sơ Cá nhân, Lập Gia Đình & Cài Đặt AI Gateway'
+              : 'Quản lý Tài khoản, Thành viên (tối đa 5) & Cài Đặt AI Gateway'
+          }
           className={`w-full ${
             collapsed ? 'p-2 justify-center' : 'px-2.5 py-2 justify-between'
           } rounded-xl bg-[#131722] hover:bg-[#191f2e] border border-slate-700/60 hover:border-amber-500/40 flex items-center gap-2 text-left transition-all focus-ring`}
@@ -171,7 +184,9 @@ const Sidebar: React.FC<SidebarProps> = ({
                   {authSession.displayName}
                 </p>
                 <p className="text-[10px] text-amber-400/85 truncate">
-                  Gia đình ({familyMembers.length}/5) • AI &amp; Cài đặt
+                  {accountMode === 'solo'
+                    ? 'Tài khoản cá nhân • AI & Cài đặt'
+                    : `Gia đình (${familyMembers.length}/5) • AI & Cài đặt`}
                 </p>
               </div>
             )}

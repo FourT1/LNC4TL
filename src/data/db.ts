@@ -40,6 +40,7 @@ import {
   hashPassword,
   verifyPassword,
   generateInviteCode,
+  validateUsername,
   validateSolarBirthDate,
   normalizeSolarBirthDate,
   resolveMemberPersonSlot,
@@ -2573,12 +2574,12 @@ async function persistFamilyAndAccountLocally(
  * Tạo Không gian Cặp đôi / Gia đình mới kèm tài khoản đăng nhập.
  */
 export async function registerNewFamilyAndAccount(params: {
-  familyName: string;
+  familyName?: string;
   username: string;
   password: string;
   memberName: string;
   gender: '男' | '女';
-  solarBirthDate: string;
+  solarBirthDate?: string;
   birthTimeIndex: number;
   avatar: string;
   partnerName?: string;
@@ -2592,17 +2593,21 @@ export async function registerNewFamilyAndAccount(params: {
 
   const username = params.username.trim();
   const norm = normalizeUsername(username);
-  if (username.length < 2) {
-    throw new Error('Tên đăng nhập phải có ít nhất 2 ký tự.');
+  const usernameErr = validateUsername(username);
+  if (usernameErr) {
+    throw new Error(usernameErr);
   }
-  if (!params.password || params.password.length < 4) {
-    throw new Error('Mật khẩu phải có ít nhất 4 ký tự.');
-  }
-  if (!validateSolarBirthDate(params.solarBirthDate)) {
-    throw new Error('Ngày sinh Dương lịch không hợp lệ (định dạng chuẩn: dd/mm/yyyy, VD: 05/01/2000).');
+  if (!params.password || params.password.length < 6) {
+    throw new Error('Mật khẩu phải có ít nhất 6 ký tự.');
   }
 
-  // Kiểm tra trùng tên đăng nhập
+  const rawBirth = (params.solarBirthDate || '').trim();
+  if (rawBirth && !validateSolarBirthDate(rawBirth)) {
+    throw new Error('Ngày sinh Dương lịch không hợp lệ (định dạng chuẩn: dd/mm/yyyy, VD: 05/01/2000).');
+  }
+  const finalBirthDate = rawBirth ? normalizeSolarBirthDate(rawBirth) : '';
+
+  // Kiểm tra trùng tên đăng nhập trên cả SQLite và localStorage
   if (isTauriRuntime()) {
     const database = await getDb();
     const existing = await database.select<{ id: string }[]>(
@@ -2612,14 +2617,30 @@ export async function registerNewFamilyAndAccount(params: {
     if (existing.length > 0) {
       throw new Error(`Tên đăng nhập "${username}" đã được sử dụng.`);
     }
+  } else {
+    try {
+      const accsRaw = localStorage.getItem(LOCAL_ACCOUNTS_FALLBACK_KEY);
+      const accs: Array<{ usernameNorm?: string; username?: string }> = accsRaw
+        ? JSON.parse(accsRaw)
+        : [];
+      if (accs.some((a) => normalizeUsername(a.usernameNorm || a.username || '') === norm)) {
+        throw new Error(`Tên đăng nhập "${username}" đã được sử dụng.`);
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message.includes('đã được sử dụng')) throw err;
+    }
   }
 
+  const hasPartnerInput = params.partnerName !== undefined;
+  const displayMemberName = params.memberName.trim() || username;
   const nowIso = new Date().toISOString();
   const familyId = `fam_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   const inviteCode = generateInviteCode();
   const family: FamilySpace = {
     id: familyId,
-    name: params.familyName.trim() || `Gia đình ${params.memberName.trim()}`,
+    name:
+      (params.familyName || '').trim() ||
+      (hasPartnerInput ? `Gia đình ${displayMemberName}` : `Không gian của ${displayMemberName}`),
     inviteCode,
     syncUrl: '',
     createdAt: nowIso,
@@ -2629,26 +2650,24 @@ export async function registerNewFamilyAndAccount(params: {
     id: 'T',
     familyId,
     slotKey: 'T',
-    name: params.memberName.trim() || username,
+    name: displayMemberName,
     gender: params.gender,
-    solarBirthDate: normalizeSolarBirthDate(params.solarBirthDate),
+    solarBirthDate: finalBirthDate,
     birthTimeIndex: params.birthTimeIndex,
     avatar: params.avatar || '🐉',
     role: 'owner',
     createdAt: nowIso,
   };
 
-  const hasPartnerInput =
-    params.partnerName !== undefined || params.partnerBirthDate !== undefined;
-
   const initialMembers: FamilyMember[] = [memberT];
   if (hasPartnerInput) {
     if (!params.partnerName || !params.partnerName.trim()) {
       throw new Error(
-        'Vui lòng nhập tên Người yêu / Vợ / Chồng (hoặc bỏ tích nếu đăng ký độc thân).'
+        'Vui lòng nhập tên Người yêu / Vợ / Chồng (hoặc bỏ tích nếu chưa nhập thông tin bạn đời).'
       );
     }
-    if (!params.partnerBirthDate || !validateSolarBirthDate(params.partnerBirthDate)) {
+    const rawPartnerBirth = (params.partnerBirthDate || '').trim();
+    if (rawPartnerBirth && !validateSolarBirthDate(rawPartnerBirth)) {
       throw new Error(
         'Ngày sinh của Người yêu / Vợ / Chồng không hợp lệ (định dạng chuẩn: dd/mm/yyyy).'
       );
@@ -2659,7 +2678,7 @@ export async function registerNewFamilyAndAccount(params: {
       slotKey: 'L',
       name: params.partnerName.trim(),
       gender: params.partnerGender || (params.gender === '男' ? '女' : '男'),
-      solarBirthDate: normalizeSolarBirthDate(params.partnerBirthDate),
+      solarBirthDate: rawPartnerBirth ? normalizeSolarBirthDate(rawPartnerBirth) : '',
       birthTimeIndex:
         typeof params.partnerBirthTimeIndex === 'number' ? params.partnerBirthTimeIndex : 6,
       avatar: params.partnerAvatar || '🦋',
@@ -2695,7 +2714,7 @@ export async function joinFamilyWithInviteCode(params: {
   password: string;
   memberName: string;
   gender: '男' | '女';
-  solarBirthDate: string;
+  solarBirthDate?: string;
   birthTimeIndex: number;
   avatar: string;
   rememberMe: boolean;
@@ -2706,13 +2725,17 @@ export async function joinFamilyWithInviteCode(params: {
   const username = params.username.trim();
   const norm = normalizeUsername(username);
   if (!code) throw new Error('Vui lòng nhập Mã Gia Đình (VD: TL2000).');
-  if (username.length < 2) throw new Error('Tên đăng nhập phải có ít nhất 2 ký tự.');
-  if (!params.password || params.password.length < 4) {
-    throw new Error('Mật khẩu phải có ít nhất 4 ký tự.');
+  const usernameErr = validateUsername(username);
+  if (usernameErr) throw new Error(usernameErr);
+  if (!params.password || params.password.length < 6) {
+    throw new Error('Mật khẩu phải có ít nhất 6 ký tự.');
   }
-  if (!validateSolarBirthDate(params.solarBirthDate)) {
-    throw new Error('Ngày sinh Dương lịch không hợp lệ (dd/mm/yyyy).');
+
+  const rawBirth = (params.solarBirthDate || '').trim();
+  if (rawBirth && !validateSolarBirthDate(rawBirth)) {
+    throw new Error('Ngày sinh Dương lịch không hợp lệ (định dạng chuẩn: dd/mm/yyyy).');
   }
+  const finalBirthDate = rawBirth ? normalizeSolarBirthDate(rawBirth) : '';
 
   let targetFamily: FamilySpace | null = null;
   let existingMembers: FamilyMember[] = [];
@@ -2740,6 +2763,25 @@ export async function joinFamilyWithInviteCode(params: {
         createdAt: famRows[0].created_at,
       };
       existingMembers = await getFamilyMembersByFamilyId(targetFamily.id);
+    }
+  } else {
+    try {
+      const accsRaw = localStorage.getItem(LOCAL_ACCOUNTS_FALLBACK_KEY);
+      const accs: Array<{ usernameNorm?: string; username?: string }> = accsRaw
+        ? JSON.parse(accsRaw)
+        : [];
+      if (accs.some((a) => normalizeUsername(a.usernameNorm || a.username || '') === norm)) {
+        throw new Error(`Tên đăng nhập "${username}" đã tồn tại.`);
+      }
+      const famsRaw = localStorage.getItem(LOCAL_FAMILIES_FALLBACK_KEY);
+      const fams: FamilySpace[] = famsRaw ? JSON.parse(famsRaw) : [];
+      const foundFam = fams.find((f) => (f.inviteCode || '').trim().toUpperCase() === code);
+      if (foundFam) {
+        targetFamily = foundFam;
+        existingMembers = await getFamilyMembersByFamilyId(foundFam.id);
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message.includes('đã tồn tại')) throw err;
     }
   }
 
@@ -2773,7 +2815,7 @@ export async function joinFamilyWithInviteCode(params: {
     slotKey: newMemberId === 'L' ? 'L' : nextIndex % 2 === 0 ? 'L' : 'T',
     name: params.memberName.trim() || username,
     gender: params.gender,
-    solarBirthDate: normalizeSolarBirthDate(params.solarBirthDate),
+    solarBirthDate: finalBirthDate,
     birthTimeIndex: params.birthTimeIndex,
     avatar: params.avatar || '🌟',
     role: newMemberId === 'L' ? 'partner' : 'member',
@@ -2814,13 +2856,19 @@ export async function upsertFamilyMemberInDb(params: {
   slotKey?: 'T' | 'L';
   username?: string;
   password?: string;
+  requireBirthDate?: boolean;
 }): Promise<FamilyMember[]> {
   if (!params.name.trim()) {
     throw new Error('Vui lòng nhập tên thành viên.');
   }
-  if (!validateSolarBirthDate(params.solarBirthDate)) {
+  const rawBirth = (params.solarBirthDate || '').trim();
+  if (params.requireBirthDate && !validateSolarBirthDate(rawBirth)) {
+    throw new Error('Vui lòng nhập ngày sinh Dương lịch hợp lệ (định dạng chuẩn: dd/mm/yyyy).');
+  }
+  if (rawBirth && !validateSolarBirthDate(rawBirth)) {
     throw new Error('Ngày sinh Dương lịch không hợp lệ (định dạng chuẩn: dd/mm/yyyy).');
   }
+  const normalizedBirthDate = rawBirth ? normalizeSolarBirthDate(rawBirth) : '';
 
   const family = await getFamilyById(params.familyId);
   const current = await getFamilyMembersByFamilyId(params.familyId);
@@ -2886,7 +2934,7 @@ export async function upsertFamilyMemberInDb(params: {
         : 'T'),
     name: params.name.trim(),
     gender: params.gender,
-    solarBirthDate: normalizeSolarBirthDate(params.solarBirthDate),
+    solarBirthDate: normalizedBirthDate,
     birthTimeIndex: params.birthTimeIndex,
     avatar: params.avatar || '🌟',
     role: resolvedRole,

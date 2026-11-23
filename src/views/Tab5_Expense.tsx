@@ -64,6 +64,9 @@ interface Tab5Props {
   selectedPeople: PersonId[];
   selectedDate: Date;
   onOpenGoldPrice?: () => void;
+  isSoloAccount?: boolean;
+  hasBirthProfile?: boolean;
+  onRequestBirthProfile?: () => void;
 }
 
 const formatDisplayDate = (dateStr: string): string => {
@@ -83,6 +86,9 @@ const Tab5_Expense: React.FC<Tab5Props> = ({
   selectedPeople,
   selectedDate,
   onOpenGoldPrice,
+  isSoloAccount = false,
+  hasBirthProfile = true,
+  onRequestBirthProfile,
 }) => {
   const [viewYear, setViewYear] = useState<number>(selectedDate.getFullYear());
   const [viewMonth, setViewMonth] = useState<number>(selectedDate.getMonth() + 1);
@@ -125,18 +131,26 @@ const Tab5_Expense: React.FC<Tab5Props> = ({
     void getDeviceOwner().then(setDeviceOwner);
   }, []);
 
-  const hasT = selectedPeople.includes('T');
-  const hasL = selectedPeople.includes('L');
-  const isBothSelected = (hasT && hasL) || (!hasT && !hasL);
+  const hasT = isSoloAccount || selectedPeople.includes('T');
+  const hasL = !isSoloAccount && selectedPeople.includes('L');
+  const isBothSelected = !isSoloAccount && ((hasT && hasL) || (!hasT && !hasL));
 
-  const activeLabel = isBothSelected
+  const activeLabel = isSoloAccount
+    ? `Ví Cá Nhân — ${profilesData.T.name}`
+    : isBothSelected
     ? `Cả Hai (${profilesData.T.name} & ${profilesData.L.name})`
     : hasT
     ? `Ví Cá Nhân — ${profilesData.T.name}`
     : `Ví Cá Nhân — ${profilesData.L.name}`;
 
-  // Khi xem chung cả 2 người, tự động chọn ví của người sở hữu máy tính này
-  const defaultPersonForModal: PersonId = !isBothSelected ? (hasL ? 'L' : 'T') : deviceOwner;
+  // Khi xem chung cả 2 người, tự động chọn ví của người sở hữu máy tính này; tài khoản cá nhân luôn về T
+  const defaultPersonForModal: PersonId = isSoloAccount
+    ? 'T'
+    : !isBothSelected
+    ? hasL
+      ? 'L'
+      : 'T'
+    : deviceOwner;
 
   const briefing = useMemo(() => getMorningBriefing(new Date()), []);
   const astrologyAdvice = useMemo(
@@ -334,7 +348,9 @@ const Tab5_Expense: React.FC<Tab5Props> = ({
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
-              Đối chiếu dòng tiền Thu – Chi • Kho Vàng Dự Trữ Chung ({profilesData.T.name} &amp; {profilesData.L.name})
+              {isSoloAccount
+                ? `Đối chiếu dòng tiền Thu – Chi & Kho Vàng Cá Nhân của ${profilesData.T.name}`
+                : `Đối chiếu dòng tiền Thu – Chi • Kho Vàng Dự Trữ Chung (${profilesData.T.name} & ${profilesData.L.name})`}
             </p>
           </div>
         </div>
@@ -399,14 +415,16 @@ const Tab5_Expense: React.FC<Tab5Props> = ({
           <div className="text-2xl font-extrabold text-emerald-300 tracking-tight num-tabular">
             + {formatVnd(summary.totalIncome)}
           </div>
-          <div className="flex items-center justify-between text-xs pt-2 border-t border-emerald-500/20 num-tabular">
-            <span className="text-sky-300 font-medium">
-              {profilesData.T.avatar} {profilesData.T.name}: {formatVnd(summary.totalIncomeT)}
-            </span>
-            <span className="text-rose-300 font-medium">
-              {profilesData.L.avatar} {profilesData.L.name}: {formatVnd(summary.totalIncomeL)}
-            </span>
-          </div>
+          {!isSoloAccount && (
+            <div className="flex items-center justify-between text-xs pt-2 border-t border-emerald-500/20 num-tabular">
+              <span className="text-sky-300 font-medium">
+                {profilesData.T.avatar} {profilesData.T.name}: {formatVnd(summary.totalIncomeT)}
+              </span>
+              <span className="text-rose-300 font-medium">
+                {profilesData.L.avatar} {profilesData.L.name}: {formatVnd(summary.totalIncomeL)}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Thẻ 2: TỔNG KHOẢN CHI (ĐỎ HỒNG) */}
@@ -423,14 +441,16 @@ const Tab5_Expense: React.FC<Tab5Props> = ({
           <div className="text-2xl font-extrabold text-rose-300 tracking-tight num-tabular">
             - {formatVnd(summary.totalExpense)}
           </div>
-          <div className="flex items-center justify-between text-xs pt-2 border-t border-rose-500/20 num-tabular">
-            <span className="text-sky-300 font-medium">
-              {profilesData.T.avatar} {profilesData.T.name}: {formatVnd(summary.totalExpenseT)}
-            </span>
-            <span className="text-rose-300 font-medium">
-              {profilesData.L.avatar} {profilesData.L.name}: {formatVnd(summary.totalExpenseL)}
-            </span>
-          </div>
+          {!isSoloAccount && (
+            <div className="flex items-center justify-between text-xs pt-2 border-t border-rose-500/20 num-tabular">
+              <span className="text-sky-300 font-medium">
+                {profilesData.T.avatar} {profilesData.T.name}: {formatVnd(summary.totalExpenseT)}
+              </span>
+              <span className="text-rose-300 font-medium">
+                {profilesData.L.avatar} {profilesData.L.name}: {formatVnd(summary.totalExpenseL)}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Thẻ 3: TÍCH LŨY RÒNG (THU - CHI) & KHO VÀNG DỰ TRỮ CHUNG */}
@@ -464,7 +484,7 @@ const Tab5_Expense: React.FC<Tab5Props> = ({
 
           <div className="flex items-center justify-between text-xs pt-2 border-t border-amber-500/20">
             <span className="text-amber-300/90 font-medium">
-              🟡 Kho Vàng Chung:
+              {isSoloAccount ? '🟡 Kho Vàng Cá Nhân:' : '🟡 Kho Vàng Chung:'}
             </span>
             <strong className="text-amber-300 num-tabular">
               {goldReserve.currentReserveChi} Chỉ ({(goldReserve.currentReserveChi / 10).toFixed(2)} Lượng)
@@ -553,8 +573,9 @@ const Tab5_Expense: React.FC<Tab5Props> = ({
                   Cơ Cấu Nguồn Thu — {activeLabel}
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Phân tích các nguồn thu nhập của {profilesData.T.name}, {profilesData.L.name}{' '}
-                  và cả hai
+                  {isSoloAccount
+                    ? `Phân tích các nguồn thu nhập của ${profilesData.T.name}`
+                    : `Phân tích các nguồn thu nhập của ${profilesData.T.name}, ${profilesData.L.name} và cả hai`}
                 </p>
               </div>
               <span className="text-xs font-extrabold text-emerald-300">
@@ -613,22 +634,24 @@ const Tab5_Expense: React.FC<Tab5Props> = ({
                       />
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-                      <div className="flex items-center gap-2.5">
-                        <span className="text-sky-300/90">
-                          {profilesData.T.avatar} {profilesData.T.name}:{' '}
-                          <strong>{formatVnd(cat.amountT)}</strong>
-                        </span>
-                        <span className="text-slate-600">•</span>
-                        <span className="text-rose-300/90">
-                          {profilesData.L.avatar} {profilesData.L.name}:{' '}
-                          <strong>{formatVnd(cat.amountL)}</strong>
+                    {!isSoloAccount && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-sky-300/90">
+                            {profilesData.T.avatar} {profilesData.T.name}:{' '}
+                            <strong>{formatVnd(cat.amountT)}</strong>
+                          </span>
+                          <span className="text-slate-600">•</span>
+                          <span className="text-rose-300/90">
+                            {profilesData.L.avatar} {profilesData.L.name}:{' '}
+                            <strong>{formatVnd(cat.amountL)}</strong>
+                          </span>
+                        </div>
+                        <span className="text-slate-300">
+                          Cả hai: <strong>{formatVnd(cat.amountT + cat.amountL)}</strong>
                         </span>
                       </div>
-                      <span className="text-slate-300">
-                        Cả hai: <strong>{formatVnd(cat.amountT + cat.amountL)}</strong>
-                      </span>
-                    </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -646,8 +669,9 @@ const Tab5_Expense: React.FC<Tab5Props> = ({
                   Cơ Cấu Khoản Chi — {activeLabel}
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Phân tích các hạng mục chi tiêu của {profilesData.T.name},{' '}
-                  {profilesData.L.name} và cả hai
+                  {isSoloAccount
+                    ? `Phân tích các hạng mục chi tiêu của ${profilesData.T.name}`
+                    : `Phân tích các hạng mục chi tiêu của ${profilesData.T.name}, ${profilesData.L.name} và cả hai`}
                 </p>
               </div>
               <span className="text-xs font-extrabold text-rose-300">
@@ -706,22 +730,24 @@ const Tab5_Expense: React.FC<Tab5Props> = ({
                       />
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-                      <div className="flex items-center gap-2.5">
-                        <span className="text-sky-300/90">
-                          {profilesData.T.avatar} {profilesData.T.name}:{' '}
-                          <strong>{formatVnd(cat.amountT)}</strong>
-                        </span>
-                        <span className="text-slate-600">•</span>
-                        <span className="text-rose-300/90">
-                          {profilesData.L.avatar} {profilesData.L.name}:{' '}
-                          <strong>{formatVnd(cat.amountL)}</strong>
+                    {!isSoloAccount && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-sky-300/90">
+                            {profilesData.T.avatar} {profilesData.T.name}:{' '}
+                            <strong>{formatVnd(cat.amountT)}</strong>
+                          </span>
+                          <span className="text-slate-600">•</span>
+                          <span className="text-rose-300/90">
+                            {profilesData.L.avatar} {profilesData.L.name}:{' '}
+                            <strong>{formatVnd(cat.amountL)}</strong>
+                          </span>
+                        </div>
+                        <span className="text-slate-300">
+                          Cả hai: <strong>{formatVnd(cat.amountT + cat.amountL)}</strong>
                         </span>
                       </div>
-                      <span className="text-slate-300">
-                        Cả hai: <strong>{formatVnd(cat.amountT + cat.amountL)}</strong>
-                      </span>
-                    </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -954,11 +980,15 @@ const Tab5_Expense: React.FC<Tab5Props> = ({
             <div>
               <div className="flex items-center gap-2.5 flex-wrap">
                 <h2 className="text-base font-extrabold text-amber-300 tracking-wide">
-                  Kho Vàng Dự Trữ Chung (T &amp; L)
+                  {isSoloAccount
+                    ? 'Kho Vàng Tích Lũy Cá Nhân'
+                    : 'Kho Vàng Dự Trữ Chung (T & L)'}
                 </h2>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-200 border border-amber-500/40">
-                  🤝 Tài sản tích trữ chung của {profilesData.T.name} &amp; {profilesData.L.name}
-                </span>
+                {!isSoloAccount && (
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-200 border border-amber-500/40">
+                    🤝 Tài sản tích trữ chung của {profilesData.T.name} &amp; {profilesData.L.name}
+                  </span>
+                )}
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
                 Theo dõi số lượng chỉ vàng dự trữ thực tế, ngày mua vào, ngày bán ra và thương hiệu vàng
@@ -1001,7 +1031,9 @@ const Tab5_Expense: React.FC<Tab5Props> = ({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="card-subtle border-amber-500/35 space-y-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Tổng Vàng Dự Trữ Hiện Có (T &amp; L)
+              {isSoloAccount
+                ? 'Tổng Vàng Dự Trữ Hiện Có'
+                : 'Tổng Vàng Dự Trữ Hiện Có (T & L)'}
             </span>
             <div className="text-2xl font-black text-amber-300 num-tabular">
               {goldReserve.currentReserveChi} Chỉ{' '}
@@ -1010,7 +1042,9 @@ const Tab5_Expense: React.FC<Tab5Props> = ({
               </span>
             </div>
             <p className="text-[11px] text-slate-400">
-              Số lượng vàng thực tế đang nắm giữ trong kho chung
+              {isSoloAccount
+                ? 'Số lượng vàng thực tế đang nắm giữ trong kho cá nhân'
+                : 'Số lượng vàng thực tế đang nắm giữ trong kho chung'}
             </p>
           </div>
 
@@ -1035,17 +1069,21 @@ const Tab5_Expense: React.FC<Tab5Props> = ({
             </div>
             <p className="text-[11px] text-slate-400 num-tabular">
               {goldReserve.sellCount > 0
-                ? `Qua ${goldReserve.sellCount} lần xuất bán từ kho chung`
+                ? isSoloAccount
+                  ? `Qua ${goldReserve.sellCount} lần xuất bán từ kho cá nhân`
+                  : `Qua ${goldReserve.sellCount} lần xuất bán từ kho chung`
                 : 'Chưa bán ra — Giữ nguyên 100% tích sản'}
             </p>
           </div>
         </div>
 
-        {/* Sổ Theo Dõi Lịch Sử Nhập / Xuất Kho Vàng (5 cột, đã bỏ cột Thao tác theo yêu cầu) */}
+        {/* Sổ Theo Dõi Lịch Sử Nhập / Xuất Kho Vàng */}
         <div className="rounded-xl border border-slate-800 bg-slate-950/60 overflow-hidden">
           <div className="px-4 py-2.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between text-xs">
             <span className="font-bold text-amber-200 flex items-center gap-2">
-              📒 Sổ Theo Dõi Lịch Sử Mua Vào &amp; Bán Ra Kho Vàng Chung
+              {isSoloAccount
+                ? '📒 Sổ Theo Dõi Lịch Sử Mua Vào & Bán Ra Kho Vàng Cá Nhân'
+                : '📒 Sổ Theo Dõi Lịch Sử Mua Vào & Bán Ra Kho Vàng Chung'}
             </span>
             <span className="text-[11px] text-slate-400">
               Tổng cộng: {goldLogs.length} bản ghi
@@ -1055,14 +1093,16 @@ const Tab5_Expense: React.FC<Tab5Props> = ({
           {goldLogs.length === 0 ? (
             <div className="py-8 text-center space-y-2">
               <p className="text-xs text-slate-400">
-                Kho vàng dự trữ chung chưa có bản ghi nào.
+                {isSoloAccount
+                  ? 'Kho vàng tích lũy cá nhân chưa có bản ghi nào.'
+                  : 'Kho vàng dự trữ chung chưa có bản ghi nào.'}
               </p>
               <button
                 type="button"
                 onClick={() => openGoldModal('buy')}
                 className="px-3.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-300 text-xs font-semibold hover:bg-amber-500/25 transition-colors inline-flex items-center gap-1"
               >
-                <Plus className="w-3.5 h-3.5" /> Nhập chỉ vàng đầu tiên vào kho chung
+                <Plus className="w-3.5 h-3.5" /> Nhập chỉ vàng đầu tiên
               </button>
             </div>
           ) : (
@@ -1123,41 +1163,64 @@ const Tab5_Expense: React.FC<Tab5Props> = ({
         </div>
       </div>
 
-      {/* PANEL "TỬ VI TÀI BẠCH HÔM NAY" FULL CHIỀU NGANG (100% WIDTH) NẰM DƯỚI CÁC PANEL QUAN TRỌNG */}
-      <div
-        className={`w-full p-5 rounded-2xl border space-y-2.5 text-xs shadow-lg ${
-          astrologyAdvice.isCaution
-            ? 'bg-gradient-to-r from-rose-950/35 via-slate-900 to-rose-950/25 border-rose-500/40 text-rose-200'
-            : 'bg-gradient-to-r from-amber-950/35 via-slate-900 to-amber-950/25 border-amber-500/40 text-amber-200'
-        }`}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 font-extrabold text-sm">
-            {astrologyAdvice.isCaution ? (
-              <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-            ) : (
-              <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
-            )}
-            <span>{astrologyAdvice.title}</span>
+      {/* PANEL "TỬ VI TÀI BẠCH HÔM NAY" FULL CHIỀU NGANG (100% WIDTH) */}
+      {!hasBirthProfile ? (
+        <div className="w-full p-5 rounded-2xl border border-amber-500/35 bg-[#131722] flex flex-wrap items-center justify-between gap-3 text-xs shadow-lg">
+          <div className="flex items-center gap-2.5">
+            <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+            <div>
+              <p className="font-bold text-amber-300">Tử Vi Tài Bạch Hôm Nay</p>
+              <p className="text-slate-400 mt-0.5">
+                Cần bổ sung hồ sơ lá số (Ngày sinh, Giờ sinh, Giới tính) để xem luận giải vận tiền tài theo ngày sinh.
+              </p>
+            </div>
           </div>
-          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-950/70 border border-slate-700/80 text-amber-300">
-            ⏰ Khung giờ cát lành: {astrologyAdvice.luckyHours}
-          </span>
+          {onRequestBirthProfile && (
+            <button
+              type="button"
+              onClick={onRequestBirthProfile}
+              className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition-all focus-ring"
+            >
+              Nhập hồ sơ lá số ngay
+            </button>
+          )}
         </div>
+      ) : (
+        <div
+          className={`w-full p-5 rounded-2xl border space-y-2.5 text-xs shadow-lg ${
+            astrologyAdvice.isCaution
+              ? 'bg-gradient-to-r from-rose-950/35 via-slate-900 to-rose-950/25 border-rose-500/40 text-rose-200'
+              : 'bg-gradient-to-r from-amber-950/35 via-slate-900 to-amber-950/25 border-amber-500/40 text-amber-200'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-extrabold text-sm">
+              {astrologyAdvice.isCaution ? (
+                <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+              ) : (
+                <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+              )}
+              <span>{astrologyAdvice.title}</span>
+            </div>
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-950/70 border border-slate-700/80 text-amber-300">
+              ⏰ Khung giờ cát lành: {astrologyAdvice.luckyHours}
+            </span>
+          </div>
 
-        <p className="text-slate-200 leading-relaxed text-[13px]">
-          {astrologyAdvice.advice}
-        </p>
+          <p className="text-slate-200 leading-relaxed text-[13px]">
+            {astrologyAdvice.advice}
+          </p>
 
-        <div className="pt-2 border-t border-slate-800/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-          <span>
-            🔮 Luận giải tự động theo lá số Lưu Nhật và Trạch Nhật của {activeLabel}
-          </span>
-          <span>
-            ⏰ Khung giờ tốt xuất tiền / giao dịch: <strong className="text-slate-200">{astrologyAdvice.luckyHours}</strong>
-          </span>
+          <div className="pt-2 border-t border-slate-800/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+            <span>
+              🔮 Luận giải tự động theo lá số Lưu Nhật và Trạch Nhật của {activeLabel}
+            </span>
+            <span>
+              ⏰ Khung giờ tốt xuất tiền / giao dịch: <strong className="text-slate-200">{astrologyAdvice.luckyHours}</strong>
+            </span>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* MODAL THÊM / SỬA GIAO DỊCH THU CHI */}
       <TransactionModal
@@ -1170,16 +1233,19 @@ const Tab5_Expense: React.FC<Tab5Props> = ({
         defaultDate={toIsoDate(selectedDate)}
         defaultPerson={defaultPersonForModal}
         defaultType={modalDefaultType}
+        isSoloAccount={isSoloAccount}
         existingTransaction={editingTx}
       />
 
-      {/* MODAL NHẬP / XUẤT KHO VÀNG DỰ TRỮ CHUNG */}
+      {/* MODAL NHẬP / XUẤT KHO VÀNG */}
       <GoldLogModal
         isOpen={goldModalOpen}
         onClose={() => setGoldModalOpen(false)}
         onSave={handleSaveGoldLog}
         defaultDate={toIsoDate(selectedDate)}
         defaultAction={goldModalAction}
+        isSoloAccount={isSoloAccount}
+        ownerName={profilesData.T.name}
       />
 
       {/* MODAL THAY ĐỔI ĐƯỜNG DẪN GOOGLE DRIVE & THIẾT LẬP PHƯƠNG ÁN A */}

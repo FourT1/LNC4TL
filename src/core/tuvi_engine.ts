@@ -14,6 +14,7 @@ import type {
   ChartInterpretation,
 } from './types';
 import { dmyToIso, formatDMY, currentHourIndex } from './calendar_engine';
+import { validateSolarBirthDate } from './auth';
 import rules from '../data/rules_dictionary.json';
 
 // ---------------------------------------------------------------------------
@@ -393,6 +394,17 @@ export function getChartInterpretation(chart: NatalChart): ChartInterpretation {
  * @returns NatalChart - Lá số đầy đủ
  */
 export function getNatalChart(profile: PersonProfile): NatalChart {
+  if (!validateSolarBirthDate(profile?.solarBirthDate || '')) {
+    return {
+      personId: profile.id,
+      solarDate: '',
+      lunarDate: '',
+      soul: '',
+      body: '',
+      fiveElement: '',
+      palaces: [],
+    };
+  }
   try {
     const astrolabe = getAstrolabe(profile);
 
@@ -448,6 +460,17 @@ export function getDailyHoroscope(
   date: string,
   timeIndex?: number,
 ): DailyHoroscope {
+  if (!validateSolarBirthDate(profile?.solarBirthDate || '')) {
+    const emptyOverlay: HoroscopeOverlay = { palaceOverlays: [], soulPalaceIndex: 0 };
+    return {
+      personId: profile.id,
+      date,
+      yearly: emptyOverlay,
+      monthly: emptyOverlay,
+      daily: emptyOverlay,
+      hourly: emptyOverlay,
+    };
+  }
   try {
     const astrolabe = getAstrolabe(profile);
 

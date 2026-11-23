@@ -17,6 +17,7 @@ interface DestinyHubViewProps {
   authSession: AuthSession;
   familyMembers: FamilyMember[];
   onMembersChanged: (members: FamilyMember[]) => void;
+  onRequestMemberBirthProfile?: (member: FamilyMember, featureName: string) => void;
 }
 
 /**
@@ -30,6 +31,7 @@ const DestinyHubView: React.FC<DestinyHubViewProps> = ({
   authSession,
   familyMembers,
   onMembersChanged,
+  onRequestMemberBirthProfile,
 }) => {
   return (
     <div className="w-full min-w-0">
@@ -95,6 +97,7 @@ const DestinyHubView: React.FC<DestinyHubViewProps> = ({
           authSession={authSession}
           familyMembers={familyMembers}
           onMembersChanged={onMembersChanged}
+          onRequestMemberBirthProfile={onRequestMemberBirthProfile}
           onBackToChart={() => onSubViewChange('natal')}
           embedded
         />

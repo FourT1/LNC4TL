@@ -19,6 +19,7 @@ interface TransactionModalProps {
   defaultDate: string; // 'YYYY-MM-DD'
   defaultPerson: PersonId;
   defaultType?: TransactionType;
+  isSoloAccount?: boolean;
   existingTransaction?: TransactionRecord | null;
 }
 
@@ -29,6 +30,7 @@ const TransactionModal: React.FC<TransactionModalProps> = ({
   defaultDate,
   defaultPerson,
   defaultType = 'expense',
+  isSoloAccount = false,
   existingTransaction,
 }) => {
   const [txType, setTxType] = useState<TransactionType>(defaultType);
@@ -250,40 +252,42 @@ const TransactionModal: React.FC<TransactionModalProps> = ({
             </button>
           </div>
 
-          {/* Người phát sinh (T hoặc L) */}
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">
-              {txType === 'income'
-                ? 'Người nhận nguồn thu / Ví ghi nhận'
-                : 'Người chi tiêu / Ví ghi nhận'}
-            </label>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => setPersonId('T')}
-                className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-all flex items-center justify-center gap-2 ${
-                  personId === 'T'
-                    ? 'bg-sky-500/20 text-sky-300 border-sky-400 shadow-sm'
-                    : 'bg-slate-950/60 text-slate-400 border-slate-800 hover:text-slate-200'
-                }`}
-              >
-                <span>{profilesData.T.avatar}</span>
-                <span>Ví của {profilesData.T.name}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setPersonId('L')}
-                className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-all flex items-center justify-center gap-2 ${
-                  personId === 'L'
-                    ? 'bg-rose-500/20 text-rose-300 border-rose-400 shadow-sm'
-                    : 'bg-slate-950/60 text-slate-400 border-slate-800 hover:text-slate-200'
-                }`}
-              >
-                <span>{profilesData.L.avatar}</span>
-                <span>Ví của {profilesData.L.name}</span>
-              </button>
+          {/* Người phát sinh (ẩn với tài khoản cá nhân) */}
+          {!isSoloAccount && (
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">
+                {txType === 'income'
+                  ? 'Người nhận nguồn thu / Ví ghi nhận'
+                  : 'Người chi tiêu / Ví ghi nhận'}
+              </label>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setPersonId('T')}
+                  className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-all flex items-center justify-center gap-2 ${
+                    personId === 'T'
+                      ? 'bg-sky-500/20 text-sky-300 border-sky-400 shadow-sm'
+                      : 'bg-slate-950/60 text-slate-400 border-slate-800 hover:text-slate-200'
+                  }`}
+                >
+                  <span>{profilesData.T.avatar}</span>
+                  <span>Ví của {profilesData.T.name}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPersonId('L')}
+                  className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-all flex items-center justify-center gap-2 ${
+                    personId === 'L'
+                      ? 'bg-rose-500/20 text-rose-300 border-rose-400 shadow-sm'
+                      : 'bg-slate-950/60 text-slate-400 border-slate-800 hover:text-slate-200'
+                  }`}
+                >
+                  <span>{profilesData.L.avatar}</span>
+                  <span>Ví của {profilesData.L.name}</span>
+                </button>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Ngày giao dịch & Số tiền */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

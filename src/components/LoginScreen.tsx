@@ -12,12 +12,16 @@ import {
   Database,
   Copy,
   Trash2,
+  Heart,
+  X,
 } from 'lucide-react';
 import type { AuthSession, RememberedAccount } from '../core/types';
 import {
   BIRTH_HOUR_OPTIONS,
   SUGGESTED_AVATARS,
   MAX_FAMILY_MEMBERS,
+  validateUsername,
+  validateSolarBirthDate,
   getSupabaseConfig,
   saveSupabaseConfig,
   SUPABASE_SCHEMA_SQL,
@@ -32,34 +36,50 @@ import {
 
 interface LoginScreenProps {
   onAuthenticated: (session: AuthSession) => void;
+  /** Mở sẵn popup hỏi "Bạn đã có vợ/người yêu chưa?" (VD khi chuyển từ trong app sang đăng ký mới) */
+  initialRegisterPrompt?: boolean;
 }
 
-type AuthTab = 'login' | 'register' | 'join' | 'supabase';
+type AuthTab = 'login' | 'register_solo' | 'register_family' | 'supabase';
+type FamilyRegisterMode = 'create' | 'join';
 
-const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => {
+const LoginScreen: React.FC<LoginScreenProps> = ({
+  onAuthenticated,
+  initialRegisterPrompt = false,
+}) => {
   const [activeTab, setActiveTab] = useState<AuthTab>('login');
   const [rememberedList, setRememberedList] = useState<RememberedAccount[]>([]);
+  const [registerPromptOpen, setRegisterPromptOpen] = useState<boolean>(
+    Boolean(initialRegisterPrompt)
+  );
 
-  // Form Đăng nhập
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  // State riêng cho Tab Đăng nhập
+  const [loginUsername, setLoginUsername] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
 
-  // Form Tạo Gia đình / Tham gia Gia đình
+  // State riêng cho Đăng ký (Mình ên & Gia đình)
+  const [familySubMode, setFamilySubMode] = useState<FamilyRegisterMode>('create');
   const [familyName, setFamilyName] = useState('');
   const [inviteCode, setInviteCode] = useState('');
-  const [memberName, setMemberName] = useState('');
-  const [gender, setGender] = useState<'男' | '女'>('男');
-  const [solarBirthDate, setSolarBirthDate] = useState('05/01/2000');
-  const [birthTimeIndex, setBirthTimeIndex] = useState(1);
-  const [avatar, setAvatar] = useState('🐉');
+  const [regUsername, setRegUsername] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [regConfirmPassword, setRegConfirmPassword] = useState('');
+  const [showRegPassword, setShowRegPassword] = useState(false);
 
-  // Thành viên thứ 2 (tuỳ chọn khi tạo cặp đôi mới)
+  // Hồ sơ bản thân (chỉ Avatar mặc định chọn sẵn; tên hiển thị & thông tin lá số không bắt buộc)
+  const [regMemberName, setRegMemberName] = useState('');
+  const [regAvatar, setRegAvatar] = useState('🐉');
+  const [regBirthDate, setRegBirthDate] = useState('');
+  const [regBirthHour, setRegBirthHour] = useState(6);
+  const [regGender, setRegGender] = useState<'男' | '女'>('男');
+
+  // Thông tin Vợ / Chồng / Người yêu (chỉ dùng trong Đăng Ký Gia Đình -> Tạo mới)
   const [includePartner, setIncludePartner] = useState(true);
   const [partnerName, setPartnerName] = useState('');
   const [partnerGender, setPartnerGender] = useState<'男' | '女'>('女');
-  const [partnerBirthDate, setPartnerBirthDate] = useState('11/02/2003');
+  const [partnerBirthDate, setPartnerBirthDate] = useState('');
   const [partnerBirthTimeIndex, setPartnerBirthTimeIndex] = useState(6);
   const [partnerAvatar, setPartnerAvatar] = useState('🦋');
 
@@ -77,8 +97,8 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => {
     const saved = getRememberedAccounts();
     setRememberedList(saved);
     if (saved.length > 0) {
-      // Chỉ tự điền tên đăng nhập đã nhớ, tuyệt đối không lưu hay tự điền mật khẩu dạng rõ từ localStorage
-      setUsername(saved[0].username);
+      // Chỉ tự điền tên đăng nhập ở tab Đăng nhập, tuyệt đối không lưu hay tự điền mật khẩu
+      setLoginUsername(saved[0].username);
       setRememberMe(true);
     }
 
@@ -88,10 +108,22 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => {
     setSbEnabled(sb.enabled);
   }, []);
 
+  useEffect(() => {
+    if (initialRegisterPrompt) {
+      setRegisterPromptOpen(true);
+    }
+  }, [initialRegisterPrompt]);
+
+  const switchAuthTab = (tab: AuthTab) => {
+    setActiveTab(tab);
+    setErrorMsg(null);
+    setInfoMsg(null);
+  };
+
   const handleSelectRemembered = (acc: RememberedAccount) => {
     setErrorMsg(null);
-    setUsername(acc.username);
-    setPassword('');
+    setLoginUsername(acc.username);
+    setLoginPassword('');
     setRememberMe(true);
   };
 
@@ -101,13 +133,29 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => {
     setRememberedList(getRememberedAccounts());
   };
 
+  const validateRegisterCommon = (): string | null => {
+    const uErr = validateUsername(regUsername);
+    if (uErr) return uErr;
+    if (!regPassword || regPassword.length < 6) {
+      return 'Mật khẩu phải có ít nhất 6 ký tự.';
+    }
+    if (regPassword !== regConfirmPassword) {
+      return 'Mật khẩu nhập lại chưa khớp.';
+    }
+    const cleanBirth = regBirthDate.trim();
+    if (cleanBirth && !validateSolarBirthDate(cleanBirth)) {
+      return 'Ngày sinh Dương lịch chưa đúng định dạng dd/mm/yyyy (VD: 05/01/2000).';
+    }
+    return null;
+  };
+
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setInfoMsg(null);
     setBusy(true);
     try {
-      const session = await loginWithCredentials(username, password, rememberMe);
+      const session = await loginWithCredentials(loginUsername, loginPassword, rememberMe);
       onAuthenticated(session);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
@@ -116,26 +164,28 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => {
     }
   };
 
-  const handleRegisterSubmit = async (e: React.FormEvent) => {
+  const handleSoloRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setInfoMsg(null);
+
+    const errText = validateRegisterCommon();
+    if (errText) {
+      setErrorMsg(errText);
+      return;
+    }
+
     setBusy(true);
     try {
       const session = await registerNewFamilyAndAccount({
-        familyName: familyName || `Gia đình ${memberName || username}`,
-        username,
-        password,
-        memberName: memberName || username,
-        gender,
-        solarBirthDate,
-        birthTimeIndex,
-        avatar,
-        partnerName: includePartner ? partnerName : undefined,
-        partnerGender: includePartner ? partnerGender : undefined,
-        partnerBirthDate: includePartner ? partnerBirthDate : undefined,
-        partnerBirthTimeIndex: includePartner ? partnerBirthTimeIndex : undefined,
-        partnerAvatar: includePartner ? partnerAvatar : undefined,
+        familyName: '',
+        username: regUsername,
+        password: regPassword,
+        memberName: regMemberName.trim() || regUsername.trim(),
+        gender: regGender,
+        solarBirthDate: regBirthDate.trim(),
+        birthTimeIndex: regBirthHour,
+        avatar: regAvatar,
         rememberMe,
       });
       onAuthenticated(session);
@@ -146,24 +196,66 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => {
     }
   };
 
-  const handleJoinSubmit = async (e: React.FormEvent) => {
+  const handleFamilyRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setInfoMsg(null);
+
+    const errText = validateRegisterCommon();
+    if (errText) {
+      setErrorMsg(errText);
+      return;
+    }
+
+    if (familySubMode === 'create' && includePartner) {
+      if (!partnerName.trim()) {
+        setErrorMsg(
+          'Vui lòng nhập tên Vợ / Chồng / Người yêu (hoặc bỏ tích để mời bằng Mã Gia Đình sau).'
+        );
+        return;
+      }
+      if (partnerBirthDate.trim() && !validateSolarBirthDate(partnerBirthDate.trim())) {
+        setErrorMsg(
+          'Ngày sinh của Vợ / Chồng / Người yêu chưa đúng định dạng dd/mm/yyyy.'
+        );
+        return;
+      }
+    }
+
     setBusy(true);
     try {
-      const session = await joinFamilyWithInviteCode({
-        inviteCode,
-        username,
-        password,
-        memberName: memberName || username,
-        gender,
-        solarBirthDate,
-        birthTimeIndex,
-        avatar,
-        rememberMe,
-      });
-      onAuthenticated(session);
+      if (familySubMode === 'create') {
+        const session = await registerNewFamilyAndAccount({
+          familyName: familyName.trim(),
+          username: regUsername,
+          password: regPassword,
+          memberName: regMemberName.trim() || regUsername.trim(),
+          gender: regGender,
+          solarBirthDate: regBirthDate.trim(),
+          birthTimeIndex: regBirthHour,
+          avatar: regAvatar,
+          partnerName: includePartner ? partnerName.trim() : undefined,
+          partnerGender: includePartner ? partnerGender : undefined,
+          partnerBirthDate: includePartner ? partnerBirthDate.trim() : undefined,
+          partnerBirthTimeIndex: includePartner ? partnerBirthTimeIndex : undefined,
+          partnerAvatar: includePartner ? partnerAvatar : undefined,
+          rememberMe,
+        });
+        onAuthenticated(session);
+      } else {
+        const session = await joinFamilyWithInviteCode({
+          inviteCode,
+          username: regUsername,
+          password: regPassword,
+          memberName: regMemberName.trim() || regUsername.trim(),
+          gender: regGender,
+          solarBirthDate: regBirthDate.trim(),
+          birthTimeIndex: regBirthHour,
+          avatar: regAvatar,
+          rememberMe,
+        });
+        onAuthenticated(session);
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
     } finally {
@@ -196,6 +288,150 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => {
     }
   };
 
+  /** Khối trường thông tin tài khoản + hồ sơ lá số (tuỳ chọn) dùng chung cho cả 2 tab Đăng ký */
+  const renderRegistrationAccountFields = () => (
+    <>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label className="block text-xs text-slate-300 mb-1">
+            Tên đăng nhập *
+          </label>
+          <input
+            type="text"
+            value={regUsername}
+            onChange={(e) => setRegUsername(e.target.value)}
+            placeholder="Ít nhất 3 ký tự (VD: minh_lnc)"
+            className="input-field text-sm"
+            required
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs text-slate-300 mb-1">
+            Tên hiển thị &amp; Biểu tượng *
+          </label>
+          <div className="flex gap-1.5">
+            <input
+              type="text"
+              value={regMemberName}
+              onChange={(e) => setRegMemberName(e.target.value)}
+              placeholder="Trống sẽ lấy theo tên đăng nhập"
+              className="input-field text-xs flex-1"
+            />
+            <select
+              value={regAvatar}
+              onChange={(e) => setRegAvatar(e.target.value)}
+              className="input-field text-sm w-16 text-center px-1"
+              title="Chọn biểu tượng đại diện"
+              required
+            >
+              {SUGGESTED_AVATARS.map((av) => (
+                <option key={av} value={av}>
+                  {av}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label className="block text-xs text-slate-300 mb-1">Mật khẩu *</label>
+          <div className="relative">
+            <input
+              type={showRegPassword ? 'text' : 'password'}
+              value={regPassword}
+              onChange={(e) => setRegPassword(e.target.value)}
+              placeholder="Ít nhất 6 ký tự"
+              className="input-field pr-9 text-sm"
+              required
+            />
+            <button
+              type="button"
+              onClick={() => setShowRegPassword((prev) => !prev)}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-amber-300"
+              title={showRegPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              tabIndex={-1}
+            >
+              {showRegPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs text-slate-300 mb-1">
+            Nhập lại mật khẩu *
+          </label>
+          <input
+            type={showRegPassword ? 'text' : 'password'}
+            value={regConfirmPassword}
+            onChange={(e) => setRegConfirmPassword(e.target.value)}
+            placeholder="Nhập lại mật khẩu"
+            className="input-field text-sm"
+            required
+          />
+        </div>
+      </div>
+
+      {/* Hồ sơ lá số không bắt buộc: có thể để trống và bổ sung khi mở Tinh Bàn / Trạch Nhật / Duyên Phận */}
+      <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-1">
+          <p className="text-xs font-semibold text-amber-300">
+            Hồ sơ lá số (Tuỳ chọn — có thể nhập sau)
+          </p>
+          <span className="text-[11px] text-slate-400">
+            Sẽ hỏi bổ sung khi bạn dùng Tử Vi / Trạch Nhật / Duyên Phận
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label className="block text-[11px] text-slate-400 mb-1">
+              Ngày sinh Dương lịch
+            </label>
+            <input
+              type="text"
+              value={regBirthDate}
+              onChange={(e) => setRegBirthDate(e.target.value)}
+              placeholder="dd/mm/yyyy (nhập sau được)"
+              className="input-field text-xs num-tabular"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] text-slate-400 mb-1">
+              Giờ sinh Âm lịch
+            </label>
+            <select
+              value={regBirthHour}
+              onChange={(e) => setRegBirthHour(Number(e.target.value))}
+              className="input-field text-xs"
+            >
+              {BIRTH_HOUR_OPTIONS.map((h) => (
+                <option key={h.index} value={h.index}>
+                  {h.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] text-slate-400 mb-1">Giới tính</label>
+            <select
+              value={regGender}
+              onChange={(e) => setRegGender(e.target.value as '男' | '女')}
+              className="input-field text-xs"
+            >
+              <option value="男">Nam (男)</option>
+              <option value="女">Nữ (女)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+
   return (
     <div className="h-screen w-full bg-slate-950 text-slate-200 flex items-center justify-center p-4 overflow-y-auto">
       <div className="w-full max-w-xl bg-slate-900/90 border border-amber-500/30 rounded-2xl shadow-2xl overflow-hidden backdrop-blur-md my-auto">
@@ -206,7 +442,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => {
             Lưu Nhật Các
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Tử Vi Đẩu Số • Lịch Vạn Niên • Quản Lý Tài Chính Cặp Đôi &amp; Gia Đình
+            Tử Vi Đẩu Số • Lịch Vạn Niên • Quản Lý Tài Chính Cá Nhân &amp; Gia Đình
           </p>
         </div>
 
@@ -214,70 +450,54 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => {
         <div className="grid grid-cols-4 gap-1 p-2 bg-slate-950/70 border-b border-slate-800 text-xs">
           <button
             type="button"
-            onClick={() => {
-              setActiveTab('login');
-              setErrorMsg(null);
-              setInfoMsg(null);
-            }}
-            className={`py-2 px-2 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all ${
+            onClick={() => switchAuthTab('login')}
+            className={`py-2 px-1.5 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all ${
               activeTab === 'login'
                 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <KeyRound className="w-3.5 h-3.5" />
-            <span>Đăng Nhập</span>
+            <KeyRound className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Đăng Nhập</span>
           </button>
 
           <button
             type="button"
-            onClick={() => {
-              setActiveTab('register');
-              setErrorMsg(null);
-              setInfoMsg(null);
-            }}
-            className={`py-2 px-2 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all ${
-              activeTab === 'register'
+            onClick={() => switchAuthTab('register_solo')}
+            className={`py-2 px-1.5 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all ${
+              activeTab === 'register_solo'
                 ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Users className="w-3.5 h-3.5" />
-            <span>Tạo Gia Đình</span>
+            <User className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Đăng ký mình ên</span>
           </button>
 
           <button
             type="button"
-            onClick={() => {
-              setActiveTab('join');
-              setErrorMsg(null);
-              setInfoMsg(null);
-            }}
-            className={`py-2 px-2 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all ${
-              activeTab === 'join'
+            onClick={() => switchAuthTab('register_family')}
+            className={`py-2 px-1.5 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all ${
+              activeTab === 'register_family'
                 ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <UserPlus className="w-3.5 h-3.5" />
-            <span>Mã Gia Đình</span>
+            <Users className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Đăng Ký Gia Đình</span>
           </button>
 
           <button
             type="button"
-            onClick={() => {
-              setActiveTab('supabase');
-              setErrorMsg(null);
-              setInfoMsg(null);
-            }}
-            className={`py-2 px-2 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all ${
+            onClick={() => switchAuthTab('supabase')}
+            className={`py-2 px-1.5 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all ${
               activeTab === 'supabase'
                 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Database className="w-3.5 h-3.5" />
-            <span>Supabase</span>
+            <Database className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Supabase</span>
           </button>
         </div>
 
@@ -298,7 +518,6 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => {
           {/* TAB 1: ĐĂNG NHẬP */}
           {activeTab === 'login' && (
             <form onSubmit={handleLoginSubmit} className="space-y-4">
-              {/* Danh sách tài khoản đã lưu ("Nhớ tui") */}
               {rememberedList.length > 0 && (
                 <div>
                   <p className="text-[11px] text-slate-400 uppercase tracking-wider mb-2">
@@ -307,7 +526,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {rememberedList.map((item) => {
                       const isSelected =
-                        username.trim().toLowerCase() === item.username.toLowerCase();
+                        loginUsername.trim().toLowerCase() === item.username.toLowerCase();
                       return (
                         <div
                           key={item.username}
@@ -352,8 +571,8 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => {
                   <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
+                    value={loginUsername}
+                    onChange={(e) => setLoginUsername(e.target.value)}
                     placeholder="Nhập tên tài khoản (VD: Four hoặc Nyra)"
                     className="input-field pl-10 text-sm"
                     autoFocus
@@ -369,25 +588,28 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => {
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    type={showLoginPassword ? 'text' : 'password'}
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
                     placeholder="Nhập mật khẩu"
                     className="input-field pl-10 pr-10 text-sm"
                     required
                   />
                   <button
                     type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
+                    onClick={() => setShowLoginPassword((prev) => !prev)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-amber-300"
-                    title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                    title={showLoginPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                   >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    {showLoginPassword ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
                   </button>
                 </div>
               </div>
 
-              {/* Checkbox "Nhớ tui" */}
               <div className="flex items-center justify-between pt-1">
                 <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
                   <input
@@ -409,206 +631,32 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => {
               >
                 {busy ? 'Đang xác thực...' : 'Vào Lưu Nhật Các'}
               </button>
+
+              <div className="pt-2 border-t border-slate-800/80 text-center text-xs text-slate-400">
+                Chưa có tài khoản?{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setErrorMsg(null);
+                    setInfoMsg(null);
+                    setRegisterPromptOpen(true);
+                  }}
+                  className="text-amber-300 hover:text-amber-200 font-semibold underline"
+                >
+                  Đăng ký ngay
+                </button>
+              </div>
             </form>
           )}
 
-          {/* TAB 2: TẠO CẶP ĐÔI / GIA ĐÌNH MỚI */}
-          {activeTab === 'register' && (
-            <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
+          {/* TAB 2: ĐĂNG KÝ MÌNH ÊN (CÁ NHÂN 1 NGƯỜI) */}
+          {activeTab === 'register_solo' && (
+            <form onSubmit={handleSoloRegisterSubmit} className="space-y-3.5">
               <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-200">
-                Tạo một không gian cặp đôi / gia đình mới (hỗ trợ tối đa{' '}
-                <strong>{MAX_FAMILY_MEMBERS} thành viên</strong>). Sau khi tạo xong bạn sẽ có{' '}
-                <strong>Mã Gia Đình</strong> để mời người thương hoặc người thân cùng tham gia.
+                Tạo tài khoản cá nhân dùng riêng cho bản thân (không gian riêng tư, có thể lập gia đình hoặc so sánh Duyên Phận bất kỳ lúc nào).
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs text-slate-300 mb-1">
-                    Tên Cặp đôi / Gia đình
-                  </label>
-                  <input
-                    type="text"
-                    value={familyName}
-                    onChange={(e) => setFamilyName(e.target.value)}
-                    placeholder="VD: Gia đình Minh & Lan"
-                    className="input-field text-sm"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-300 mb-1">
-                    Tên hiển thị của bạn
-                  </label>
-                  <input
-                    type="text"
-                    value={memberName}
-                    onChange={(e) => setMemberName(e.target.value)}
-                    placeholder="VD: Minh"
-                    className="input-field text-sm"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs text-slate-300 mb-1">Tên đăng nhập</label>
-                  <input
-                    type="text"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder="VD: minh_lnc"
-                    className="input-field text-sm"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-300 mb-1">Mật khẩu</label>
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Tối thiểu 4 ký tự"
-                    className="input-field text-sm"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs text-slate-300 mb-1">
-                    Ngày sinh Dương lịch
-                  </label>
-                  <input
-                    type="text"
-                    value={solarBirthDate}
-                    onChange={(e) => setSolarBirthDate(e.target.value)}
-                    placeholder="dd/mm/yyyy"
-                    className="input-field text-sm"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-300 mb-1">Giờ sinh</label>
-                  <select
-                    value={birthTimeIndex}
-                    onChange={(e) => setBirthTimeIndex(Number(e.target.value))}
-                    className="input-field text-xs"
-                  >
-                    {BIRTH_HOUR_OPTIONS.map((h) => (
-                      <option key={h.index} value={h.index}>
-                        {h.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-300 mb-1">Giới tính &amp; Biểu tượng</label>
-                  <div className="flex gap-1.5">
-                    <select
-                      value={gender}
-                      onChange={(e) => setGender(e.target.value as '男' | '女')}
-                      className="input-field text-xs flex-1"
-                    >
-                      <option value="男">Nam (男)</option>
-                      <option value="女">Nữ (女)</option>
-                    </select>
-                    <select
-                      value={avatar}
-                      onChange={(e) => setAvatar(e.target.value)}
-                      className="input-field text-sm w-16 text-center px-1"
-                    >
-                      {SUGGESTED_AVATARS.map((av) => (
-                        <option key={av} value={av}>
-                          {av}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              {/* Tuỳ chọn khai báo luôn thành viên thứ 2 */}
-              <div className="pt-2 border-t border-slate-800">
-                <label className="inline-flex items-center gap-2 cursor-pointer text-xs text-rose-300 font-medium mb-2">
-                  <input
-                    type="checkbox"
-                    checked={includePartner}
-                    onChange={(e) => setIncludePartner(e.target.checked)}
-                    className="rounded border-slate-600 bg-slate-800 text-rose-500"
-                  />
-                  <span>
-                    Đã có Người yêu / Vợ / Chồng (nhập luôn để tự động xem Duyên Phận)
-                  </span>
-                </label>
-
-                {includePartner && (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-xl bg-slate-950/60 border border-slate-800">
-                    <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">
-                        Tên Bạn Đời
-                      </label>
-                      <input
-                        type="text"
-                        value={partnerName}
-                        onChange={(e) => setPartnerName(e.target.value)}
-                        placeholder="VD: Lan"
-                        className="input-field text-xs py-1.5"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">
-                        Ngày sinh (dd/mm/yyyy)
-                      </label>
-                      <input
-                        type="text"
-                        value={partnerBirthDate}
-                        onChange={(e) => setPartnerBirthDate(e.target.value)}
-                        placeholder="11/02/2003"
-                        className="input-field text-xs py-1.5"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">
-                        Giờ sinh &amp; Giới tính
-                      </label>
-                      <div className="flex gap-1">
-                        <select
-                          value={partnerBirthTimeIndex}
-                          onChange={(e) => setPartnerBirthTimeIndex(Number(e.target.value))}
-                          className="input-field text-[11px] py-1.5 flex-1"
-                        >
-                          {BIRTH_HOUR_OPTIONS.map((h) => (
-                            <option key={h.index} value={h.index}>
-                              {h.label}
-                            </option>
-                          ))}
-                        </select>
-                        <select
-                          value={partnerGender}
-                          onChange={(e) => setPartnerGender(e.target.value as '男' | '女')}
-                          className="input-field text-[11px] py-1.5 w-16 px-1"
-                        >
-                          <option value="女">Nữ</option>
-                          <option value="男">Nam</option>
-                        </select>
-                        <select
-                          value={partnerAvatar}
-                          onChange={(e) => setPartnerAvatar(e.target.value)}
-                          className="input-field text-xs py-1.5 w-12 px-1"
-                        >
-                          {SUGGESTED_AVATARS.map((av) => (
-                            <option key={av} value={av}>
-                              {av}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
+              {renderRegistrationAccountFields()}
 
               <label className="inline-flex items-center gap-2 cursor-pointer select-none">
                 <input
@@ -625,128 +673,165 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => {
                 disabled={busy}
                 className="w-full py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 hover:from-rose-400 hover:to-amber-400 text-slate-950 font-bold text-sm shadow-lg transition-all disabled:opacity-50"
               >
-                {busy ? 'Đang khởi tạo...' : 'Tạo Không Gian Gia Đình & Đăng Nhập'}
+                {busy ? 'Đang tạo tài khoản...' : 'Đăng Ký Mình Ên & Vào App'}
               </button>
             </form>
           )}
 
-          {/* TAB 3: THAM GIA GIA ĐÌNH BẰNG MÃ MỜI */}
-          {activeTab === 'join' && (
-            <form onSubmit={handleJoinSubmit} className="space-y-3.5">
-              <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/30 text-xs text-sky-200">
-                Nhập <strong>Mã Gia Đình</strong> để thêm hồ sơ và tài khoản của bạn vào gia đình
-                đã có (tối đa {MAX_FAMILY_MEMBERS} thành viên/gia đình).
+          {/* TAB 3: ĐĂNG KÝ GIA ĐÌNH (TẠO GIA ĐÌNH MỚI HOẶC NHẬP MÃ GIA ĐÌNH) */}
+          {activeTab === 'register_family' && (
+            <form onSubmit={handleFamilyRegisterSubmit} className="space-y-3.5">
+              {/* Chọn tạo gia đình mới hay tham gia bằng mã mời */}
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-950 border border-slate-800 text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFamilySubMode('create');
+                    setErrorMsg(null);
+                  }}
+                  className={`py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                    familySubMode === 'create'
+                      ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  <span>Tạo Gia Đình Mới</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFamilySubMode('join');
+                    setErrorMsg(null);
+                  }}
+                  className={`py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                    familySubMode === 'join'
+                      ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>Nhập Mã Gia Đình</span>
+                </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {familySubMode === 'create' ? (
                 <div>
                   <label className="block text-xs text-slate-300 mb-1">
-                    Mã Gia Đình (Invite Code)
+                    Tên Cặp đôi / Gia đình (Tuỳ chọn)
                   </label>
                   <input
                     type="text"
-                    value={inviteCode}
-                    onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-                    placeholder="VD: TL2000 hoặc LNC-XXXX"
-                    className="input-field text-sm font-mono uppercase"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-300 mb-1">
-                    Tên hiển thị của bạn
-                  </label>
-                  <input
-                    type="text"
-                    value={memberName}
-                    onChange={(e) => setMemberName(e.target.value)}
-                    placeholder="Tên thành viên"
+                    value={familyName}
+                    onChange={(e) => setFamilyName(e.target.value)}
+                    placeholder="VD: Gia đình Minh & Lan (trống sẽ tự đặt)"
                     className="input-field text-sm"
-                    required
                   />
                 </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs text-slate-300 mb-1">
-                    Tên đăng nhập mới
-                  </label>
-                  <input
-                    type="text"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder="Tên đăng nhập"
-                    className="input-field text-sm"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-300 mb-1">Mật khẩu</label>
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Tối thiểu 4 ký tự"
-                    className="input-field text-sm"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs text-slate-300 mb-1">
-                    Ngày sinh Dương lịch
-                  </label>
-                  <input
-                    type="text"
-                    value={solarBirthDate}
-                    onChange={(e) => setSolarBirthDate(e.target.value)}
-                    placeholder="dd/mm/yyyy"
-                    className="input-field text-sm"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-300 mb-1">Giờ sinh</label>
-                  <select
-                    value={birthTimeIndex}
-                    onChange={(e) => setBirthTimeIndex(Number(e.target.value))}
-                    className="input-field text-xs"
-                  >
-                    {BIRTH_HOUR_OPTIONS.map((h) => (
-                      <option key={h.index} value={h.index}>
-                        {h.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-300 mb-1">Giới tính &amp; Avatar</label>
-                  <div className="flex gap-1.5">
-                    <select
-                      value={gender}
-                      onChange={(e) => setGender(e.target.value as '男' | '女')}
-                      className="input-field text-xs flex-1"
-                    >
-                      <option value="男">Nam</option>
-                      <option value="女">Nữ</option>
-                    </select>
-                    <select
-                      value={avatar}
-                      onChange={(e) => setAvatar(e.target.value)}
-                      className="input-field text-sm w-16 px-1"
-                    >
-                      {SUGGESTED_AVATARS.map((av) => (
-                        <option key={av} value={av}>
-                          {av}
-                        </option>
-                      ))}
-                    </select>
+              ) : (
+                <div className="space-y-2">
+                  <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/30 text-xs text-sky-200">
+                    Nhập <strong>Mã Gia Đình</strong> để thêm tài khoản của bạn vào gia đình đã có (tối đa {MAX_FAMILY_MEMBERS} thành viên).
+                  </div>
+                  <div>
+                    <label className="block text-xs text-slate-300 mb-1">
+                      Mã Gia Đình (Invite Code) *
+                    </label>
+                    <input
+                      type="text"
+                      value={inviteCode}
+                      onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                      placeholder="VD: TL2000 hoặc LNC-XXXX"
+                      className="input-field text-sm font-mono uppercase"
+                      required
+                    />
                   </div>
                 </div>
-              </div>
+              )}
+
+              {renderRegistrationAccountFields()}
+
+              {familySubMode === 'create' && (
+                <div className="pt-2 border-t border-slate-800">
+                  <label className="inline-flex items-center gap-2 cursor-pointer text-xs text-rose-300 font-medium mb-2">
+                    <input
+                      type="checkbox"
+                      checked={includePartner}
+                      onChange={(e) => setIncludePartner(e.target.checked)}
+                      className="rounded border-slate-600 bg-slate-800 text-rose-500"
+                    />
+                    <span>
+                      Nhập luôn thông tin Vợ / Chồng / Người yêu (hoặc mời qua Mã Gia Đình sau)
+                    </span>
+                  </label>
+
+                  {includePartner && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-xl bg-slate-950/60 border border-slate-800">
+                      <div>
+                        <label className="block text-[11px] text-slate-400 mb-1">
+                          Tên Vợ / Người yêu *
+                        </label>
+                        <input
+                          type="text"
+                          value={partnerName}
+                          onChange={(e) => setPartnerName(e.target.value)}
+                          placeholder="VD: Lan"
+                          className="input-field text-xs py-1.5"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] text-slate-400 mb-1">
+                          Ngày sinh (nhập sau được)
+                        </label>
+                        <input
+                          type="text"
+                          value={partnerBirthDate}
+                          onChange={(e) => setPartnerBirthDate(e.target.value)}
+                          placeholder="dd/mm/yyyy"
+                          className="input-field text-xs py-1.5 num-tabular"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] text-slate-400 mb-1">
+                          Giờ sinh &amp; Giới tính
+                        </label>
+                        <div className="flex gap-1">
+                          <select
+                            value={partnerBirthTimeIndex}
+                            onChange={(e) => setPartnerBirthTimeIndex(Number(e.target.value))}
+                            className="input-field text-[11px] py-1.5 flex-1"
+                          >
+                            {BIRTH_HOUR_OPTIONS.map((h) => (
+                              <option key={h.index} value={h.index}>
+                                {h.label}
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            value={partnerGender}
+                            onChange={(e) => setPartnerGender(e.target.value as '男' | '女')}
+                            className="input-field text-[11px] py-1.5 w-16 px-1"
+                          >
+                            <option value="女">Nữ</option>
+                            <option value="男">Nam</option>
+                          </select>
+                          <select
+                            value={partnerAvatar}
+                            onChange={(e) => setPartnerAvatar(e.target.value)}
+                            className="input-field text-xs py-1.5 w-12 px-1"
+                          >
+                            {SUGGESTED_AVATARS.map((av) => (
+                              <option key={av} value={av}>
+                                {av}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <label className="inline-flex items-center gap-2 cursor-pointer select-none">
                 <input
@@ -763,7 +848,11 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => {
                 disabled={busy}
                 className="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm shadow-lg transition-all disabled:opacity-50"
               >
-                {busy ? 'Đang kết nối...' : 'Tham Gia Gia Đình & Đăng Nhập'}
+                {busy
+                  ? 'Đang khởi tạo...'
+                  : familySubMode === 'create'
+                  ? 'Tạo Không Gian Gia Đình & Đăng Nhập'
+                  : 'Tham Gia Gia Đình & Đăng Nhập'}
               </button>
             </form>
           )}
@@ -840,6 +929,75 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => {
           )}
         </div>
       </div>
+
+      {/* Popup hỏi phân luồng đăng ký */}
+      {registerPromptOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          onClick={() => setRegisterPromptOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-slate-900 border border-amber-500/40 shadow-2xl overflow-hidden animate-palette-in"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-2 bg-gradient-to-r from-rose-950/40 via-slate-900 to-amber-950/35">
+              <div className="flex items-center gap-2">
+                <Heart className="w-4 h-4 text-rose-400" />
+                <h3 className="text-sm font-bold text-white">Đăng Ký Tài Khoản</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRegisterPromptOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                aria-label="Đóng"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-center">
+              <p className="text-base font-bold text-amber-200">
+                Bạn đã có vợ/người yêu chưa?
+              </p>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Chọn đúng tình trạng để Lưu Nhật Các mở không gian cá nhân hoặc không gian gia đình phù hợp cho bạn.
+              </p>
+
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRegisterPromptOpen(false);
+                    switchAuthTab('register_solo');
+                  }}
+                  className="py-2.5 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-bold text-xs flex flex-col items-center gap-1 transition-all"
+                >
+                  <User className="w-4 h-4 text-rose-400" />
+                  <span>Chưa có</span>
+                  <span className="text-[10px] font-normal text-slate-400">
+                    Vào Đăng ký mình ên
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRegisterPromptOpen(false);
+                    switchAuthTab('register_family');
+                  }}
+                  className="py-2.5 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-200 font-bold text-xs flex flex-col items-center gap-1 transition-all"
+                >
+                  <Users className="w-4 h-4 text-sky-400" />
+                  <span>Đã có rồi</span>
+                  <span className="text-[10px] font-normal text-slate-400">
+                    Vào Đăng Ký Gia Đình
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

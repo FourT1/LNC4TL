@@ -467,6 +467,9 @@ export interface WuxingRelation {
 // Authentication, Family Space & Multi-Member Types (Tối đa 5 thành viên)
 // ---------------------------------------------------------------------------
 
+/** Chế độ không gian tài khoản: 'solo' (chưa có gia đình/người yêu) hoặc 'family' (có gia đình/người yêu) */
+export type AccountSpaceMode = 'solo' | 'family';
+
 /** Vai trò thành viên trong cặp đôi / gia đình */
 export type FamilyMemberRole = 'owner' | 'partner' | 'member';
 

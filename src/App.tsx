@@ -1,14 +1,16 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import type {
   TabId,
   CalendarSubView,
   ChartSubView,
+  AccountSpaceMode,
   PersonId,
   AuthSession,
   FamilyMember,
 } from './core/types';
 import { ALL_PEOPLE, togglePerson } from './core/people';
+import { resolveAccountSpaceMode, hasCompleteBirthProfile } from './core/auth';
 import { getUpcomingHolidays, type UpcomingHoliday } from './core/calendar_engine';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
@@ -23,6 +25,7 @@ import {
   type UpcomingSpecialEvent,
 } from './data/db';
 import {
+  DEFAULT_PROFILES,
   getFamilyMembers,
   getSelectedMemberIds,
   toggleFamilyMemberSelection,
@@ -36,6 +39,7 @@ import CommandPalette from './components/CommandPalette';
 import ReminderPopup from './components/ReminderPopup';
 import LoginScreen from './components/LoginScreen';
 import AccountSwitchModal from './components/AccountSwitchModal';
+import BirthProfileRequiredModal from './components/BirthProfileRequiredModal';
 import CalendarHubView from './views/CalendarHubView';
 import DestinyHubView from './views/DestinyHubView';
 import Tab5_Expense from './views/Tab5_Expense';
@@ -75,6 +79,12 @@ const App: React.FC = () => {
   const [dbError, setDbError] = useState<string | null>(null);
   const [authSession, setAuthSession] = useState<AuthSession | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [loginRegisterPrompt, setLoginRegisterPrompt] = useState(false);
+  const [birthProfileGate, setBirthProfileGate] = useState<{
+    featureName: string;
+    targetMember: FamilyMember | null;
+    onReady?: () => void;
+  } | null>(null);
   // Trạng thái thu gọn Sidebar (lưu localStorage) & Command Palette (Ctrl+K)
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
@@ -112,27 +122,90 @@ const App: React.FC = () => {
     });
   }, []);
 
+  const accountMode: AccountSpaceMode = useMemo(
+    () => resolveAccountSpaceMode(familyMembers, DEFAULT_PROFILES.L.solarBirthDate),
+    [familyMembers]
+  );
+  const isSoloAccount = accountMode === 'solo';
+
+  const currentMember = useMemo(
+    () =>
+      familyMembers.find((m) => m.id === authSession?.memberId) ||
+      familyMembers[0] ||
+      null,
+    [familyMembers, authSession?.memberId]
+  );
+  const hasBirthProfile = hasCompleteBirthProfile(currentMember);
+
+  // Bảo đảm tài khoản cá nhân (solo) luôn giữ selectedPeople = ['T']
+  useEffect(() => {
+    if (isSoloAccount && (selectedPeople.length !== 1 || selectedPeople[0] !== 'T')) {
+      setSelectedPeople(['T']);
+    }
+  }, [isSoloAccount, selectedPeople]);
+
+  const ensureBirthProfile = useCallback(
+    (featureName: string, onReady: () => void, customMember?: FamilyMember) => {
+      const target = customMember || currentMember;
+      if (hasCompleteBirthProfile(target)) {
+        onReady();
+        return;
+      }
+      setBirthProfileGate({ featureName, targetMember: target, onReady });
+    },
+    [currentMember]
+  );
+
+  const requestMemberBirthProfile = useCallback(
+    (member: FamilyMember, featureName: string) => {
+      setBirthProfileGate({ featureName, targetMember: member });
+    },
+    []
+  );
+
   const handleTabChange = useCallback(
     (tab: TabId) => {
+      if (tab === 'chart') {
+        if (activeTab === 'chart') {
+          if (chartSubView !== 'natal') setChartSubView('natal');
+          return;
+        }
+        ensureBirthProfile('Tinh Bàn & Duyên Phận', () => setActiveTab('chart'));
+        return;
+      }
       if (tab === activeTab) {
         if (tab === 'calendar' && calendarSubView !== 'month') setCalendarSubView('month');
-        if (tab === 'chart' && chartSubView !== 'natal') setChartSubView('natal');
         return;
       }
       setActiveTab(tab);
     },
-    [activeTab, calendarSubView, chartSubView]
+    [activeTab, calendarSubView, chartSubView, ensureBirthProfile]
   );
 
-  const handleNavigateCalendar = useCallback((sub: CalendarSubView) => {
-    setActiveTab('calendar');
-    setCalendarSubView(sub);
-  }, []);
+  const handleNavigateCalendar = useCallback(
+    (sub: CalendarSubView) => {
+      if (sub === 'daily') {
+        ensureBirthProfile('Trạch Nhật chi tiết', () => {
+          setActiveTab('calendar');
+          setCalendarSubView('daily');
+        });
+        return;
+      }
+      setActiveTab('calendar');
+      setCalendarSubView('month');
+    },
+    [ensureBirthProfile]
+  );
 
-  const handleNavigateChart = useCallback((sub: ChartSubView) => {
-    setActiveTab('chart');
-    setChartSubView(sub);
-  }, []);
+  const handleNavigateChart = useCallback(
+    (sub: ChartSubView) => {
+      ensureBirthProfile(sub === 'synastry' ? 'Duyên Phận' : 'Tinh Bàn 12 Cung', () => {
+        setActiveTab('chart');
+        setChartSubView(sub);
+      });
+    },
+    [ensureBirthProfile]
+  );
 
   // Phím tắt PC: Ctrl+K (Command Palette), Ctrl+B (Thu gọn Sidebar), Alt+1..4 (Chuyển Phân hệ)
   useEffect(() => {
@@ -234,6 +307,8 @@ const App: React.FC = () => {
   }, [loadStartupReminders]);
 
   const handleAuthenticated = async (session: AuthSession) => {
+    setLoginRegisterPrompt(false);
+    setBirthProfileGate(null);
     setAuthSession(session);
     setFamilyMembers([...getFamilyMembers()]);
     setSelectedMemberIds([...getSelectedMemberIds()]);
@@ -247,6 +322,17 @@ const App: React.FC = () => {
     await logoutAuthSession();
     setAccountModalOpen(false);
     setReminderOpen(false);
+    setBirthProfileGate(null);
+    setLoginRegisterPrompt(false);
+    setAuthSession(null);
+  };
+
+  const handleStartRegisterNewAccount = async () => {
+    await logoutAuthSession();
+    setAccountModalOpen(false);
+    setReminderOpen(false);
+    setBirthProfileGate(null);
+    setLoginRegisterPrompt(true);
     setAuthSession(null);
   };
 
@@ -272,6 +358,9 @@ const App: React.FC = () => {
             selectedDate={selectedDate}
             onDateChange={setSelectedDate}
             selectedPeople={selectedPeople}
+            isSoloAccount={isSoloAccount}
+            hasBirthProfile={hasBirthProfile}
+            onRequireBirthProfile={ensureBirthProfile}
           />
         );
       case 'chart':
@@ -286,6 +375,7 @@ const App: React.FC = () => {
             authSession={authSession}
             familyMembers={familyMembers}
             onMembersChanged={(updated) => setFamilyMembers([...updated])}
+            onRequestMemberBirthProfile={requestMemberBirthProfile}
           />
         );
       case 'expense':
@@ -295,6 +385,9 @@ const App: React.FC = () => {
             selectedPeople={selectedPeople}
             selectedDate={selectedDate}
             onOpenGoldPrice={() => setActiveTab('gold')}
+            isSoloAccount={isSoloAccount}
+            hasBirthProfile={hasBirthProfile}
+            onRequestBirthProfile={() => ensureBirthProfile('Tử Vi Tài Bạch', () => {})}
           />
         );
       case 'gold':
@@ -317,7 +410,12 @@ const App: React.FC = () => {
   }
 
   if (!authSession) {
-    return <LoginScreen onAuthenticated={(s) => void handleAuthenticated(s)} />;
+    return (
+      <LoginScreen
+        onAuthenticated={(s) => void handleAuthenticated(s)}
+        initialRegisterPrompt={loginRegisterPrompt}
+      />
+    );
   }
 
   return (
@@ -326,6 +424,7 @@ const App: React.FC = () => {
         activeTab={activeTab}
         onTabChange={handleTabChange}
         authSession={authSession}
+        accountMode={accountMode}
         familyMembers={familyMembers}
         onOpenAccountModal={() => setAccountModalOpen(true)}
         collapsed={sidebarCollapsed}
@@ -344,6 +443,7 @@ const App: React.FC = () => {
           selectedPeople={selectedPeople}
           onTogglePerson={handleTogglePerson}
           familyMembers={familyMembers}
+          accountMode={accountMode}
           selectedMemberIds={selectedMemberIds}
           onToggleMember={handleToggleMember}
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}
@@ -409,6 +509,7 @@ const App: React.FC = () => {
         selectedDate={selectedDate}
         onDateChange={setSelectedDate}
         familyMembers={familyMembers}
+        accountMode={accountMode}
         onTogglePerson={handleTogglePerson}
         onToggleMember={handleToggleMember}
         onOpenReminder={() => setReminderOpen(true)}
@@ -424,6 +525,8 @@ const App: React.FC = () => {
         specialEvents={upcomingSpecialEvents}
         holidays={upcomingHolidays}
         onSelectDate={handleSelectReminderDate}
+        accountMode={accountMode}
+        selfName={currentMember?.name || authSession.displayName}
       />
 
       {/* Modal Quản lý Tài khoản & Thành viên Gia đình (Tối đa 5 người) */}
@@ -431,8 +534,25 @@ const App: React.FC = () => {
         isOpen={accountModalOpen}
         onClose={() => setAccountModalOpen(false)}
         session={authSession}
+        accountMode={accountMode}
         onLogout={() => void handleLogout()}
+        onStartRegisterNewAccount={() => void handleStartRegisterNewAccount()}
         onMembersChanged={(updated) => setFamilyMembers([...updated])}
+      />
+
+      {/* Popup yêu cầu nhập Hồ sơ lá số trước khi dùng tính năng Tử Vi / Trạch Nhật / Duyên Phận */}
+      <BirthProfileRequiredModal
+        isOpen={Boolean(birthProfileGate)}
+        featureName={birthProfileGate?.featureName || 'Tử Vi'}
+        targetMember={birthProfileGate?.targetMember || null}
+        familyId={authSession.familyId}
+        onClose={() => setBirthProfileGate(null)}
+        onSaved={(updated) => {
+          setFamilyMembers([...updated]);
+          const callback = birthProfileGate?.onReady;
+          setBirthProfileGate(null);
+          callback?.();
+        }}
       />
     </div>
   );

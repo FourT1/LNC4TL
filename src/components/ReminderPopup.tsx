@@ -2,6 +2,7 @@ import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { BellRing, Sparkles, Cpu, TrendingUp, TrendingDown, ExternalLink, RefreshCw } from 'lucide-react';
 import type { UpcomingSpecialEvent } from '../data/db';
 import { openExternalUrl } from '../data/db';
+import type { AccountSpaceMode } from '../core/types';
 import type { UpcomingHoliday } from '../core/calendar_engine';
 import { getLunarDateInfo } from '../core/calendar_engine';
 import { getMorningBriefing, fetchLiveNews, getCachedLiveNews, type LiveNewsData } from '../data/morning_news';
@@ -13,6 +14,8 @@ interface ReminderPopupProps {
   specialEvents: UpcomingSpecialEvent[];
   holidays: UpcomingHoliday[];
   onSelectDate?: (dateStr: string) => void;
+  accountMode?: AccountSpaceMode;
+  selfName?: string;
 }
 
 const formatDisplayDate = (dateStr: string): string => {
@@ -32,6 +35,8 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
   specialEvents,
   holidays,
   onSelectDate,
+  accountMode = 'family',
+  selfName,
 }) => {
   // Tính lại "hôm nay" mỗi lần mở pop-up (app có thể chạy qua nhiều ngày)
   const now = useMemo(() => new Date(), [isOpen]);
@@ -92,7 +97,9 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
                 Lưu Nhật Các — Chào Ngày Mới 🌅
               </h2>
               <p className="text-xs text-slate-400">
-                Tổng hợp nhắc nhở, điểm tin công nghệ cho {profilesData.T.name} &amp; giá vàng 9999 cho {profilesData.L.name}
+                {accountMode === 'solo'
+                  ? `Tổng hợp nhắc nhở, điểm tin công nghệ & giá vàng 9999 cho ${selfName || profilesData.T.name}`
+                  : `Tổng hợp nhắc nhở, điểm tin công nghệ cho ${profilesData.T.name} & giá vàng 9999 cho ${profilesData.L.name}`}
               </p>
             </div>
           </div>

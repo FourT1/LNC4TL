@@ -12,6 +12,8 @@ interface JournalModalProps {
   initialTitle?: string;
   /** Người mặc định khi mở form tạo mới (theo bộ lọc T/L ở Sidebar) */
   defaultPersonId?: PersonId | 'both';
+  /** Tài khoản cá nhân: ẩn bộ chọn T/L/Cả hai và lưu mặc định về bản thân */
+  isSoloAccount?: boolean;
   existingEntry?: JournalEntry | CalendarEvent;
   onSave: (data: any) => Promise<void>;
 }
@@ -38,6 +40,7 @@ const JournalModal: React.FC<JournalModalProps> = ({
   date,
   initialTitle,
   defaultPersonId = 'both',
+  isSoloAccount = false,
   existingEntry,
   onSave,
 }) => {
@@ -74,7 +77,7 @@ const JournalModal: React.FC<JournalModalProps> = ({
       setDescription('');
       setEventType('event');
       setIsRecurring(false);
-      setPersonId(defaultPersonId);
+      setPersonId(isSoloAccount ? 'T' : defaultPersonId);
       setError('');
       return;
     }
@@ -419,31 +422,33 @@ const JournalModal: React.FC<JournalModalProps> = ({
             </>
           )}
 
-          {/* Person Selector */}
-          <div>
-            <label className="block text-sm text-slate-400 mb-1.5">
-              Người liên quan
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {personOptions.map(({ value, label }) => (
-                <button
-                  key={value}
-                  onClick={() => setPersonId(value)}
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-all duration-150 ${
-                    personId === value
-                      ? value === 'T'
-                        ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40'
-                        : value === 'L'
-                        ? 'bg-rose-500/20 text-rose-400 border border-rose-500/40'
-                        : 'bg-purple-500/20 text-purple-400 border border-purple-500/40'
-                      : 'bg-slate-800 text-slate-400 border border-slate-700/50 hover:text-slate-200'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
+          {/* Person Selector (ẩn với tài khoản cá nhân chưa có gia đình) */}
+          {!isSoloAccount && (
+            <div>
+              <label className="block text-sm text-slate-400 mb-1.5">
+                Người liên quan
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {personOptions.map(({ value, label }) => (
+                  <button
+                    key={value}
+                    onClick={() => setPersonId(value)}
+                    className={`px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-all duration-150 ${
+                      personId === value
+                        ? value === 'T'
+                          ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40'
+                          : value === 'L'
+                          ? 'bg-rose-500/20 text-rose-400 border border-rose-500/40'
+                          : 'bg-purple-500/20 text-purple-400 border border-purple-500/40'
+                        : 'bg-slate-800 text-slate-400 border border-slate-700/50 hover:text-slate-200'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* Footer */}
