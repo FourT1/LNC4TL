@@ -99,7 +99,7 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: 'tab-calendar-month',
         group: 'Chuyển phân hệ',
-        label: 'Mở Lịch Trạch Cát (Tổng quan tháng)',
+        label: 'Mở Lịch Tử Vi AI (Tổng quan tháng)',
         shortcut: 'Alt+1',
         icon: <Calendar className="w-4 h-4 text-sky-400" />,
         run: () => {
@@ -120,7 +120,7 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: 'tab-chart-natal',
         group: 'Chuyển phân hệ',
-        label: 'Mở Tinh Bàn Tử Vi (12 cung & Đại Sư AI)',
+        label: 'Mở Tinh Bàn (12 cung & Đại Sư AI)',
         shortcut: 'Alt+2',
         icon: <Compass className="w-4 h-4 text-amber-300" />,
         run: () => {

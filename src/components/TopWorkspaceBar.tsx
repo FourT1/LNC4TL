@@ -83,7 +83,7 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
     if (activeTab === 'calendar') {
       if (calendarSubView === 'daily') {
         return {
-          parentLabel: 'Lịch Trạch Cát',
+          parentLabel: 'Lịch Tử Vi AI',
           onBackParent: () => onCalendarSubViewChange('month'),
           title: 'Trạch Nhật',
           subtitle: 'Chi tiết nhật vận, nghi kỵ & luận giải AI',
@@ -91,7 +91,7 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
         };
       }
       return {
-        title: 'Lịch Trạch Cát',
+        title: 'Lịch Tử Vi AI',
         subtitle: 'Tổng quan tháng, điểm ngày tốt xấu & sự kiện',
         showDateNav: true,
       };
@@ -99,7 +99,7 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
     if (activeTab === 'chart') {
       if (chartSubView === 'synastry') {
         return {
-          parentLabel: 'Tinh Bàn Tử Vi',
+          parentLabel: 'Tinh Bàn',
           onBackParent: () => onChartSubViewChange('natal'),
           title: 'Duyên Phận',
           subtitle: 'Đối chiếu tương hợp Ngũ hành, Mệnh – Thê & Phi Tinh',
@@ -107,7 +107,7 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
         };
       }
       return {
-        title: 'Tinh Bàn Tử Vi',
+        title: 'Tinh Bàn',
         subtitle: 'An sao 12 cung & Đại Sư Tử Vi AI',
         showDateNav: true,
       };

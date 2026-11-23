@@ -348,7 +348,7 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
 
   return (
     <div className="space-y-3 min-w-0">
-      {/* Chart Info Bar gộp trực tiếp nút Luận Giải Lá Số AI giúp tiết kiệm chiều dọc màn hình PC */}
+      {/* Thanh thông tin tóm tắt lá số */}
       <div className={`card py-3 px-4 ${isT ? 'border-amber-500/30' : 'border-rose-500/30'}`}>
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -361,14 +361,6 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
           <div className="flex items-center gap-2 flex-wrap">
             <span className="badge-gold">{chart.soul}</span>
             <span className="badge-sky">{chart.fiveElement}</span>
-            <button
-              type="button"
-              onClick={() => setShowReading(true)}
-              className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-400 text-slate-950 text-xs font-bold hover:from-amber-300 hover:to-yellow-300 shadow-md shadow-amber-500/20 transition-all flex items-center gap-1.5 focus-ring"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              Luận Giải Lá Số AI
-            </button>
           </div>
         </div>
       </div>

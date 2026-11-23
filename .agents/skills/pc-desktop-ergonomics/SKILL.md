@@ -30,12 +30,12 @@ description: >-
 
 1. **Sidebar trái chỉ làm 2 việc**:
    - Điều hướng giữa 4 phân hệ chính theo luồng Tổng thể → Chi tiết:
-     - **Mệnh Lý & Lịch Pháp**: `1. Lịch & Trạch Nhật` (`Alt+1`: Tổng quan tháng `Lịch Trạch Cát` → bấm đúp ô ngày / nút `Xem Trạch Nhật chi tiết` để mở `Trạch Nhật`) → `2. Tinh Bàn & Duyên Phận` (`Alt+2`: Tổng thể `Tinh Bàn 12 Cung` ↔ subtab `Duyên Phận`).
+     - **Mệnh Lý & Lịch Pháp**: `1. Lịch Tử Vi AI` (`Alt+1`: Tổng quan tháng `Lịch Tử Vi AI` → bấm đúp ô ngày / nút `Xem Trạch Nhật chi tiết` để mở `Trạch Nhật`) → `2. Tinh Bàn` (`Alt+2`: Tổng thể `Tinh Bàn 12 Cung` ↔ subtab `Duyên Phận`).
      - **Tài Chính & Tích Sản**: `3. Chi Tiêu` (`Alt+3`, kèm Kho Vàng chung) → `4. Giá Vàng` (`Alt+4`, tách riêng để mở rộng chuyên sâu).
    - Thẻ **Tài khoản & Gia đình** + số phiên bản ở chân Sidebar.
    - Hỗ trợ thu gọn về `68px` (`Ctrl+B` hoặc nút ở đầu Sidebar) để nhường diện tích cho bảng Tinh Bàn 4×4 hoặc Biểu đồ Vàng.
 2. **TopWorkspaceBar (52px) giữ các điều khiển dùng chung & Breadcrumb**:
-   - **Breadcrumb ngữ cảnh**: Khi đang ở màn hình chi tiết (`Lịch Trạch Cát › Trạch Nhật` hoặc `Tinh Bàn Tử Vi › Duyên Phận`), cho phép bấm trực tiếp vào tên phân hệ cha để quay lại tổng quan.
+   - **Breadcrumb ngữ cảnh**: Khi đang ở màn hình chi tiết (`Lịch Tử Vi AI › Trạch Nhật` hoặc `Tinh Bàn › Duyên Phận`), cho phép bấm trực tiếp vào tên phân hệ cha để quay lại tổng quan.
    - **Ngữ cảnh ngày**: Ngày Dương/Âm hiện tại và nút lùi/tiến/Về hôm nay đồng bộ toàn cục.
    - **Lệnh nhanh (`Ctrl+K`)**: Lối vào Command Palette kiểu Raycast/Linear, nhảy thẳng cả phân hệ tổng thể lẫn chức năng chi tiết.
    - **Bộ lọc Thành viên (`Hiển thị cho`)**: Dạng Segmented Pill ngay trên vùng dữ liệu để chuyển nhanh 1 người hoặc cả gia đình (không giấu dưới đáy Sidebar).

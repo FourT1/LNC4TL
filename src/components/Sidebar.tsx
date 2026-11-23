@@ -44,8 +44,8 @@ const NAV_GROUPS: NavGroup[] = [
   {
     groupLabel: 'Mệnh Lý & Lịch Pháp',
     items: [
-      { id: 'calendar', label: 'Lịch & Trạch Nhật', shortcut: 'Alt+1', icon: Calendar },
-      { id: 'chart', label: 'Tinh Bàn & Duyên Phận', shortcut: 'Alt+2', icon: Compass },
+      { id: 'calendar', label: 'Lịch Tử Vi AI', shortcut: 'Alt+1', icon: Calendar },
+      { id: 'chart', label: 'Tinh Bàn', shortcut: 'Alt+2', icon: Compass },
     ],
   },
   {

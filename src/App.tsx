@@ -170,7 +170,7 @@ const App: React.FC = () => {
           if (chartSubView !== 'natal') setChartSubView('natal');
           return;
         }
-        ensureBirthProfile('Tinh Bàn & Duyên Phận', () => setActiveTab('chart'));
+        ensureBirthProfile('Tinh Bàn', () => setActiveTab('chart'));
         return;
       }
       if (tab === activeTab) {
