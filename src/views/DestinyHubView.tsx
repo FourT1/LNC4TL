@@ -14,7 +14,6 @@ interface DestinyHubViewProps {
 
 /**
  * Phân hệ gộp Tinh Bàn 12 Cung (Tổng thể lá số) -> Duyên Phận (Đối chiếu cặp đôi).
- * Người dùng có thể đi thẳng từ nút ngữ cảnh "Nhân duyên" trên Cung Phu Thê sang Duyên Phận.
  */
 const DestinyHubView: React.FC<DestinyHubViewProps> = ({
   subView,
@@ -63,29 +62,22 @@ const DestinyHubView: React.FC<DestinyHubViewProps> = ({
           </button>
         </div>
 
-        <div className="flex items-center gap-3">
-          {subView === 'natal' ? (
-            <span className="hidden lg:inline text-xs text-slate-400">
-              Bấm nút <strong className="text-rose-300 font-semibold">Nhân duyên</strong> tại Cung Phu Thê để đối chiếu cặp đôi
-            </span>
-          ) : (
-            <button
-              type="button"
-              onClick={() => onSubViewChange('natal')}
-              className="px-3 py-1.5 rounded-lg bg-[#131722] hover:bg-[#191f2e] border border-slate-700/70 text-slate-200 hover:text-amber-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors focus-ring"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Quay lại Tinh Bàn</span>
-            </button>
-          )}
-        </div>
+        {subView === 'synastry' && (
+          <button
+            type="button"
+            onClick={() => onSubViewChange('natal')}
+            className="px-3 py-1.5 rounded-lg bg-[#131722] hover:bg-[#191f2e] border border-slate-700/70 text-slate-200 hover:text-amber-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors focus-ring"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Quay lại Tinh Bàn</span>
+          </button>
+        )}
       </div>
 
       {subView === 'natal' ? (
         <Tab4_FullChart
           selectedPeople={selectedPeople}
           selectedDate={selectedDate}
-          onOpenSynastry={() => onSubViewChange('synastry')}
           embedded
         />
       ) : (

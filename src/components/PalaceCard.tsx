@@ -1,12 +1,10 @@
 import React from 'react';
-import { Heart } from 'lucide-react';
 import type { PalaceData, StarData } from '../core/types';
 
 interface PalaceCardProps {
   palace: PalaceData;
   isActive?: boolean;
   onClick?: () => void;
-  onOpenSynastry?: () => void;
   overlay?: {
     stars: StarData[];
     mutagens: string[];
@@ -58,10 +56,6 @@ const isMenhCung = (name: string): boolean => {
   return name === 'Mệnh' || name.includes('命') || name === 'Mệnh Cung';
 };
 
-/** Nhận diện Cung Phu Thê để hiển thị nút ngữ cảnh đối chiếu nhân duyên */
-const isPhuTheCung = (name: string): boolean =>
-  name === 'Phu Thê' || name.includes('Phu Thê') || name.includes('夫妻');
-
 const StarLine: React.FC<{ star: StarData; small?: boolean }> = ({ star, small }) => {
   const dotColor = star.mutagen ? mutagenDot[star.mutagen] : null;
   const textSize = small ? 'text-xs' : 'text-sm';
@@ -86,47 +80,23 @@ const PalaceCard: React.FC<PalaceCardProps> = ({
   palace,
   isActive = false,
   onClick,
-  onOpenSynastry,
   overlay,
 }) => {
   const cellClass = isActive ? 'palace-cell-active' : 'palace-cell';
   const nameIsMenh = isMenhCung(palace.name);
-  const nameIsPhuThe = isPhuTheCung(palace.name);
 
   return (
     <div className={cellClass} onClick={onClick}>
-      {/* Palace Name + Nút ngữ cảnh Nhân duyên tại Cung Phu Thê */}
-      <div className="mb-1.5 flex items-center justify-between gap-1.5 min-w-0">
-        <div className="flex items-baseline gap-1 min-w-0">
-          <span
-            className={`text-base leading-snug font-bold truncate ${
-              nameIsMenh
-                ? 'text-amber-400'
-                : nameIsPhuThe
-                ? 'text-rose-300'
-                : 'text-slate-200'
-            }`}
-          >
-            {palace.name}
-          </span>
-          <span className="text-xs text-slate-500 flex-shrink-0">{palace.ganZhi}</span>
-        </div>
-
-        {nameIsPhuThe && onOpenSynastry && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenSynastry();
-            }}
-            title="So sánh nhân duyên tiền định với người thương"
-            aria-label="So sánh nhân duyên tiền định với người thương"
-            className="shrink-0 px-2 py-0.5 rounded-md bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 hover:text-white text-[11px] font-semibold inline-flex items-center gap-1 transition-all focus-ring"
-          >
-            <Heart className="w-3 h-3 text-rose-400 fill-rose-400/40" />
-            <span>Nhân duyên</span>
-          </button>
-        )}
+      {/* Palace Name */}
+      <div className="mb-1.5 flex items-baseline gap-1 min-w-0">
+        <span
+          className={`text-base leading-snug font-bold truncate ${
+            nameIsMenh ? 'text-amber-400' : 'text-slate-200'
+          }`}
+        >
+          {palace.name}
+        </span>
+        <span className="text-xs text-slate-500 flex-shrink-0">{palace.ganZhi}</span>
       </div>
 
       {/* Major Stars */}

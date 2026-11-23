@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { X, Sparkles, Heart } from 'lucide-react';
+import { X, Sparkles } from 'lucide-react';
 import type {
   PersonId,
   NatalChart,
@@ -16,7 +16,6 @@ import rules from '../data/rules_dictionary.json';
 interface Tab4Props {
   selectedPeople: PersonId[];
   selectedDate: Date;
-  onOpenSynastry?: () => void;
   embedded?: boolean;
 }
 
@@ -66,7 +65,6 @@ interface SingleChartSectionProps {
   overlayMode: OverlayMode;
   overlayDate: Date;
   selectedDate: Date;
-  onOpenSynastry?: () => void;
 }
 
 /** Một lá số hoàn chỉnh (thanh thông tin + nút Luận lá số ở giữa + lưới 12 cung + popup). */
@@ -75,7 +73,6 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
   overlayMode,
   overlayDate,
   selectedDate,
-  onOpenSynastry,
 }) => {
   const [selectedPalaceIdx, setSelectedPalaceIdx] = useState<number | null>(null);
   const [showReading, setShowReading] = useState(false);
@@ -150,7 +147,6 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
           palace={palace}
           isActive={selectedPalaceIdx === idx}
           onClick={() => setSelectedPalaceIdx(selectedPalaceIdx === idx ? null : idx)}
-          onOpenSynastry={onOpenSynastry}
           overlay={overlay}
         />
       );
@@ -226,11 +222,6 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
       ...palace.adjectiveStars.map((s) => ({ ...s, category: 'Tạp diệu' })),
     ];
 
-    const isPhuThe =
-      palace.name === 'Phu Thê' ||
-      palace.name.includes('Phu Thê') ||
-      palace.name.includes('夫妻');
-
     return (
       <div
         className="fixed inset-0 z-40 flex items-center justify-center p-6 bg-black/50 backdrop-blur-sm"
@@ -240,35 +231,19 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
           className="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-h-[85vh] overflow-y-auto leading-relaxed"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between gap-2 px-6 py-4 border-b border-slate-700/50 sticky top-0 bg-slate-900">
+          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-700/50 sticky top-0 bg-slate-900">
             <div>
               <h3 className="text-base font-bold text-white">
                 {palace.name} — {profile.name}
               </h3>
               <p className="text-sm text-slate-400">{palace.ganZhi}</p>
             </div>
-            <div className="flex items-center gap-2">
-              {isPhuThe && onOpenSynastry && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedPalaceIdx(null);
-                    onOpenSynastry();
-                  }}
-                  title="So sánh nhân duyên tiền định với người thương"
-                  className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-all focus-ring"
-                >
-                  <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-400/40" />
-                  <span>Nhân duyên</span>
-                </button>
-              )}
-              <button
-                onClick={() => setSelectedPalaceIdx(null)}
-                className="p-1 text-slate-400 hover:text-slate-200"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+            <button
+              onClick={() => setSelectedPalaceIdx(null)}
+              className="p-1 text-slate-400 hover:text-slate-200"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
           <div className="p-6 space-y-3">
@@ -421,7 +396,6 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
 const Tab4_FullChart: React.FC<Tab4Props> = ({
   selectedPeople,
   selectedDate,
-  onOpenSynastry,
   embedded = false,
 }) => {
   const [overlayMode, setOverlayMode] = useState<OverlayMode>('natal');
@@ -489,7 +463,6 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
             overlayMode={overlayMode}
             overlayDate={overlayDate}
             selectedDate={selectedDate}
-            onOpenSynastry={onOpenSynastry}
           />
         ))}
       </div>

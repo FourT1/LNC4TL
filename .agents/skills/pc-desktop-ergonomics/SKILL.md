@@ -30,7 +30,7 @@ description: >-
 
 1. **Sidebar trái chỉ làm 2 việc**:
    - Điều hướng giữa 4 phân hệ chính theo luồng Tổng thể → Chi tiết:
-     - **Mệnh Lý & Lịch Pháp**: `1. Lịch & Trạch Nhật` (`Alt+1`: Tổng quan tháng `Lịch Trạch Cát` → bấm đúp ô ngày / CTA vào chi tiết `Trạch Nhật`) → `2. Tinh Bàn & Duyên Phận` (`Alt+2`: Tổng thể `Tinh Bàn 12 Cung` → nút ngữ cảnh `Nhân duyên` tại Cung Phu Thê sang `Duyên Phận`).
+     - **Mệnh Lý & Lịch Pháp**: `1. Lịch & Trạch Nhật` (`Alt+1`: Tổng quan tháng `Lịch Trạch Cát` → bấm đúp ô ngày / nút `Xem Trạch Nhật chi tiết` để mở `Trạch Nhật`) → `2. Tinh Bàn & Duyên Phận` (`Alt+2`: Tổng thể `Tinh Bàn 12 Cung` ↔ subtab `Duyên Phận`).
      - **Tài Chính & Tích Sản**: `3. Chi Tiêu` (`Alt+3`, kèm Kho Vàng chung) → `4. Giá Vàng` (`Alt+4`, tách riêng để mở rộng chuyên sâu).
    - Thẻ **Tài khoản & Gia đình** + số phiên bản ở chân Sidebar.
    - Hỗ trợ thu gọn về `68px` (`Ctrl+B` hoặc nút ở đầu Sidebar) để nhường diện tích cho bảng Tinh Bàn 4×4 hoặc Biểu đồ Vàng.
@@ -46,6 +46,6 @@ description: >-
 - `Ctrl+K` / `Cmd+K`: Mở Command Palette bất kỳ lúc nào (kể cả khi đang đứng ở bất kỳ tab nào).
 - `Ctrl+B` / `Cmd+B`: Thu gọn / mở rộng Sidebar; lưu trạng thái vào `localStorage`.
 - `Alt+1` đến `Alt+4`: Nhảy trực tiếp tới 4 phân hệ theo thứ tự trên Sidebar; bấm lại phân hệ đang mở khi ở màn hình chi tiết sẽ quay về tổng quan (bỏ qua khi con trỏ đang nhập liệu trong `input` / `textarea` / `select`).
-- **Drilldown tự nhiên**: Double-click trên ô ngày Lịch Trạch Cát để vào Trạch Nhật; nút ngữ cảnh `Nhân duyên` (`e.stopPropagation()`) ngay trên Cung Phu Thê để đối chiếu cặp đôi.
+- **Drilldown tự nhiên**: Double-click trên ô ngày Lịch Trạch Cát hoặc bấm `Xem Trạch Nhật chi tiết` để vào Trạch Nhật; dùng subtab `Duyên Phận` ngay trên đầu phân hệ Tinh Bàn để đối chiếu cặp đôi.
 - `Esc`: Đóng Command Palette, Popover hoặc Modal đang mở.
 - Chuyển động UI desktop phải gọn và dứt khoát (`150ms–200ms`), không gây cảm giác chậm chạp.
