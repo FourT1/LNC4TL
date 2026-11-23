@@ -22,11 +22,13 @@ import {
 import type {
   AuthSession,
   FamilyMember,
+  FamilyMemberRole,
   ArgonThinkingLevel,
   GatewayProviderPreset,
   GatewayHealthStatus,
   GatewayModelItem,
 } from '../core/types';
+import { isPlaceholderPartnerMember } from '../core/synastry_engine';
 import {
   MAX_FAMILY_MEMBERS,
   BIRTH_HOUR_OPTIONS,
@@ -68,6 +70,18 @@ interface AccountSwitchModalProps {
 
 type ModalSection = 'members' | 'ai_gateway' | 'password' | 'supabase';
 
+const ROLE_LABEL: Record<FamilyMemberRole, string> = {
+  owner: 'Chủ hộ',
+  partner: 'Người yêu / Vợ / Chồng',
+  member: 'Thành viên',
+};
+
+const ROLE_BADGE_CLASS: Record<FamilyMemberRole, string> = {
+  owner: 'bg-amber-500/15 text-amber-300 border border-amber-500/30',
+  partner: 'bg-rose-500/15 text-rose-300 border border-rose-500/30',
+  member: 'bg-slate-800 text-slate-300 border border-slate-700',
+};
+
 const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
   isOpen,
   onClose,
@@ -87,6 +101,7 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
   const [mBirthDate, setMBirthDate] = useState('01/01/2000');
   const [mBirthHour, setMBirthHour] = useState(0);
   const [mAvatar, setMAvatar] = useState('🌟');
+  const [mRole, setMRole] = useState<FamilyMemberRole>('member');
   const [mSlotKey, setMSlotKey] = useState<'T' | 'L'>('T');
   const [mUsername, setMUsername] = useState('');
   const [mPassword, setMPassword] = useState('');
@@ -168,7 +183,11 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
     setMBirthDate('01/01/2000');
     setMBirthHour(0);
     setMAvatar(SUGGESTED_AVATARS[members.length % SUGGESTED_AVATARS.length] || '🌟');
-    setMSlotKey(members.length % 2 === 1 ? 'L' : 'T');
+    const hasRealPartner = members.some(
+      (m) => m.role === 'partner' && !isPlaceholderPartnerMember(m)
+    );
+    setMRole(hasRealPartner ? 'member' : 'partner');
+    setMSlotKey(hasRealPartner ? 'T' : 'L');
     setMUsername('');
     setMPassword('');
     setShowMemberForm(true);
@@ -182,6 +201,7 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
     setMBirthDate(m.solarBirthDate);
     setMBirthHour(m.birthTimeIndex);
     setMAvatar(m.avatar);
+    setMRole(m.role);
     setMSlotKey(m.slotKey === 'L' ? 'L' : 'T');
     setMUsername('');
     setMPassword('');
@@ -201,6 +221,7 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
         solarBirthDate: mBirthDate,
         birthTimeIndex: mBirthHour,
         avatar: mAvatar,
+        role: mRole,
         slotKey: mSlotKey,
         username: mUsername.trim() || undefined,
         password: mPassword.trim() || undefined,
@@ -651,6 +672,9 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
                             <span className="px-1.5 py-0.5 rounded text-[10px] bg-slate-800 text-slate-300">
                               {m.gender === '男' ? 'Nam' : 'Nữ'}
                             </span>
+                            <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${ROLE_BADGE_CLASS[m.role]}`}>
+                              {ROLE_LABEL[m.role]}
+                            </span>
                             {isCurrent && (
                               <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-300 font-semibold">
                                 Đang dùng
@@ -673,7 +697,7 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                         </button>
-                        {m.id !== 'T' && m.id !== 'L' && (
+                        {members.length > 1 && m.id !== session.memberId && (
                           <button
                             type="button"
                             onClick={() => void handleDeleteMember(m.id)}
@@ -765,7 +789,7 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <div>
                       <label className="block text-[11px] text-slate-400 mb-1">
                         Giờ sinh Âm lịch
@@ -780,6 +804,24 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
                             {h.label}
                           </option>
                         ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-400 mb-1">
+                        Vai trò trong gia đình
+                      </label>
+                      <select
+                        value={mRole}
+                        onChange={(e) => {
+                          const nextRole = e.target.value as FamilyMemberRole;
+                          setMRole(nextRole);
+                          if (nextRole === 'partner') setMSlotKey('L');
+                        }}
+                        className="input-field text-xs py-1.5"
+                      >
+                        <option value="owner">Chủ hộ (Bản thân chính)</option>
+                        <option value="partner">Người yêu / Vợ / Chồng</option>
+                        <option value="member">Thành viên khác (Con, Bố mẹ...)</option>
                       </select>
                     </div>
                     <div>

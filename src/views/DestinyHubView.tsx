@@ -1,6 +1,11 @@
 import React from 'react';
 import { Compass, Heart, ArrowLeft } from 'lucide-react';
-import type { ChartSubView, PersonId } from '../core/types';
+import type {
+  AuthSession,
+  ChartSubView,
+  FamilyMember,
+  PersonId,
+} from '../core/types';
 import Tab4_FullChart from './Tab4_FullChart';
 import Tab2_CoupleSynastry from './Tab2_CoupleSynastry';
 
@@ -9,7 +14,9 @@ interface DestinyHubViewProps {
   onSubViewChange: (sub: ChartSubView) => void;
   selectedPeople: PersonId[];
   selectedDate: Date;
-  onSelectBothPeople: () => void;
+  authSession: AuthSession;
+  familyMembers: FamilyMember[];
+  onMembersChanged: (members: FamilyMember[]) => void;
 }
 
 /**
@@ -20,7 +27,9 @@ const DestinyHubView: React.FC<DestinyHubViewProps> = ({
   onSubViewChange,
   selectedPeople,
   selectedDate,
-  onSelectBothPeople,
+  authSession,
+  familyMembers,
+  onMembersChanged,
 }) => {
   return (
     <div className="w-full min-w-0">
@@ -83,8 +92,10 @@ const DestinyHubView: React.FC<DestinyHubViewProps> = ({
       ) : (
         <Tab2_CoupleSynastry
           selectedPeople={selectedPeople}
+          authSession={authSession}
+          familyMembers={familyMembers}
+          onMembersChanged={onMembersChanged}
           onBackToChart={() => onSubViewChange('natal')}
-          onSelectBothPeople={onSelectBothPeople}
           embedded
         />
       )}

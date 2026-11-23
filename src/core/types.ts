@@ -187,6 +187,36 @@ export interface SynastryResult {
   overallDescription: string;
 }
 
+/** Hồ sơ đầu vào của một người dùng cho bộ tính Duyên Phận */
+export interface SynastryPersonInput {
+  id: string;
+  name: string;
+  gender: '男' | '女';
+  /** Ngày sinh dương lịch dạng 'dd/mm/yyyy' */
+  solarBirthDate: string;
+  /** Chỉ số giờ sinh Âm lịch (0..12) */
+  birthTimeIndex: number;
+  avatar: string;
+}
+
+/** Đối tượng so sánh duyên phận đã lưu cục bộ theo tài khoản */
+export interface SavedSynastryTarget extends SynastryPersonInput {
+  savedAt: string;
+  lastScore?: number;
+  lastGrade?: string;
+}
+
+/** Ngữ cảnh Duyên Phận đã phân giải theo tài khoản và gia đình hiện tại */
+export interface FamilySynastryContext {
+  mode: 'family_couple' | 'custom_target';
+  selfMember: FamilyMember;
+  partnerMember: FamilyMember | null;
+  /** ID bản ghi placeholder 'Bạn Đời' cũ (nếu có) để ghi đè khi thêm bạn đời thật */
+  placeholderPartnerId?: string;
+  /** Chủ hộ chưa có bạn đời thật & gia đình còn chỗ -> cho phép lưu đối tượng làm bạn đời */
+  canPromoteToPartner: boolean;
+}
+
 // ---------------------------------------------------------------------------
 // Trạch Cát (Day Scoring)
 // ---------------------------------------------------------------------------

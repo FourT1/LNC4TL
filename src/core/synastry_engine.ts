@@ -1,24 +1,39 @@
 // ============================================================================
-// synastry_engine.ts — Đối chiếu hợp duyên cặp đôi (T & L)
+// synastry_engine.ts — Đối chiếu hợp duyên cặp đôi & đối tượng so sánh
 // So sánh 2 lá số Tử Vi để đánh giá tương hợp
 // ============================================================================
 
 import type {
   SynastryResult,
   SinglePersonSynastryView,
+  SynastryPersonInput,
+  FamilyMember,
+  FamilySynastryContext,
+  PersonProfile,
   PersonId,
   NatalChart,
-  PalaceData,
-  StarData,
   WuxingRelation,
 } from './types';
+import { DEFAULT_FAMILY_ID, MAX_FAMILY_MEMBERS } from './auth';
 import { getNatalChart, findPalaceByName, getAllStarsInPalace } from './tuvi_engine';
 import profilesData from '../data/profiles.json';
 import rulesData from '../data/rules_dictionary.json';
 
 // ---------------------------------------------------------------------------
-// Internal: Extract Ngũ Hành from fiveElement string
+// Internal helpers
 // ---------------------------------------------------------------------------
+
+/** Chuyển SynastryPersonInput sang PersonProfile tương thích với tuvi_engine */
+function toPersonProfile(input: SynastryPersonInput, slotId: PersonId): PersonProfile {
+  return {
+    id: slotId,
+    name: input.name,
+    gender: input.gender,
+    solarBirthDate: input.solarBirthDate,
+    birthTimeIndex: input.birthTimeIndex,
+    avatar: input.avatar,
+  };
+}
 
 /** Trích xuất hành (Kim/Mộc/Thủy/Hỏa/Thổ) từ chuỗi Ngũ Hành Cục */
 function extractElement(fiveElement: string): string {
@@ -26,51 +41,126 @@ function extractElement(fiveElement: string): string {
   for (const el of elements) {
     if (fiveElement.includes(el)) return el;
   }
-  // If can't extract, return the full string
   return fiveElement;
+}
+
+// ---------------------------------------------------------------------------
+// Nhận diện trạng thái Gia đình cho tính năng Duyên Phận
+// ---------------------------------------------------------------------------
+
+/**
+ * Nhận diện bản ghi "Bạn Đời" giữ chỗ (placeholder) do luồng đăng ký cũ tự tạo
+ * khi người dùng bỏ qua nhập bạn đời. Gia đình gốc T & L luôn được xem là thật.
+ */
+export function isPlaceholderPartnerMember(member: FamilyMember): boolean {
+  if (member.familyId === DEFAULT_FAMILY_ID) return false;
+  if (member.role !== 'partner') return false;
+  const normName = (member.name || '').trim().toLowerCase();
+  return (
+    normName === 'bạn đời' &&
+    member.solarBirthDate === (profilesData.L as PersonProfile).solarBirthDate
+  );
+}
+
+/**
+ * Phân giải ngữ cảnh Duyên Phận từ tài khoản hiện tại và danh sách thành viên gia đình:
+ * - Nếu người dùng hiện tại có bạn đời (owner <-> partner) thật trong gia đình -> tự động đối chiếu cặp đó.
+ * - Nếu chưa có (độc thân 1 thành viên, placeholder cũ, hoặc thành viên phụ 'member') -> mở chế độ nhập đối tượng.
+ */
+export function resolveFamilySynastryContext(
+  currentMemberId: string,
+  members: FamilyMember[]
+): FamilySynastryContext {
+  const list = Array.isArray(members) ? members : [];
+  const fallbackSelf: FamilyMember = {
+    ...(profilesData.T as PersonProfile),
+    id: 'T',
+    familyId: DEFAULT_FAMILY_ID,
+    slotKey: 'T',
+    role: 'owner',
+  };
+
+  const selfMember =
+    list.find((m) => m.id === currentMemberId) || list[0] || fallbackSelf;
+
+  const placeholder = list.find(
+    (m) => m.id !== selfMember.id && isPlaceholderPartnerMember(m)
+  );
+  const realMembers = list.filter((m) => !isPlaceholderPartnerMember(m));
+
+  let partnerMember: FamilyMember | null = null;
+  if (selfMember.role === 'owner') {
+    partnerMember =
+      realMembers.find((m) => m.id !== selfMember.id && m.role === 'partner') || null;
+  } else if (selfMember.role === 'partner') {
+    partnerMember =
+      realMembers.find((m) => m.id !== selfMember.id && m.role === 'owner') || null;
+  }
+
+  if (partnerMember) {
+    return {
+      mode: 'family_couple',
+      selfMember,
+      partnerMember,
+      canPromoteToPartner: false,
+    };
+  }
+
+  const canPromoteToPartner =
+    selfMember.role === 'owner' &&
+    (Boolean(placeholder) || list.length < MAX_FAMILY_MEMBERS);
+
+  return {
+    mode: 'custom_target',
+    selfMember,
+    partnerMember: null,
+    placeholderPartnerId: placeholder?.id,
+    canPromoteToPartner,
+  };
 }
 
 // ---------------------------------------------------------------------------
 // Sub-analysis 1: Ngũ Hành Tương Hợp
 // ---------------------------------------------------------------------------
 
-/** Phân tích tương hợp Ngũ Hành Cục giữa T và L */
+/** Phân tích tương hợp Ngũ Hành Cục giữa hai lá số */
 function analyzeWuxingCompatibility(
-  chartT: NatalChart,
-  chartL: NatalChart,
+  chartA: NatalChart,
+  chartB: NatalChart
 ): SynastryResult['wuxingCompatibility'] {
-  const elementT = extractElement(chartT.fiveElement);
-  const elementL = extractElement(chartL.fiveElement);
+  const elementT = extractElement(chartA.fiveElement);
+  const elementL = extractElement(chartB.fiveElement);
 
   const wuxingRelations = rulesData.wuxingRelations as unknown as WuxingRelation[];
 
-  // Find matching relation (try both directions)
   let relation = wuxingRelations.find(
-    (r) => r.from === elementT && r.to === elementL,
+    (r) => r.from === elementT && r.to === elementL
   );
   if (!relation) {
     relation = wuxingRelations.find(
-      (r) => r.from === elementL && r.to === elementT,
+      (r) => r.from === elementL && r.to === elementT
     );
   }
 
   const score = relation?.score ?? 50;
   const relType = relation?.relation ?? 'bình hòa';
 
-  // Generate Vietnamese description
   let description: string;
   switch (relType) {
     case 'tương sinh':
-      description = `${elementT} và ${elementL} tương sinh — mối quan hệ nuôi dưỡng, ` +
+      description =
+        `${elementT} và ${elementL} tương sinh — mối quan hệ nuôi dưỡng, ` +
         `hỗ trợ lẫn nhau. Đây là tổ hợp rất thuận lợi, hai người bổ sung năng lượng cho nhau.`;
       break;
     case 'tương khắc':
-      description = `${elementT} và ${elementL} tương khắc — có thể xuất hiện mâu thuẫn ` +
+      description =
+        `${elementT} và ${elementL} tương khắc — có thể xuất hiện mâu thuẫn ` +
         `và thử thách. Cần sự thấu hiểu và nhường nhịn để hóa giải xung đột.`;
       break;
     case 'bình hòa':
     default:
-      description = `${elementT} và ${elementL} bình hòa — mối quan hệ ổn định, ` +
+      description =
+        `${elementT} và ${elementL} bình hòa — mối quan hệ ổn định, ` +
         `không quá nổi bật nhưng bền vững. Hai người có nhịp sống tương đồng.`;
       break;
   }
@@ -88,84 +178,95 @@ function analyzeWuxingCompatibility(
 // Sub-analysis 2: Cung Mệnh – Thê tương tác
 // ---------------------------------------------------------------------------
 
-/** Phân tích tương tác giữa cung Mệnh và cung Phu Thê */
+/** Phân tích tương tác giữa cung Mệnh và cung Phu Thê (giữ nguyên trọng số & quy tắc cộng/trừ điểm) */
 function analyzePalaceInteraction(
-  chartT: NatalChart,
-  chartL: NatalChart,
+  chartA: NatalChart,
+  chartB: NatalChart,
+  labelA: string,
+  labelB: string
 ): SynastryResult['palaceInteraction'] {
   const highlights: string[] = [];
-  let score = 60; // Base score
+  let score = 60; // Điểm nền mặc định
 
-  const starDescs = rulesData.starDescriptions as Record<string, { name: string; shortDesc: string; nature: 'cát' | 'hung' | 'trung tính' }>;
+  const starDescs = rulesData.starDescriptions as Record<
+    string,
+    { name: string; shortDesc: string; nature: 'cát' | 'hung' | 'trung tính' }
+  >;
 
-  // T's Mệnh vs L's Phu Thê
-  const menhT = findPalaceByName(chartT, 'Mệnh');
-  const theL = findPalaceByName(chartL, 'Phu') ?? findPalaceByName(chartL, 'Thê');
+  const menhA = findPalaceByName(chartA, 'Mệnh');
+  const theB = findPalaceByName(chartB, 'Phu') ?? findPalaceByName(chartB, 'Thê');
 
-  // L's Mệnh vs T's Phu Thê
-  const menhL = findPalaceByName(chartL, 'Mệnh');
-  const theT = findPalaceByName(chartT, 'Phu') ?? findPalaceByName(chartT, 'Thê');
+  const menhB = findPalaceByName(chartB, 'Mệnh');
+  const theA = findPalaceByName(chartA, 'Phu') ?? findPalaceByName(chartA, 'Thê');
 
-  // Analyze T's Mệnh stars appearing in L's Thê context
-  if (menhT && theL) {
-    const starsInMenhT = getAllStarsInPalace(menhT);
-    const starsInTheL = getAllStarsInPalace(theL);
+  if (menhA && theB) {
+    const starsInMenhA = getAllStarsInPalace(menhA);
+    const starsInTheB = getAllStarsInPalace(theB);
 
-    // Check for auspicious stars in Phu Thê palace
-    for (const star of starsInTheL) {
+    for (const star of starsInTheB) {
       const desc = starDescs[star.name];
       if (desc) {
         if (desc.nature === 'cát') {
           score += 3;
-          highlights.push(`Cung Phu Thê của L có ${star.name} (${desc.shortDesc}) — thuận lợi tình duyên`);
+          highlights.push(
+            `Cung Phu Thê của ${labelB} có ${star.name} (${desc.shortDesc}) — thuận lợi tình duyên`
+          );
         } else if (desc.nature === 'hung') {
           score -= 3;
-          highlights.push(`Cung Phu Thê của L có ${star.name} (${desc.shortDesc}) — cần lưu ý`);
+          highlights.push(
+            `Cung Phu Thê của ${labelB} có ${star.name} (${desc.shortDesc}) — cần lưu ý`
+          );
         }
       }
 
-      // Check brightness bonus
-      if (star.brightness === '旺' || star.brightness === '庙' ||
-          star.brightness === 'Vượng' || star.brightness === 'Miếu') {
+      if (
+        star.brightness === '旺' ||
+        star.brightness === '庙' ||
+        star.brightness === 'Vượng' ||
+        star.brightness === 'Miếu'
+      ) {
         score += 2;
       } else if (star.brightness === '陷' || star.brightness === 'Hãm') {
         score -= 2;
       }
     }
 
-    // Look for common stars between T's Mệnh and L's Thê → extra harmony
-    const commonStars = starsInMenhT.filter((s) =>
-      starsInTheL.some((t) => t.name === s.name),
+    const commonStars = starsInMenhA.filter((s) =>
+      starsInTheB.some((t) => t.name === s.name)
     );
     if (commonStars.length > 0) {
       score += commonStars.length * 4;
       highlights.push(
-        `Sao trùng hợp giữa Mệnh T và Phu Thê L: ${commonStars.map((s) => s.name).join(', ')} — duyên phận tiền định`,
+        `Sao trùng hợp giữa Mệnh ${labelA} và Phu Thê ${labelB}: ${commonStars
+          .map((s) => s.name)
+          .join(', ')} — duyên phận tiền định`
       );
     }
   }
 
-  // Analyze L's Mệnh stars appearing in T's Thê context
-  if (menhL && theT) {
-    const starsInTheT = getAllStarsInPalace(theT);
+  if (menhB && theA) {
+    const starsInTheA = getAllStarsInPalace(theA);
 
-    for (const star of starsInTheT) {
+    for (const star of starsInTheA) {
       const desc = starDescs[star.name];
       if (desc) {
         if (desc.nature === 'cát') {
           score += 3;
-          highlights.push(`Cung Phu Thê của T có ${star.name} (${desc.shortDesc}) — thuận lợi`);
+          highlights.push(
+            `Cung Phu Thê của ${labelA} có ${star.name} (${desc.shortDesc}) — thuận lợi`
+          );
         } else if (desc.nature === 'hung') {
           score -= 3;
-          highlights.push(`Cung Phu Thê của T có ${star.name} (${desc.shortDesc}) — cần chú ý`);
+          highlights.push(
+            `Cung Phu Thê của ${labelA} có ${star.name} (${desc.shortDesc}) — cần chú ý`
+          );
         }
       }
     }
   }
 
-  // Check special positive combos in both Thê palaces
   const specialPositive = ['Hồng Loan', 'Thiên Hỉ', 'Đào Hoa', 'Thiên Phúc'];
-  for (const palace of [theT, theL]) {
+  for (const palace of [theA, theB]) {
     if (palace) {
       const allStars = getAllStarsInPalace(palace);
       for (const star of allStars) {
@@ -177,12 +278,14 @@ function analyzePalaceInteraction(
     }
   }
 
-  // Clamp score
   score = Math.max(0, Math.min(100, score));
 
-  const description = highlights.length > 0
-    ? `Phân tích tương tác giữa cung Mệnh và cung Phu Thê cho thấy ${highlights.length > 3 ? 'nhiều' : 'một số'} điểm đáng chú ý.`
-    : 'Không tìm thấy tương tác đặc biệt giữa cung Mệnh và Phu Thê.';
+  const description =
+    highlights.length > 0
+      ? `Phân tích tương tác giữa cung Mệnh và cung Phu Thê cho thấy ${
+          highlights.length > 3 ? 'nhiều' : 'một số'
+        } điểm đáng chú ý.`
+      : 'Không tìm thấy tương tác đặc biệt giữa cung Mệnh và Phu Thê.';
 
   return { description, highlights, score };
 }
@@ -193,11 +296,13 @@ function analyzePalaceInteraction(
 
 /** Phân tích Phi Tinh Tứ Hóa giữa 2 lá số */
 function analyzePhiTinh(
-  chartT: NatalChart,
-  chartL: NatalChart,
+  chartA: NatalChart,
+  chartB: NatalChart,
+  labelA: string,
+  labelB: string
 ): SynastryResult['phiTinhAnalysis'] {
   const highlights: string[] = [];
-  let score = 60; // Base
+  let score = 60; // Điểm nền mặc định
 
   const tuHoa = ['Hóa Lộc', 'Lộc', '化禄'];
   const tuQuyen = ['Hóa Quyền', 'Quyền', '化权'];
@@ -208,20 +313,19 @@ function analyzePhiTinh(
     return targets.some((t) => mutagen.includes(t));
   }
 
-  // Check each person's stars for Tứ Hóa
   function analyzeChartMutagens(
     sourceChart: NatalChart,
     targetChart: NatalChart,
     sourceLabel: string,
-    targetLabel: string,
+    targetLabel: string
   ) {
     for (const palace of sourceChart.palaces) {
       const allStars = getAllStarsInPalace(palace);
       for (const star of allStars) {
         if (!star.mutagen) continue;
 
-        // Find if the same star exists in target's Phu Thê palace
-        const targetThe = findPalaceByName(targetChart, 'Phu') ?? findPalaceByName(targetChart, 'Thê');
+        const targetThe =
+          findPalaceByName(targetChart, 'Phu') ?? findPalaceByName(targetChart, 'Thê');
 
         if (targetThe) {
           const targetStars = getAllStarsInPalace(targetThe);
@@ -231,31 +335,30 @@ function analyzePhiTinh(
             if (hasMutagen(star.mutagen, tuHoa)) {
               score += 12;
               highlights.push(
-                `${star.name} Hóa Lộc từ ${sourceLabel} chiếu vào cung Phu Thê ${targetLabel} — cực kỳ tốt đẹp, tài lộc dồi dào trong hôn nhân`,
+                `${star.name} Hóa Lộc từ ${sourceLabel} chiếu vào cung Phu Thê ${targetLabel} — cực kỳ tốt đẹp, tài lộc dồi dào trong hôn nhân`
               );
             }
             if (hasMutagen(star.mutagen, tuQuyen)) {
               score += 8;
               highlights.push(
-                `${star.name} Hóa Quyền từ ${sourceLabel} liên kết cung Thê ${targetLabel} — quyền lực, chủ động trong tình cảm`,
+                `${star.name} Hóa Quyền từ ${sourceLabel} liên kết cung Thê ${targetLabel} — quyền lực, chủ động trong tình cảm`
               );
             }
             if (hasMutagen(star.mutagen, tuKhoa)) {
               score += 6;
               highlights.push(
-                `${star.name} Hóa Khoa từ ${sourceLabel} chiếu cung Thê ${targetLabel} — danh tiếng, được mọi người ngưỡng mộ`,
+                `${star.name} Hóa Khoa từ ${sourceLabel} chiếu cung Thê ${targetLabel} — danh tiếng, được mọi người ngưỡng mộ`
               );
             }
             if (hasMutagen(star.mutagen, tuKy)) {
               score -= 10;
               highlights.push(
-                `${star.name} Hóa Kỵ từ ${sourceLabel} xung vào cung Thê ${targetLabel} — thử thách, cần kiên nhẫn hóa giải`,
+                `${star.name} Hóa Kỵ từ ${sourceLabel} xung vào cung Thê ${targetLabel} — thử thách, cần kiên nhẫn hóa giải`
               );
             }
           }
         }
 
-        // Also check cross-activation with Mệnh palace
         const targetMenh = findPalaceByName(targetChart, 'Mệnh');
         if (targetMenh) {
           const targetMenhStars = getAllStarsInPalace(targetMenh);
@@ -265,13 +368,13 @@ function analyzePhiTinh(
             if (hasMutagen(star.mutagen, tuHoa)) {
               score += 8;
               highlights.push(
-                `${star.name} Hóa Lộc từ ${sourceLabel} kết nối Mệnh cung ${targetLabel} — quý nhân tương phùng`,
+                `${star.name} Hóa Lộc từ ${sourceLabel} kết nối Mệnh cung ${targetLabel} — quý nhân tương phùng`
               );
             }
             if (hasMutagen(star.mutagen, tuKy)) {
               score -= 6;
               highlights.push(
-                `${star.name} Hóa Kỵ từ ${sourceLabel} xung Mệnh ${targetLabel} — cần thấu hiểu sâu sắc`,
+                `${star.name} Hóa Kỵ từ ${sourceLabel} xung Mệnh ${targetLabel} — cần thấu hiểu sâu sắc`
               );
             }
           }
@@ -280,19 +383,21 @@ function analyzePhiTinh(
     }
   }
 
-  analyzeChartMutagens(chartT, chartL, 'T', 'L');
-  analyzeChartMutagens(chartL, chartT, 'L', 'T');
+  analyzeChartMutagens(chartA, chartB, labelA, labelB);
+  analyzeChartMutagens(chartB, chartA, labelB, labelA);
 
-  // If no special Tứ Hóa interactions found, give neutral assessment
   if (highlights.length === 0) {
-    highlights.push('Không phát hiện Tứ Hóa liên cung đặc biệt — mối duyên bình ổn, ít biến động lớn.');
+    highlights.push(
+      'Không phát hiện Tứ Hóa liên cung đặc biệt — mối duyên bình ổn, ít biến động lớn.'
+    );
   }
 
   score = Math.max(0, Math.min(100, score));
 
-  const description = score >= 70
-    ? 'Phi tinh Tứ Hóa cho thấy mối liên kết mạnh mẽ giữa hai lá số.'
-    : score >= 50
+  const description =
+    score >= 70
+      ? 'Phi tinh Tứ Hóa cho thấy mối liên kết mạnh mẽ giữa hai lá số.'
+      : score >= 50
       ? 'Phi tinh Tứ Hóa ở mức trung bình — có kết nối nhưng không quá nổi bật.'
       : 'Phi tinh Tứ Hóa cho thấy một số thử thách cần vượt qua.';
 
@@ -300,33 +405,35 @@ function analyzePhiTinh(
 }
 
 // ---------------------------------------------------------------------------
-// Main: analyzeSynastry
+// Main: analyzeSynastryPair & analyzeSynastry
 // ---------------------------------------------------------------------------
 
 /**
- * Phân tích tổng hợp hợp duyên giữa T và L.
- * Tính điểm tổng hợp và xếp loại.
+ * Phân tích tổng hợp hợp duyên giữa 2 hồ sơ bất kỳ.
+ * Công thức điểm tổng hợp giữ nguyên: 30% Ngũ hành + 40% Mệnh–Thê + 30% Phi tinh.
  */
-export function analyzeSynastry(): SynastryResult {
+export function analyzeSynastryPair(
+  personA: SynastryPersonInput,
+  personB: SynastryPersonInput
+): SynastryResult {
   try {
-    // Get natal charts
-    const chartT = getNatalChart(profilesData.T as any);
-    const chartL = getNatalChart(profilesData.L as any);
+    const chartA = getNatalChart(toPersonProfile(personA, 'T'));
+    const chartB = getNatalChart(toPersonProfile(personB, 'L'));
 
-    // Run 3 sub-analyses
-    const wuxing = analyzeWuxingCompatibility(chartT, chartL);
-    const palaceInteraction = analyzePalaceInteraction(chartT, chartL);
-    const phiTinh = analyzePhiTinh(chartT, chartL);
+    const wuxing = analyzeWuxingCompatibility(chartA, chartB);
+    const palaceInteraction = analyzePalaceInteraction(
+      chartA,
+      chartB,
+      personA.name,
+      personB.name
+    );
+    const phiTinh = analyzePhiTinh(chartA, chartB, personA.name, personB.name);
 
-    // Calculate overall score (weighted average)
-    // Ngũ hành: 30%, Cung Mệnh-Thê: 40%, Phi tinh: 30%
+    // Điểm tổng hợp có trọng số: Ngũ hành 30%, Cung Mệnh-Thê 40%, Phi tinh 30%
     const overallScore = Math.round(
-      wuxing.score * 0.3 +
-      palaceInteraction.score * 0.4 +
-      phiTinh.score * 0.3,
+      wuxing.score * 0.3 + palaceInteraction.score * 0.4 + phiTinh.score * 0.3
     );
 
-    // Determine grade
     let overallGrade: string;
     let overallDescription: string;
 
@@ -368,7 +475,6 @@ export function analyzeSynastry(): SynastryResult {
   } catch (error) {
     console.error('[synastry_engine] Lỗi khi phân tích hợp duyên:', error);
 
-    // Return fallback result
     return {
       wuxingCompatibility: {
         elementT: '',
@@ -394,17 +500,29 @@ export function analyzeSynastry(): SynastryResult {
   }
 }
 
+/**
+ * Phân tích tổng hợp hợp duyên giữa T và L (tương thích ngược).
+ */
+export function analyzeSynastry(): SynastryResult {
+  return analyzeSynastryPair(
+    profilesData.T as PersonProfile,
+    profilesData.L as PersonProfile
+  );
+}
+
 // ---------------------------------------------------------------------------
-// Góc nhìn tình duyên một phía (khi chỉ chọn T hoặc L)
+// Góc nhìn tình duyên một phía
 // ---------------------------------------------------------------------------
 
 /**
- * Phân tích góc nhìn tình duyên riêng của 1 người (Ngũ hành cục, cung Phu Thê,
- * và các sao Tứ Hóa tiên thiên trên lá số của người đó).
+ * Phân tích góc nhìn tình duyên riêng của một hồ sơ bất kỳ (Ngũ hành cục, cung Phu Thê,
+ * và các sao Tứ Hóa tiên thiên trên lá số).
  */
-export function analyzeSinglePersonSynastry(personId: PersonId): SinglePersonSynastryView {
-  const profile = (personId === 'T' ? profilesData.T : profilesData.L) as any;
-  const chart = getNatalChart(profile);
+export function analyzeSingleProfileSynastry(
+  profile: SynastryPersonInput,
+  personSlotId: PersonId = 'T'
+): SinglePersonSynastryView {
+  const chart = getNatalChart(toPersonProfile(profile, personSlotId));
   const element = extractElement(chart.fiveElement);
   const starDescs = rulesData.starDescriptions as Record<
     string,
@@ -428,10 +546,11 @@ export function analyzeSinglePersonSynastry(personId: PersonId): SinglePersonSyn
     }
   }
   if (phuTheHighlights.length === 0) {
-    phuTheHighlights.push('Cung Phu Thê vô chính diệu hoặc không có sao đặc biệt — xem thêm cung xung chiếu Quan Lộc.');
+    phuTheHighlights.push(
+      'Cung Phu Thê vô chính diệu hoặc không có sao đặc biệt — xem thêm cung xung chiếu Quan Lộc.'
+    );
   }
 
-  // Các sao Tứ Hóa tiên thiên trên toàn lá số
   const mutagenHighlights: string[] = [];
   for (const palace of chart.palaces) {
     for (const s of getAllStarsInPalace(palace)) {
@@ -444,7 +563,7 @@ export function analyzeSinglePersonSynastry(personId: PersonId): SinglePersonSyn
   }
 
   return {
-    personId,
+    personId: personSlotId,
     fiveElement: chart.fiveElement,
     element,
     soul: chart.soul,
@@ -455,4 +574,12 @@ export function analyzeSinglePersonSynastry(personId: PersonId): SinglePersonSyn
     mutagenHighlights,
     loveSummary: chart.interpretation?.love ?? [],
   };
+}
+
+/**
+ * Phân tích góc nhìn tình duyên riêng của T hoặc L (tương thích ngược).
+ */
+export function analyzeSinglePersonSynastry(personId: PersonId): SinglePersonSynastryView {
+  const profile = (personId === 'T' ? profilesData.T : profilesData.L) as PersonProfile;
+  return analyzeSingleProfileSynastry(profile, personId);
 }

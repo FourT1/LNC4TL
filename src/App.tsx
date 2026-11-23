@@ -182,21 +182,6 @@ const App: React.FC = () => {
     setSelectedPeople([...res.peopleSelection]);
   };
 
-  const handleSelectBothPeople = useCallback(() => {
-    if (familyMembers.length <= 2) {
-      setSelectedPeople(ALL_PEOPLE);
-      return;
-    }
-    const missing = familyMembers.find((m) => !selectedMemberIds.includes(m.id));
-    if (missing) {
-      const res = toggleFamilyMemberSelection(missing.id);
-      setSelectedMemberIds([...res.memberIds]);
-      setSelectedPeople([...res.peopleSelection]);
-    } else {
-      setSelectedPeople(ALL_PEOPLE);
-    }
-  }, [familyMembers, selectedMemberIds]);
-
   const loadStartupReminders = useCallback(async () => {
     const holidays = getUpcomingHolidays(new Date(), 7);
     let specialEvents: UpcomingSpecialEvent[] = [];
@@ -290,6 +275,7 @@ const App: React.FC = () => {
           />
         );
       case 'chart':
+        if (!authSession) return null;
         return (
           <DestinyHubView
             key={viewKey}
@@ -297,7 +283,9 @@ const App: React.FC = () => {
             onSubViewChange={setChartSubView}
             selectedPeople={selectedPeople}
             selectedDate={selectedDate}
-            onSelectBothPeople={handleSelectBothPeople}
+            authSession={authSession}
+            familyMembers={familyMembers}
+            onMembersChanged={(updated) => setFamilyMembers([...updated])}
           />
         );
       case 'expense':

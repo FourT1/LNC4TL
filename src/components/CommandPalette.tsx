@@ -208,7 +208,7 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
       },
     ];
 
-    if (familyMembers.length <= 2) {
+    if (familyMembers.length === 2) {
       list.push(
         {
           id: 'member-T',
@@ -231,7 +231,7 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
           },
         }
       );
-    } else {
+    } else if (familyMembers.length > 2) {
       for (const m of familyMembers) {
         list.push({
           id: `member-${m.id}`,

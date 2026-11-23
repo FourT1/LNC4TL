@@ -279,7 +279,15 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
           role="group"
           aria-label="Lọc hiển thị theo thành viên"
         >
-          {familyMembers.length <= 2 ? (
+          {familyMembers.length === 1 ? (
+            <div
+              className="px-2 py-1 rounded-md text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center gap-1"
+              title={`Đang hiển thị hồ sơ của ${familyMembers[0].name}`}
+            >
+              <span>{familyMembers[0].avatar}</span>
+              <span className="max-w-[96px] truncate">{familyMembers[0].name}</span>
+            </div>
+          ) : familyMembers.length === 2 ? (
             <>
               <button
                 type="button"

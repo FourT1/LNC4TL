@@ -538,7 +538,9 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => {
                     onChange={(e) => setIncludePartner(e.target.checked)}
                     className="rounded border-slate-600 bg-slate-800 text-rose-500"
                   />
-                  <span>Nhập luôn thông tin Bạn Đời / Thành viên thứ 2</span>
+                  <span>
+                    Đã có Người yêu / Vợ / Chồng (nhập luôn để tự động xem Duyên Phận)
+                  </span>
                 </label>
 
                 {includePartner && (

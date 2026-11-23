@@ -27,6 +27,7 @@ import {
   mergeGoldLogEntries,
   resolveTransactionType,
 } from '../core/expense_engine';
+import { isPlaceholderPartnerMember } from '../core/synastry_engine';
 import { getMorningCycleKey } from './morning_news';
 import { buildNatalMonthlyReading, type NatalAiReadingPayload } from './natal_ai_readings';
 import {
@@ -2637,27 +2638,36 @@ export async function registerNewFamilyAndAccount(params: {
     createdAt: nowIso,
   };
 
-  const partnerValid =
-    params.partnerName &&
-    params.partnerName.trim() &&
-    params.partnerBirthDate &&
-    validateSolarBirthDate(params.partnerBirthDate);
+  const hasPartnerInput =
+    params.partnerName !== undefined || params.partnerBirthDate !== undefined;
 
-  const memberL: FamilyMember = {
-    id: 'L',
-    familyId,
-    slotKey: 'L',
-    name: partnerValid ? params.partnerName!.trim() : 'Bạn Đời',
-    gender: params.partnerGender || (params.gender === '男' ? '女' : '男'),
-    solarBirthDate: partnerValid
-      ? normalizeSolarBirthDate(params.partnerBirthDate!)
-      : DEFAULT_PROFILES.L.solarBirthDate,
-    birthTimeIndex:
-      typeof params.partnerBirthTimeIndex === 'number' ? params.partnerBirthTimeIndex : 6,
-    avatar: params.partnerAvatar || '🦋',
-    role: 'partner',
-    createdAt: nowIso,
-  };
+  const initialMembers: FamilyMember[] = [memberT];
+  if (hasPartnerInput) {
+    if (!params.partnerName || !params.partnerName.trim()) {
+      throw new Error(
+        'Vui lòng nhập tên Người yêu / Vợ / Chồng (hoặc bỏ tích nếu đăng ký độc thân).'
+      );
+    }
+    if (!params.partnerBirthDate || !validateSolarBirthDate(params.partnerBirthDate)) {
+      throw new Error(
+        'Ngày sinh của Người yêu / Vợ / Chồng không hợp lệ (định dạng chuẩn: dd/mm/yyyy).'
+      );
+    }
+    const memberL: FamilyMember = {
+      id: 'L',
+      familyId,
+      slotKey: 'L',
+      name: params.partnerName.trim(),
+      gender: params.partnerGender || (params.gender === '男' ? '女' : '男'),
+      solarBirthDate: normalizeSolarBirthDate(params.partnerBirthDate),
+      birthTimeIndex:
+        typeof params.partnerBirthTimeIndex === 'number' ? params.partnerBirthTimeIndex : 6,
+      avatar: params.partnerAvatar || '🦋',
+      role: 'partner',
+      createdAt: nowIso,
+    };
+    initialMembers.push(memberL);
+  }
 
   const passwordHash = await hashPassword(params.password, username);
   const account: AuthAccount & { passwordHash: string } = {
@@ -2670,8 +2680,8 @@ export async function registerNewFamilyAndAccount(params: {
     createdAt: nowIso,
   };
 
-  await persistFamilyAndAccountLocally(family, [memberT, memberL], account);
-  void syncAuthBundleToSupabase({ family, members: [memberT, memberL], account });
+  await persistFamilyAndAccountLocally(family, initialMembers, account);
+  void syncAuthBundleToSupabase({ family, members: initialMembers, account });
 
   return loginWithCredentials(username, params.password, params.rememberMe);
 }
@@ -2836,20 +2846,50 @@ export async function upsertFamilyMemberInDb(params: {
     }
   }
 
+  const resolvedRole: FamilyMemberRole =
+    params.role ||
+    (existingIdx >= 0
+      ? current[existingIdx].role
+      : targetId === 'T'
+      ? 'owner'
+      : 'member');
+
+  if (resolvedRole === 'partner') {
+    const anotherPartner = current.find(
+      (m) =>
+        m.id !== targetId &&
+        m.role === 'partner' &&
+        !isPlaceholderPartnerMember(m)
+    );
+    if (anotherPartner) {
+      throw new Error(
+        `Gia đình đã có ${anotherPartner.name} giữ vai trò Người yêu / Vợ / Chồng. Hãy đổi vai trò thành viên cũ trước khi gán người mới.`
+      );
+    }
+  }
+  if (resolvedRole === 'owner') {
+    const anotherOwner = current.find((m) => m.id !== targetId && m.role === 'owner');
+    if (anotherOwner) {
+      throw new Error(`Gia đình đã có ${anotherOwner.name} giữ vai trò Chủ hộ.`);
+    }
+  }
+
   const member: FamilyMember = {
     id: targetId,
     familyId: params.familyId,
     slotKey:
       params.slotKey ||
-      (targetId === 'L' ? 'L' : existingIdx >= 0 ? current[existingIdx].slotKey : 'T'),
+      (resolvedRole === 'partner' || targetId === 'L'
+        ? 'L'
+        : existingIdx >= 0
+        ? current[existingIdx].slotKey
+        : 'T'),
     name: params.name.trim(),
     gender: params.gender,
     solarBirthDate: normalizeSolarBirthDate(params.solarBirthDate),
     birthTimeIndex: params.birthTimeIndex,
     avatar: params.avatar || '🌟',
-    role:
-      params.role ||
-      (targetId === 'T' ? 'owner' : targetId === 'L' ? 'partner' : 'member'),
+    role: resolvedRole,
     createdAt: existingIdx >= 0 ? current[existingIdx].createdAt : new Date().toISOString(),
   };
 
@@ -2894,16 +2934,23 @@ export async function upsertFamilyMemberInDb(params: {
   return nextList;
 }
 
-/** Xoá một thành viên phụ (M3, M4, M5) khỏi gia đình */
+/** Xoá một thành viên khỏi gia đình (không cho xoá thành viên duy nhất hoặc tài khoản đang đăng nhập) */
 export async function deleteFamilyMemberFromDb(
   familyId: string,
   memberId: string
 ): Promise<FamilyMember[]> {
-  if (memberId === 'T' || memberId === 'L') {
-    throw new Error('Không thể xoá 2 thành viên trụ cột (T & L) của gia đình.');
+  const current = await getFamilyMembersByFamilyId(familyId);
+  if (current.length <= 1) {
+    throw new Error('Không thể xoá thành viên duy nhất còn lại trong gia đình.');
+  }
+  if (
+    cachedAuthSession &&
+    cachedAuthSession.familyId === familyId &&
+    cachedAuthSession.memberId === memberId
+  ) {
+    throw new Error('Không thể xoá hồ sơ của tài khoản đang đăng nhập.');
   }
 
-  const current = await getFamilyMembersByFamilyId(familyId);
   const nextList = current.filter((m) => m.id !== memberId);
 
   if (isTauriRuntime()) {
