@@ -16,6 +16,7 @@ interface ReminderPopupProps {
   onSelectDate?: (dateStr: string) => void;
   accountMode?: AccountSpaceMode;
   selfName?: string;
+  selfAvatar?: string;
 }
 
 const formatDisplayDate = (dateStr: string): string => {
@@ -37,6 +38,7 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
   onSelectDate,
   accountMode = 'family',
   selfName,
+  selfAvatar,
 }) => {
   // Tính lại "hôm nay" mỗi lần mở pop-up (app có thể chạy qua nhiều ngày)
   const now = useMemo(() => new Date(), [isOpen]);
@@ -81,6 +83,14 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
   const fetchedLabel = isLive
     ? new Date(liveNews.fetchedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
     : null;
+  // Tài khoản cá nhân (chưa có gia đình) hiển thị cả điểm tin công nghệ & giá vàng cho chính người dùng hiện tại
+  const isSolo = accountMode === 'solo';
+  const soloName = selfName || profilesData.T.name;
+  const soloAvatar = selfAvatar || profilesData.T.avatar;
+  const techTargetName = isSolo ? soloName : profilesData.T.name;
+  const techTargetAvatar = isSolo ? soloAvatar : profilesData.T.avatar;
+  const goldTargetName = isSolo ? soloName : profilesData.L.name;
+  const goldTargetAvatar = isSolo ? soloAvatar : profilesData.L.avatar;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4">
@@ -97,8 +107,8 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
                 Lưu Nhật Các — Chào Ngày Mới 🌅
               </h2>
               <p className="text-xs text-slate-400">
-                {accountMode === 'solo'
-                  ? `Tổng hợp nhắc nhở, điểm tin công nghệ & giá vàng 9999 cho ${selfName || profilesData.T.name}`
+                {isSolo
+                  ? `Tổng hợp nhắc nhở, điểm tin công nghệ & giá vàng 9999 cho ${soloName}`
                   : `Tổng hợp nhắc nhở, điểm tin công nghệ cho ${profilesData.T.name} & giá vàng 9999 cho ${profilesData.L.name}`}
               </p>
             </div>
@@ -217,17 +227,17 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
             </div>
           )}
 
-          {/* PHẦN DƯỚI: 2 Cột Tin Tức (Cột Trái cho T — Cột Phải cho L) */}
+          {/* PHẦN DƯỚI: 2 Cột Tin Tức (solo: cả 2 cột cho tài khoản hiện tại; family: Cột Trái cho T — Cột Phải cho L) */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
-            {/* CỘT TRÁI (DÀNH CHO T): 1-5 Tin tức Công nghệ & AI */}
+            {/* CỘT TRÁI: 1-5 Tin tức Công nghệ & AI */}
             <div className="rounded-xl p-4 bg-slate-950/60 border border-sky-500/30 flex flex-col justify-between space-y-3">
               <div className="space-y-3">
                 <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-lg">{profilesData.T.avatar}</span>
+                    <span className="text-lg">{techTargetAvatar}</span>
                     <Cpu className="w-4 h-4 text-sky-400" />
                     <h3 className="text-sm font-bold uppercase tracking-wider text-sky-300">
-                      Điểm Tin Công Nghệ &amp; AI — Dành cho {profilesData.T.name}
+                      Điểm Tin Công Nghệ &amp; AI — Dành cho {techTargetName}
                     </h3>
                   </div>
                   <span className="badge-sky">{techNews.length} tin mới</span>
@@ -271,14 +281,14 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
               </p>
             </div>
 
-            {/* CỘT PHẢI (DÀNH CHO L): Giá Vàng Nhẫn 9999 Việt Nam & Tin thế giới tác động giá vàng */}
+            {/* CỘT PHẢI: Giá Vàng Nhẫn 9999 Việt Nam & Tin thế giới tác động giá vàng */}
             <div className="rounded-xl p-4 bg-slate-950/60 border border-rose-500/30 flex flex-col justify-between space-y-4">
               <div className="space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-lg">{profilesData.L.avatar}</span>
+                    <span className="text-lg">{goldTargetAvatar}</span>
                     <h3 className="text-sm font-bold uppercase tracking-wider text-rose-300">
-                      Giá Vàng 9999 &amp; Thị Trường — Dành cho {profilesData.L.name}
+                      Giá Vàng 9999 &amp; Thị Trường — Dành cho {goldTargetName}
                     </h3>
                   </div>
                   <span className="badge-gold">Cập nhật 07:00</span>

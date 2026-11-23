@@ -527,6 +527,7 @@ const App: React.FC = () => {
         onSelectDate={handleSelectReminderDate}
         accountMode={accountMode}
         selfName={currentMember?.name || authSession.displayName}
+        selfAvatar={currentMember?.avatar}
       />
 
       {/* Modal Quản lý Tài khoản & Thành viên Gia đình (Tối đa 5 người) */}
