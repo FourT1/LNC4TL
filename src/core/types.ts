@@ -245,7 +245,9 @@ export interface JournalEntry {
 // App State
 // ---------------------------------------------------------------------------
 
-export type TabId = 'daily' | 'synastry' | 'calendar' | 'chart' | 'expense' | 'gold';
+export type TabId = 'calendar' | 'chart' | 'expense' | 'gold';
+export type CalendarSubView = 'month' | 'daily';
+export type ChartSubView = 'natal' | 'synastry';
 
 export interface AppState {
   activeTab: TabId;

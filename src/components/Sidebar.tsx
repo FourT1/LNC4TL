@@ -1,7 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Sun,
-  Heart,
   Calendar,
   Compass,
   Wallet,
@@ -35,22 +33,20 @@ interface NavGroup {
   }[];
 }
 
-// Tổ chức 6 phân hệ thành 2 cụm theo luồng dùng hằng ngày (Mệnh Lý -> Tài Chính)
+// Tổ chức 4 phân hệ thành 2 cụm theo luồng Tổng thể -> Chi tiết (Mệnh Lý -> Tài Chính)
 const NAV_GROUPS: NavGroup[] = [
   {
     groupLabel: 'Mệnh Lý & Lịch Pháp',
     items: [
-      { id: 'daily', label: 'Trạch Nhật', shortcut: 'Alt+1', icon: Sun },
-      { id: 'calendar', label: 'Lịch Trạch Cát', shortcut: 'Alt+2', icon: Calendar },
-      { id: 'chart', label: 'Tinh Bàn', shortcut: 'Alt+3', icon: Compass },
-      { id: 'synastry', label: 'Duyên Phận', shortcut: 'Alt+4', icon: Heart },
+      { id: 'calendar', label: 'Lịch & Trạch Nhật', shortcut: 'Alt+1', icon: Calendar },
+      { id: 'chart', label: 'Tinh Bàn & Duyên Phận', shortcut: 'Alt+2', icon: Compass },
     ],
   },
   {
     groupLabel: 'Tài Chính & Tích Sản',
     items: [
-      { id: 'expense', label: 'Chi Tiêu', shortcut: 'Alt+5', icon: Wallet },
-      { id: 'gold', label: 'Giá Vàng', shortcut: 'Alt+6', icon: TrendingUp },
+      { id: 'expense', label: 'Chi Tiêu', shortcut: 'Alt+3', icon: Wallet },
+      { id: 'gold', label: 'Giá Vàng', shortcut: 'Alt+4', icon: TrendingUp },
     ],
   },
 ];

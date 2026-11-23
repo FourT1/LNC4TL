@@ -1,6 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Sparkles, X } from 'lucide-react';
-import type { TabId, PersonId, AuthSession, FamilyMember } from './core/types';
+import type {
+  TabId,
+  CalendarSubView,
+  ChartSubView,
+  PersonId,
+  AuthSession,
+  FamilyMember,
+} from './core/types';
 import { ALL_PEOPLE, togglePerson } from './core/people';
 import { getUpcomingHolidays, type UpcomingHoliday } from './core/calendar_engine';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -29,10 +36,8 @@ import CommandPalette from './components/CommandPalette';
 import ReminderPopup from './components/ReminderPopup';
 import LoginScreen from './components/LoginScreen';
 import AccountSwitchModal from './components/AccountSwitchModal';
-import Tab1_DailyDashboard from './views/Tab1_DailyDashboard';
-import Tab2_CoupleSynastry from './views/Tab2_CoupleSynastry';
-import Tab3_FengShuiCalendar from './views/Tab3_FengShuiCalendar';
-import Tab4_FullChart from './views/Tab4_FullChart';
+import CalendarHubView from './views/CalendarHubView';
+import DestinyHubView from './views/DestinyHubView';
 import Tab5_Expense from './views/Tab5_Expense';
 import Tab6_GoldPrice from './views/Tab6_GoldPrice';
 
@@ -55,7 +60,10 @@ async function notifyAnniversaries(): Promise<void> {
 }
 
 const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<TabId>('daily');
+  // Mặc định mở Lịch Trạch Cát (Tổng quan tháng) -> bấm đúp ngày vào Trạch Nhật chi tiết
+  const [activeTab, setActiveTab] = useState<TabId>('calendar');
+  const [calendarSubView, setCalendarSubView] = useState<CalendarSubView>('month');
+  const [chartSubView, setChartSubView] = useState<ChartSubView>('natal');
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   // Mặc định luôn mở lên ở trạng thái chọn cả T và L
   const [selectedPeople, setSelectedPeople] = useState<PersonId[]>(ALL_PEOPLE);
@@ -104,16 +112,36 @@ const App: React.FC = () => {
     });
   }, []);
 
-  // Phím tắt PC: Ctrl+K (Command Palette), Ctrl+B (Thu gọn Sidebar), Alt+1..6 (Chuyển Tab)
+  const handleTabChange = useCallback(
+    (tab: TabId) => {
+      if (tab === activeTab) {
+        if (tab === 'calendar' && calendarSubView !== 'month') setCalendarSubView('month');
+        if (tab === 'chart' && chartSubView !== 'natal') setChartSubView('natal');
+        return;
+      }
+      setActiveTab(tab);
+    },
+    [activeTab, calendarSubView, chartSubView]
+  );
+
+  const handleNavigateCalendar = useCallback((sub: CalendarSubView) => {
+    setActiveTab('calendar');
+    setCalendarSubView(sub);
+  }, []);
+
+  const handleNavigateChart = useCallback((sub: ChartSubView) => {
+    setActiveTab('chart');
+    setChartSubView(sub);
+  }, []);
+
+  // Phím tắt PC: Ctrl+K (Command Palette), Ctrl+B (Thu gọn Sidebar), Alt+1..4 (Chuyển Phân hệ)
   useEffect(() => {
     if (!authSession) return;
     const TAB_SHORTCUTS: Record<string, TabId> = {
-      '1': 'daily',
-      '2': 'calendar',
-      '3': 'chart',
-      '4': 'synastry',
-      '5': 'expense',
-      '6': 'gold',
+      '1': 'calendar',
+      '2': 'chart',
+      '3': 'expense',
+      '4': 'gold',
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -136,12 +164,12 @@ const App: React.FC = () => {
       if (isTyping) return;
       if (e.altKey && !e.ctrlKey && !e.metaKey && TAB_SHORTCUTS[e.key]) {
         e.preventDefault();
-        setActiveTab(TAB_SHORTCUTS[e.key]);
+        handleTabChange(TAB_SHORTCUTS[e.key]);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [authSession, toggleSidebar]);
+  }, [authSession, toggleSidebar, handleTabChange]);
 
   const handleTogglePerson = (person: PersonId) => {
     const next = togglePerson(selectedPeople, person);
@@ -153,6 +181,21 @@ const App: React.FC = () => {
     setSelectedMemberIds([...res.memberIds]);
     setSelectedPeople([...res.peopleSelection]);
   };
+
+  const handleSelectBothPeople = useCallback(() => {
+    if (familyMembers.length <= 2) {
+      setSelectedPeople(ALL_PEOPLE);
+      return;
+    }
+    const missing = familyMembers.find((m) => !selectedMemberIds.includes(m.id));
+    if (missing) {
+      const res = toggleFamilyMemberSelection(missing.id);
+      setSelectedMemberIds([...res.memberIds]);
+      setSelectedPeople([...res.peopleSelection]);
+    } else {
+      setSelectedPeople(ALL_PEOPLE);
+    }
+  }, [familyMembers, selectedMemberIds]);
 
   const loadStartupReminders = useCallback(async () => {
     const holidays = getUpcomingHolidays(new Date(), 7);
@@ -227,6 +270,7 @@ const App: React.FC = () => {
     if (y && m && d) {
       setSelectedDate(new Date(y, m - 1, d));
       setActiveTab('calendar');
+      setCalendarSubView('month');
       setReminderOpen(false);
     }
   };
@@ -234,32 +278,26 @@ const App: React.FC = () => {
   const renderActiveView = () => {
     const viewKey = `${authSession?.accountId || 'anon'}:${profileRevision}`;
     switch (activeTab) {
-      case 'daily':
+      case 'calendar':
         return (
-          <Tab1_DailyDashboard
+          <CalendarHubView
             key={viewKey}
+            subView={calendarSubView}
+            onSubViewChange={setCalendarSubView}
             selectedDate={selectedDate}
             onDateChange={setSelectedDate}
             selectedPeople={selectedPeople}
           />
         );
-      case 'synastry':
-        return <Tab2_CoupleSynastry key={viewKey} selectedPeople={selectedPeople} />;
-      case 'calendar':
-        return (
-          <Tab3_FengShuiCalendar
-            key={viewKey}
-            selectedDate={selectedDate}
-            onDateSelect={setSelectedDate}
-            selectedPeople={selectedPeople}
-          />
-        );
       case 'chart':
         return (
-          <Tab4_FullChart
+          <DestinyHubView
             key={viewKey}
+            subView={chartSubView}
+            onSubViewChange={setChartSubView}
             selectedPeople={selectedPeople}
             selectedDate={selectedDate}
+            onSelectBothPeople={handleSelectBothPeople}
           />
         );
       case 'expense':
@@ -268,6 +306,7 @@ const App: React.FC = () => {
             key={viewKey}
             selectedPeople={selectedPeople}
             selectedDate={selectedDate}
+            onOpenGoldPrice={() => setActiveTab('gold')}
           />
         );
       case 'gold':
@@ -297,7 +336,7 @@ const App: React.FC = () => {
     <div className="h-screen w-full flex overflow-hidden bg-[#090b10]">
       <Sidebar
         activeTab={activeTab}
-        onTabChange={setActiveTab}
+        onTabChange={handleTabChange}
         authSession={authSession}
         familyMembers={familyMembers}
         onOpenAccountModal={() => setAccountModalOpen(true)}
@@ -308,6 +347,10 @@ const App: React.FC = () => {
       <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
         <TopWorkspaceBar
           activeTab={activeTab}
+          calendarSubView={calendarSubView}
+          chartSubView={chartSubView}
+          onCalendarSubViewChange={setCalendarSubView}
+          onChartSubViewChange={setChartSubView}
           selectedDate={selectedDate}
           onDateChange={setSelectedDate}
           selectedPeople={selectedPeople}
@@ -372,7 +415,9 @@ const App: React.FC = () => {
       <CommandPalette
         isOpen={commandPaletteOpen}
         onClose={() => setCommandPaletteOpen(false)}
-        onTabChange={setActiveTab}
+        onTabChange={handleTabChange}
+        onNavigateCalendar={handleNavigateCalendar}
+        onNavigateChart={handleNavigateChart}
         selectedDate={selectedDate}
         onDateChange={setSelectedDate}
         familyMembers={familyMembers}

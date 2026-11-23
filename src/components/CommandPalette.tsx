@@ -15,7 +15,13 @@ import {
   ChevronRight,
   CornerDownLeft,
 } from 'lucide-react';
-import type { TabId, PersonId, FamilyMember } from '../core/types';
+import type {
+  TabId,
+  CalendarSubView,
+  ChartSubView,
+  PersonId,
+  FamilyMember,
+} from '../core/types';
 
 interface CommandItem {
   id: string;
@@ -31,6 +37,8 @@ interface CommandPaletteProps {
   isOpen: boolean;
   onClose: () => void;
   onTabChange: (tab: TabId) => void;
+  onNavigateCalendar: (sub: CalendarSubView) => void;
+  onNavigateChart: (sub: ChartSubView) => void;
   selectedDate: Date;
   onDateChange: (date: Date) => void;
   familyMembers: FamilyMember[];
@@ -56,6 +64,8 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
   isOpen,
   onClose,
   onTabChange,
+  onNavigateCalendar,
+  onNavigateChart,
   selectedDate,
   onDateChange,
   familyMembers,
@@ -84,42 +94,52 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
 
     const list: CommandItem[] = [
       {
-        id: 'tab-daily',
+        id: 'tab-calendar-month',
         group: 'Chuyển phân hệ',
-        label: 'Mở Trạch Nhật (Nhật vận hôm nay)',
+        label: 'Mở Lịch Trạch Cát (Tổng quan tháng)',
         shortcut: 'Alt+1',
-        icon: <Sun className="w-4 h-4 text-amber-400" />,
-        run: goTab('daily'),
-      },
-      {
-        id: 'tab-calendar',
-        group: 'Chuyển phân hệ',
-        label: 'Mở Lịch Trạch Cát & Sự Kiện',
-        shortcut: 'Alt+2',
         icon: <Calendar className="w-4 h-4 text-sky-400" />,
-        run: goTab('calendar'),
+        run: () => {
+          onNavigateCalendar('month');
+          onClose();
+        },
       },
       {
-        id: 'tab-chart',
+        id: 'tab-calendar-daily',
         group: 'Chuyển phân hệ',
-        label: 'Mở Tinh Bàn Tử Vi & Đại Sư AI',
-        shortcut: 'Alt+3',
+        label: 'Mở Trạch Nhật (Chi tiết nhật vận ngày)',
+        icon: <Sun className="w-4 h-4 text-amber-400" />,
+        run: () => {
+          onNavigateCalendar('daily');
+          onClose();
+        },
+      },
+      {
+        id: 'tab-chart-natal',
+        group: 'Chuyển phân hệ',
+        label: 'Mở Tinh Bàn Tử Vi (12 cung & Đại Sư AI)',
+        shortcut: 'Alt+2',
         icon: <Compass className="w-4 h-4 text-amber-300" />,
-        run: goTab('chart'),
+        run: () => {
+          onNavigateChart('natal');
+          onClose();
+        },
       },
       {
-        id: 'tab-synastry',
+        id: 'tab-chart-synastry',
         group: 'Chuyển phân hệ',
-        label: 'Mở Duyên Phận (Đối chiếu tương hợp)',
-        shortcut: 'Alt+4',
+        label: 'Mở Duyên Phận / Nhân Duyên (Đối chiếu cặp đôi)',
         icon: <Heart className="w-4 h-4 text-rose-400" />,
-        run: goTab('synastry'),
+        run: () => {
+          onNavigateChart('synastry');
+          onClose();
+        },
       },
       {
         id: 'tab-expense',
         group: 'Chuyển phân hệ',
         label: 'Mở Chi Tiêu & Kho Vàng',
-        shortcut: 'Alt+5',
+        shortcut: 'Alt+3',
         icon: <Wallet className="w-4 h-4 text-emerald-400" />,
         run: goTab('expense'),
       },
@@ -127,7 +147,7 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'tab-gold',
         group: 'Chuyển phân hệ',
         label: 'Mở Giá Vàng Trực Tiếp',
-        shortcut: 'Alt+6',
+        shortcut: 'Alt+4',
         icon: <TrendingUp className="w-4 h-4 text-amber-400" />,
         run: goTab('gold'),
       },
@@ -229,6 +249,8 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
     return list;
   }, [
     onTabChange,
+    onNavigateCalendar,
+    onNavigateChart,
     onClose,
     selectedDate,
     onDateChange,

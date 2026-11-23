@@ -10,13 +10,23 @@ import {
   UserPlus,
   CalendarDays,
 } from 'lucide-react';
-import type { TabId, PersonId, FamilyMember } from '../core/types';
+import type {
+  TabId,
+  CalendarSubView,
+  ChartSubView,
+  PersonId,
+  FamilyMember,
+} from '../core/types';
 import { getLunarDateInfo, formatDMY } from '../core/calendar_engine';
 import { exportDatabase, importDatabase } from '../data/db';
 import profiles from '../data/profiles.json';
 
 interface TopWorkspaceBarProps {
   activeTab: TabId;
+  calendarSubView: CalendarSubView;
+  chartSubView: ChartSubView;
+  onCalendarSubViewChange: (sub: CalendarSubView) => void;
+  onChartSubViewChange: (sub: ChartSubView) => void;
   selectedDate: Date;
   onDateChange: (date: Date) => void;
   selectedPeople: PersonId[];
@@ -30,38 +40,13 @@ interface TopWorkspaceBarProps {
   onOpenAccountModal: () => void;
 }
 
-const TAB_META: Record<TabId, { title: string; subtitle: string; showDateNav: boolean }> = {
-  daily: {
-    title: 'Trạch Nhật',
-    subtitle: 'Nhật vận, nghi kỵ & ghi chú trong ngày',
-    showDateNav: true,
-  },
-  calendar: {
-    title: 'Lịch Trạch Cát',
-    subtitle: 'Chấm điểm ngày tốt xấu & nhắc nhở sự kiện',
-    showDateNav: true,
-  },
-  chart: {
-    title: 'Tinh Bàn Tử Vi',
-    subtitle: 'An sao 12 cung & Đại Sư Tử Vi AI',
-    showDateNav: true,
-  },
-  synastry: {
-    title: 'Duyên Phận',
-    subtitle: 'Đối chiếu tương hợp Ngũ hành, Mệnh – Thê & Phi Tinh',
-    showDateNav: false,
-  },
-  expense: {
-    title: 'Quản Lý Chi Tiêu',
-    subtitle: 'Dòng tiền Thu – Chi, Kho Vàng & Đồng bộ Cloud',
-    showDateNav: true,
-  },
-  gold: {
-    title: 'Giá Vàng Trực Tiếp',
-    subtitle: 'Biểu đồ & bảng giá vàng cập nhật theo phiên',
-    showDateNav: false,
-  },
-};
+interface WorkspaceMeta {
+  parentLabel?: string;
+  onBackParent?: () => void;
+  title: string;
+  subtitle: string;
+  showDateNav: boolean;
+}
 
 const isSameCalendarDay = (a: Date, b: Date): boolean =>
   a.getDate() === b.getDate() &&
@@ -70,6 +55,10 @@ const isSameCalendarDay = (a: Date, b: Date): boolean =>
 
 const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
   activeTab,
+  calendarSubView,
+  chartSubView,
+  onCalendarSubViewChange,
+  onChartSubViewChange,
   selectedDate,
   onDateChange,
   selectedPeople,
@@ -87,7 +76,52 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
   const [backupMsg, setBackupMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const backupWrapRef = useRef<HTMLDivElement | null>(null);
 
-  const meta = TAB_META[activeTab];
+  const meta: WorkspaceMeta = useMemo(() => {
+    if (activeTab === 'calendar') {
+      if (calendarSubView === 'daily') {
+        return {
+          parentLabel: 'Lịch Trạch Cát',
+          onBackParent: () => onCalendarSubViewChange('month'),
+          title: 'Trạch Nhật',
+          subtitle: 'Chi tiết nhật vận, nghi kỵ & luận giải AI',
+          showDateNav: true,
+        };
+      }
+      return {
+        title: 'Lịch Trạch Cát',
+        subtitle: 'Tổng quan tháng, điểm ngày tốt xấu & sự kiện',
+        showDateNav: true,
+      };
+    }
+    if (activeTab === 'chart') {
+      if (chartSubView === 'synastry') {
+        return {
+          parentLabel: 'Tinh Bàn Tử Vi',
+          onBackParent: () => onChartSubViewChange('natal'),
+          title: 'Duyên Phận',
+          subtitle: 'Đối chiếu tương hợp Ngũ hành, Mệnh – Thê & Phi Tinh',
+          showDateNav: false,
+        };
+      }
+      return {
+        title: 'Tinh Bàn Tử Vi',
+        subtitle: 'An sao 12 cung & Đại Sư Tử Vi AI',
+        showDateNav: true,
+      };
+    }
+    if (activeTab === 'expense') {
+      return {
+        title: 'Quản Lý Chi Tiêu',
+        subtitle: 'Dòng tiền Thu – Chi, Kho Vàng & Đồng bộ Cloud',
+        showDateNav: true,
+      };
+    }
+    return {
+      title: 'Giá Vàng Trực Tiếp',
+      subtitle: 'Biểu đồ & bảng giá vàng cập nhật theo phiên',
+      showDateNav: false,
+    };
+  }, [activeTab, calendarSubView, chartSubView, onCalendarSubViewChange, onChartSubViewChange]);
   const profileT = profiles.T;
   const profileL = profiles.L;
   const hasT = selectedPeople.includes('T');
@@ -152,10 +186,23 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
 
   return (
     <header className="h-[52px] shrink-0 bg-[#0e1118]/90 backdrop-blur-md border-b border-slate-800/80 px-4 lg:px-5 flex items-center justify-between gap-3 z-20">
-      {/* Cụm Trái: Tên phân hệ + Điều hướng ngày nhanh toàn cục */}
+      {/* Cụm Trái: Breadcrumb/Tên phân hệ + Điều hướng ngày nhanh toàn cục */}
       <div className="flex items-center gap-3 min-w-0">
         <div className="min-w-0">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0">
+            {meta.parentLabel && meta.onBackParent && (
+              <>
+                <button
+                  type="button"
+                  onClick={meta.onBackParent}
+                  className="text-xs font-medium text-slate-400 hover:text-amber-300 transition-colors truncate focus-ring rounded px-1 -ml-1"
+                  title={`Quay lại ${meta.parentLabel}`}
+                >
+                  {meta.parentLabel}
+                </button>
+                <ChevronRight className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+              </>
+            )}
             <h2 className="text-sm font-bold text-white tracking-wide truncate">{meta.title}</h2>
             <span className="hidden xl:inline text-[11px] text-slate-400 truncate">
               · {meta.subtitle}

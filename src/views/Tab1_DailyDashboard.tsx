@@ -27,6 +27,7 @@ interface Tab1Props {
   selectedDate: Date;
   onDateChange?: (date: Date) => void;
   selectedPeople: PersonId[];
+  embedded?: boolean;
 }
 
 /** Format Date to YYYY-MM-DD */
@@ -60,6 +61,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
   selectedDate: initialDate,
   onDateChange,
   selectedPeople,
+  embedded = false,
 }) => {
   const [currentDate, setCurrentDate] = useState<Date>(initialDate);
 
@@ -186,7 +188,11 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
   }
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-5 space-y-4 min-w-0 animate-fade-in">
+    <div
+      className={`w-full max-w-7xl mx-auto ${
+        embedded ? 'px-5 pb-5 pt-3' : 'p-5'
+      } space-y-4 min-w-0 animate-fade-in`}
+    >
       {/* Date Banner gọn chuẩn PC */}
       <div className="card py-4 glow-gold">
         <div className="flex items-center justify-between gap-4">

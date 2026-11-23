@@ -7,6 +7,9 @@ import profiles from '../data/profiles.json';
 
 interface Tab2Props {
   selectedPeople: PersonId[];
+  embedded?: boolean;
+  onBackToChart?: () => void;
+  onSelectBothPeople?: () => void;
 }
 
 const gradeColor = (score: number): string => {
@@ -23,7 +26,12 @@ const scoreBarColor = (score: number): string => {
   return 'bg-red-400';
 };
 
-const Tab2_CoupleSynastry: React.FC<Tab2Props> = ({ selectedPeople }) => {
+const Tab2_CoupleSynastry: React.FC<Tab2Props> = ({
+  selectedPeople,
+  embedded = false,
+  onBackToChart,
+  onSelectBothPeople,
+}) => {
   const [result, setResult] = useState<SynastryResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -68,7 +76,11 @@ const Tab2_CoupleSynastry: React.FC<Tab2Props> = ({ selectedPeople }) => {
     const prof = solo === 'T' ? profiles.T : profiles.L;
     const isT = solo === 'T';
     return (
-      <div className="w-full max-w-6xl mx-auto p-5 space-y-5 min-w-0 animate-fade-in">
+      <div
+        className={`w-full max-w-6xl mx-auto ${
+          embedded ? 'px-5 pb-5 pt-3' : 'p-5'
+        } space-y-5 min-w-0 animate-fade-in`}
+      >
         {/* Title */}
         <div className="flex items-center gap-2">
           <Heart className="w-5 h-5 text-rose-400" />
@@ -78,12 +90,23 @@ const Tab2_CoupleSynastry: React.FC<Tab2Props> = ({ selectedPeople }) => {
         </div>
 
         {/* Gợi ý chọn cả hai để đối chiếu */}
-        <div className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#0e1118]/90 border border-slate-800 text-xs text-slate-400">
-          <Info className="w-4 h-4 text-amber-400 flex-shrink-0" />
-          <span>
-            Đang hiển thị góc nhìn riêng của <strong className={isT ? 'text-amber-400' : 'text-rose-400'}>{prof.name}</strong>.
-            Chọn cả <strong className="text-amber-400">{profiles.T.name}</strong> và <strong className="text-rose-400">{profiles.L.name}</strong> ở thanh công cụ phía trên để xem đối chiếu cặp đôi.
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-lg bg-[#0e1118]/90 border border-slate-800 text-xs text-slate-400">
+          <div className="flex items-center gap-2 min-w-0">
+            <Info className="w-4 h-4 text-amber-400 flex-shrink-0" />
+            <span>
+              Đang hiển thị góc nhìn riêng của <strong className={isT ? 'text-amber-400' : 'text-rose-400'}>{prof.name}</strong>.
+              Chọn cả <strong className="text-amber-400">{profiles.T.name}</strong> và <strong className="text-rose-400">{profiles.L.name}</strong> để xem đối chiếu cặp đôi.
+            </span>
+          </div>
+          {onSelectBothPeople && (
+            <button
+              type="button"
+              onClick={onSelectBothPeople}
+              className="shrink-0 px-2.5 py-1 rounded-md bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-semibold transition-colors focus-ring"
+            >
+              Bật cả 2 người để đối chiếu
+            </button>
+          )}
         </div>
 
         {/* Overview Card 1 người */}
@@ -189,7 +212,11 @@ const Tab2_CoupleSynastry: React.FC<Tab2Props> = ({ selectedPeople }) => {
   }
 
   return (
-    <div className="w-full max-w-6xl mx-auto p-5 space-y-5 min-w-0 animate-fade-in">
+    <div
+      className={`w-full max-w-6xl mx-auto ${
+        embedded ? 'px-5 pb-5 pt-3' : 'p-5'
+      } space-y-5 min-w-0 animate-fade-in`}
+    >
       {/* Title */}
       <div className="flex items-center gap-2">
         <Heart className="w-5 h-5 text-rose-400" />
@@ -200,10 +227,22 @@ const Tab2_CoupleSynastry: React.FC<Tab2Props> = ({ selectedPeople }) => {
       <div className="card glow-rose">
         <div className="flex items-center justify-center gap-8 sm:gap-12 py-3">
           {/* T */}
-          <div className="text-center">
-            <div className="text-4xl mb-1">{profiles.T.avatar}</div>
-            <p className="text-base font-bold text-amber-400">{profiles.T.name}</p>
-          </div>
+          {onBackToChart ? (
+            <button
+              type="button"
+              onClick={onBackToChart}
+              title="Mở Tinh Bàn kiểm chứng lá số"
+              className="text-center rounded-xl px-3 py-1.5 hover:bg-slate-800/60 transition-colors focus-ring"
+            >
+              <div className="text-4xl mb-1">{profiles.T.avatar}</div>
+              <p className="text-base font-bold text-amber-400">{profiles.T.name}</p>
+            </button>
+          ) : (
+            <div className="text-center">
+              <div className="text-4xl mb-1">{profiles.T.avatar}</div>
+              <p className="text-base font-bold text-amber-400">{profiles.T.name}</p>
+            </div>
+          )}
 
           {/* Heart + Score */}
           <div className="text-center px-6">
@@ -232,10 +271,22 @@ const Tab2_CoupleSynastry: React.FC<Tab2Props> = ({ selectedPeople }) => {
           </div>
 
           {/* L */}
-          <div className="text-center">
-            <div className="text-4xl mb-1">{profiles.L.avatar}</div>
-            <p className="text-base font-bold text-rose-400">{profiles.L.name}</p>
-          </div>
+          {onBackToChart ? (
+            <button
+              type="button"
+              onClick={onBackToChart}
+              title="Mở Tinh Bàn kiểm chứng lá số"
+              className="text-center rounded-xl px-3 py-1.5 hover:bg-slate-800/60 transition-colors focus-ring"
+            >
+              <div className="text-4xl mb-1">{profiles.L.avatar}</div>
+              <p className="text-base font-bold text-rose-400">{profiles.L.name}</p>
+            </button>
+          ) : (
+            <div className="text-center">
+              <div className="text-4xl mb-1">{profiles.L.avatar}</div>
+              <p className="text-base font-bold text-rose-400">{profiles.L.name}</p>
+            </div>
+          )}
         </div>
       </div>
 

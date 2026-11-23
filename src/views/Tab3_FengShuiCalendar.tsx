@@ -9,6 +9,7 @@ import {
   Bell,
   Pencil,
   Trash2,
+  ArrowRight,
 } from 'lucide-react';
 import type {
   CoupleDayScore,
@@ -47,7 +48,9 @@ import profilesData from '../data/profiles.json';
 interface Tab3Props {
   selectedDate: Date;
   onDateSelect: (date: Date) => void;
+  onOpenDailyDetail?: (date: Date) => void;
   selectedPeople: PersonId[];
+  embedded?: boolean;
 }
 
 const dayOfWeekHeaders = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
@@ -141,7 +144,9 @@ const formatCellLunarLabel = (lunarDay: number): string => {
 const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
   selectedDate,
   onDateSelect,
+  onOpenDailyDetail,
   selectedPeople,
+  embedded = false,
 }) => {
   const [currentYear, setCurrentYear] = useState(selectedDate.getFullYear());
   const [currentMonth, setCurrentMonth] = useState(selectedDate.getMonth());
@@ -593,7 +598,11 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
     !!selectedDayHoliday || upcomingHolidays.length > 0;
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-5 min-w-0 animate-fade-in">
+    <div
+      className={`w-full max-w-7xl mx-auto ${
+        embedded ? 'px-5 pb-5 pt-3' : 'p-5'
+      } min-w-0 animate-fade-in`}
+    >
       {/* Header */}
       <div className="flex flex-wrap items-center gap-2 mb-4">
         <CalendarDays className="w-5 h-5 text-amber-400" />
@@ -615,7 +624,7 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
             title="Tìm ngày đẹp theo việc cần làm"
           >
             <Sparkles className="w-4 h-4" />
-            Trạch Nhật
+            Tìm Ngày Đẹp
           </button>
         </div>
       </div>
@@ -693,6 +702,15 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
                         key={idx}
                         type="button"
                         onClick={() => handleDayClick(cell)}
+                        onDoubleClick={() => {
+                          handleDayClick(cell);
+                          onOpenDailyDetail?.(cell.date);
+                        }}
+                        title={
+                          onOpenDailyDetail
+                            ? 'Bấm để xem nhanh • Bấm đúp để mở Trạch Nhật chi tiết'
+                            : undefined
+                        }
                         className={`relative min-w-0 p-1.5 rounded-lg border text-center leading-normal transition-all duration-150 min-h-[66px] focus-ring
                           ${cell.isCurrentMonth ? '' : 'opacity-30'}
                           ${calClass}
@@ -848,6 +866,17 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
                       </ul>
                     )}
                   </div>
+                )}
+
+                {onOpenDailyDetail && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenDailyDetail(selectedDay)}
+                    className="w-full mt-2 px-3 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all focus-ring"
+                  >
+                    <span>Xem Trạch Nhật chi tiết</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
                 )}
               </div>
             ) : (

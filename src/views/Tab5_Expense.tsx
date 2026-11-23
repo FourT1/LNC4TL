@@ -63,6 +63,7 @@ import GoldLogModal from '../components/GoldLogModal';
 interface Tab5Props {
   selectedPeople: PersonId[];
   selectedDate: Date;
+  onOpenGoldPrice?: () => void;
 }
 
 const formatDisplayDate = (dateStr: string): string => {
@@ -78,7 +79,11 @@ const toIsoDate = (d: Date): string => {
   return `${y}-${m}-${day}`;
 };
 
-const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => {
+const Tab5_Expense: React.FC<Tab5Props> = ({
+  selectedPeople,
+  selectedDate,
+  onOpenGoldPrice,
+}) => {
   const [viewYear, setViewYear] = useState<number>(selectedDate.getFullYear());
   const [viewMonth, setViewMonth] = useState<number>(selectedDate.getMonth() + 1);
   const [monthTransactions, setMonthTransactions] = useState<TransactionRecord[]>([]);
@@ -962,6 +967,17 @@ const Tab5_Expense: React.FC<Tab5Props> = ({ selectedPeople, selectedDate }) => 
           </div>
 
           <div className="flex items-center gap-2.5 flex-wrap">
+            {onOpenGoldPrice && (
+              <button
+                type="button"
+                onClick={onOpenGoldPrice}
+                title="Mở tab Giá Vàng trực tiếp & biểu đồ"
+                className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 font-semibold text-xs flex items-center gap-1.5 transition-colors focus-ring"
+              >
+                <TrendingUp className="w-4 h-4" />
+                <span>Xem Giá Vàng →</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => openGoldModal('buy')}
