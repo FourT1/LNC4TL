@@ -20,6 +20,12 @@ pub fn run() {
             sync_fs::read_sync_json,
             feeds::fetch_news_feed,
             feeds::fetch_gold_prices,
+            feeds::fetch_weather,
+            feeds::get_device_location,
+            feeds::get_windows_default_location,
+            feeds::open_windows_location_settings,
+            feeds::reverse_geocode_location,
+            feeds::fetch_ip_location,
             ai_gateway::call_ai_gateway,
             ai_gateway::query_ai_gateway,
             ai_gateway::ai_http_request

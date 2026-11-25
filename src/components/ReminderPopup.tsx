@@ -8,6 +8,8 @@ import { getLunarDateInfo } from '../core/calendar_engine';
 import { formatDMY, formatDaysLeft } from '../core/date_utils';
 import { getMorningBriefing, fetchLiveNews, getCachedLiveNews, type LiveNewsData } from '../data/morning_news';
 import profilesData from '../data/profiles.json';
+import WeatherForecastCard from './reminder/WeatherForecastCard';
+import { useWeatherForecast } from './reminder/useWeatherForecast';
 
 interface ReminderPopupProps {
   isOpen: boolean;
@@ -61,6 +63,15 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
     if (isOpen) void loadNews(false);
   }, [isOpen, loadNews]);
 
+  // Thời tiết: mở lại là cập nhật ngay, đang mở tự cập nhật mỗi 30 phút, tắt pop-up là dừng
+  const weatherState = useWeatherForecast(isOpen);
+  const { refreshNow: refreshWeather } = weatherState;
+
+  const handleRefreshAll = useCallback(() => {
+    void loadNews(true);
+    void refreshWeather();
+  }, [loadNews, refreshWeather]);
+
   if (!isOpen) {
     return null;
   }
@@ -73,6 +84,13 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
   const fetchedLabel = isLive
     ? new Date(liveNews.fetchedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
     : null;
+  const weatherFetchedLabel = weatherState.weather?.fetchedAt
+    ? new Date(weatherState.weather.fetchedAt).toLocaleTimeString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : null;
+  const anyLoading = newsLoading || weatherState.loading;
   // Tài khoản cá nhân (chưa có gia đình) hiển thị cả điểm tin công nghệ & giá vàng cho chính người dùng hiện tại
   const isSolo = accountMode === 'solo';
   const soloName = selfName || profilesData.T.name;
@@ -98,8 +116,8 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
               </h2>
               <p className="text-xs text-slate-400">
                 {isSolo
-                  ? `Tổng hợp nhắc nhở, điểm tin công nghệ & giá vàng 9999 cho ${soloName}`
-                  : `Tổng hợp nhắc nhở, điểm tin công nghệ cho ${profilesData.T.name} & giá vàng 9999 cho ${profilesData.L.name}`}
+                  ? `Tổng hợp nhắc nhở, dự báo thời tiết, điểm tin công nghệ & giá vàng 9999 cho ${soloName}`
+                  : `Tổng hợp nhắc nhở, dự báo thời tiết, điểm tin công nghệ cho ${profilesData.T.name} & giá vàng 9999 cho ${profilesData.L.name}`}
               </p>
             </div>
           </div>
@@ -114,21 +132,21 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
                 Âm lịch: {todayLunar.lunarDayName} {todayLunar.lunarMonthName} • Ngày {todayLunar.dayCanChi}
               </p>
             </div>
-            {/* Nút làm mới tin tức: ép tải lại RSS bỏ qua cache */}
+            {/* Nút làm mới chung cho cả tin tức và dự báo thời tiết */}
             <button
               type="button"
-              onClick={() => void loadNews(true)}
-              disabled={newsLoading}
-              title="Làm mới tin tức"
+              onClick={handleRefreshAll}
+              disabled={anyLoading}
+              title="Làm mới tin tức & thời tiết"
               className="p-2 rounded-lg border border-slate-700 text-slate-300 hover:text-amber-300 hover:border-amber-500/50 disabled:opacity-50 transition-colors"
             >
-              <RefreshCw className={`w-4 h-4 ${newsLoading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${anyLoading ? 'animate-spin' : ''}`} />
             </button>
           </div>
         </div>
 
-        {/* Trạng thái nguồn tin */}
-        <div className="px-6 py-1.5 text-[11px] border-b border-slate-800 bg-slate-950/60 shrink-0">
+        {/* Trạng thái nguồn tin & thời tiết */}
+        <div className="px-6 py-1.5 text-[11px] border-b border-slate-800 bg-slate-950/60 shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1">
           {newsLoading ? (
             <span className="text-slate-400">⏳ Đang tải tin tức mới nhất…</span>
           ) : isLive ? (
@@ -136,6 +154,20 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
           ) : (
             <span className="text-amber-400/80">{newsError ?? '○ Đang hiển thị tin dự phòng'}</span>
           )}
+          <span className="text-slate-700">•</span>
+          {weatherState.loading ? (
+            <span className="text-sky-300">⏳ Đang cập nhật thời tiết {weatherState.location.label}…</span>
+          ) : weatherState.isOfflineCache && weatherFetchedLabel ? (
+            <span className="text-amber-400/80">
+              ○ Thời tiết {weatherState.location.label} ngoại tuyến (lưu lúc {weatherFetchedLabel})
+            </span>
+          ) : weatherState.weather && weatherFetchedLabel ? (
+            <span className="text-sky-300">
+              🌤 Thời tiết {weatherState.location.label} • {weatherFetchedLabel} (tự động 30p)
+            </span>
+          ) : weatherState.error ? (
+            <span className="text-amber-400/80">⚠ Chưa tải được dự báo thời tiết</span>
+          ) : null}
         </div>
 
         {/* Body (cuộn mượt nếu nội dung dài) */}
@@ -216,6 +248,21 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
               </div>
             </div>
           )}
+
+          {/* PHẦN GIỮA: Dự báo thời tiết theo vị trí chính xác (mặc định) hoặc 63 tỉnh/thành */}
+          <WeatherForecastCard
+            location={weatherState.location}
+            weather={weatherState.weather}
+            loading={weatherState.loading}
+            error={weatherState.error}
+            locationNotice={weatherState.locationNotice}
+            needsLocationSettings={weatherState.needsLocationSettings}
+            isOfflineCache={weatherState.isOfflineCache}
+            onSelectProvince={(province) => void weatherState.selectProvince(province)}
+            onUsePreciseLocation={() => void weatherState.usePreciseLocation()}
+            onUseDefaultLocation={() => void weatherState.useWindowsDefaultLocation()}
+            onOpenLocationSettings={() => void weatherState.openLocationSettings()}
+          />
 
           {/* PHẦN DƯỚI: 2 Cột Tin Tức (solo: cả 2 cột cho tài khoản hiện tại; family: Cột Trái cho T — Cột Phải cho L) */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
