@@ -25,6 +25,7 @@ import {
   getActiveAuthSessionSync,
 } from '../data/db';
 import { DEFAULT_FAMILY_ID } from '../core/auth';
+import ModalShell from './shared/ModalShell';
 
 interface MasterTuViChatModalProps {
   isOpen: boolean;
@@ -167,14 +168,13 @@ const MasterTuViChatModal: React.FC<MasterTuViChatModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md"
-      onClick={onClose}
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      maxWidthClass="max-w-4xl"
+      backdropClassName="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md"
+      panelClassName="bg-slate-900 border border-amber-500/45 rounded-2xl shadow-2xl h-[88vh] flex flex-col overflow-hidden"
     >
-      <div
-        className="w-full max-w-4xl bg-slate-900 border border-amber-500/45 rounded-2xl shadow-2xl h-[88vh] flex flex-col overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Header Đại Sư Tử Vi AI */}
         <div className="px-6 py-3.5 border-b border-slate-700/70 bg-gradient-to-r from-slate-900 via-amber-950/35 to-slate-900 flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
@@ -319,8 +319,7 @@ const MasterTuViChatModal: React.FC<MasterTuViChatModalProps> = ({
             </button>
           </form>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 };
 

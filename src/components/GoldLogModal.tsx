@@ -3,6 +3,7 @@ import { X, Coins, TrendingUp, TrendingDown } from 'lucide-react';
 import type { GoldLogEntry } from '../core/types';
 import { DEFAULT_GOLD_BRANDS } from '../core/expense_engine';
 import { getLunarDateInfo } from '../core/calendar_engine';
+import ModalShell from './shared/ModalShell';
 
 interface GoldLogModalProps {
   isOpen: boolean;
@@ -89,14 +90,13 @@ export const GoldLogModal: React.FC<GoldLogModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
-      onClick={onClose}
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      busy={isSaving}
+      maxWidthClass="max-w-md"
+      panelClassName="rounded-2xl bg-slate-900 border border-amber-500/40 shadow-2xl overflow-hidden"
     >
-      <div
-        className="w-full max-w-md rounded-2xl bg-slate-900 border border-amber-500/40 shadow-2xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 bg-gradient-to-r from-amber-950/60 via-slate-950 to-slate-950 border-b border-slate-800">
           <div className="flex items-center gap-2.5">
@@ -267,8 +267,7 @@ export const GoldLogModal: React.FC<GoldLogModalProps> = ({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 };
 

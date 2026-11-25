@@ -11,6 +11,7 @@ import {
 import { getLunarDateInfo } from '../core/calendar_engine';
 import { getMorningBriefing } from '../data/morning_news';
 import profilesData from '../data/profiles.json';
+import ModalShell from './shared/ModalShell';
 
 interface TransactionModalProps {
   isOpen: boolean;
@@ -174,14 +175,13 @@ const TransactionModal: React.FC<TransactionModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
-      onClick={onClose}
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      busy={saving}
+      maxWidthClass="max-w-md"
+      panelClassName="rounded-2xl bg-slate-900 border border-slate-700/80 shadow-2xl overflow-hidden"
     >
-      <div
-        className="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700/80 shadow-2xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 bg-slate-950/60 border-b border-slate-800">
           <div className="flex items-center gap-2.5">
@@ -440,8 +440,7 @@ const TransactionModal: React.FC<TransactionModalProps> = ({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 };
 

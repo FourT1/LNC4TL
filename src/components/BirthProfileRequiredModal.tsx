@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { X, Sparkles, AlertCircle, CheckCircle2 } from 'lucide-react';
 import type { FamilyMember } from '../core/types';
-import { BIRTH_HOUR_OPTIONS, validateSolarBirthDate } from '../core/auth';
+import { validateSolarBirthDate } from '../core/auth';
 import { upsertFamilyMemberInDb } from '../data/db';
+import ModalShell from './shared/ModalShell';
+import BirthProfileFields from './shared/BirthProfileFields';
 
 interface BirthProfileRequiredModalProps {
   isOpen: boolean;
@@ -43,15 +45,6 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
     setErrorMsg(null);
   }, [isOpen, targetMember]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !busy) onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, busy, onClose]);
-
   if (!isOpen || !targetMember) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -90,16 +83,13 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
-      onClick={() => {
-        if (!busy) onClose();
-      }}
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      busy={busy}
+      maxWidthClass="max-w-md"
+      panelClassName="rounded-2xl bg-slate-900 border border-amber-500/40 shadow-2xl overflow-hidden animate-palette-in"
     >
-      <div
-        className="w-full max-w-md rounded-2xl bg-slate-900 border border-amber-500/40 shadow-2xl overflow-hidden animate-palette-in"
-        onClick={(e) => e.stopPropagation()}
-      >
         <div className="px-5 py-4 bg-gradient-to-r from-amber-950/55 via-slate-900 to-rose-950/35 border-b border-slate-800 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-300 shrink-0">
@@ -149,49 +139,17 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs text-slate-300 mb-1">
-                Ngày sinh Dương lịch *
-              </label>
-              <input
-                type="text"
-                value={solarBirthDate}
-                onChange={(e) => setSolarBirthDate(e.target.value)}
-                placeholder="dd/mm/yyyy"
-                className="input-field text-sm num-tabular"
-                autoFocus
-                required
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs text-slate-300 mb-1">Giới tính</label>
-              <select
-                value={gender}
-                onChange={(e) => setGender(e.target.value as '男' | '女')}
-                className="input-field text-xs py-2.5"
-              >
-                <option value="男">Nam (男)</option>
-                <option value="女">Nữ (女)</option>
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs text-slate-300 mb-1">Giờ sinh Âm lịch</label>
-            <select
-              value={birthTimeIndex}
-              onChange={(e) => setBirthTimeIndex(Number(e.target.value))}
-              className="input-field text-xs py-2.5"
-            >
-              {BIRTH_HOUR_OPTIONS.map((h) => (
-                <option key={h.index} value={h.index}>
-                  {h.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          <BirthProfileFields
+            birthDate={solarBirthDate}
+            onBirthDateChange={setSolarBirthDate}
+            birthTimeIndex={birthTimeIndex}
+            onBirthTimeIndexChange={setBirthTimeIndex}
+            gender={gender}
+            onGenderChange={setGender}
+            requiredBirthDate
+            autoFocusBirthDate
+            layout="stacked"
+          />
 
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
             <button
@@ -212,8 +170,7 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 };
 
