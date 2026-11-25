@@ -8,6 +8,7 @@ import type {
   PersonProfile,
 } from '../core/types';
 import { getNatalChart, getDailyHoroscope } from '../core/tuvi_engine';
+import { formatIsoDate } from '../core/date_utils';
 import PalaceCard from '../components/PalaceCard';
 import MasterTuViChatModal from '../components/MasterTuViChatModal';
 import profiles from '../data/profiles.json';
@@ -41,13 +42,6 @@ const palaceGridPositions: { row: number; col: number }[] = [
   { row: 3, col: 2 }, // P11
   { row: 3, col: 1 }, // P12
 ];
-
-const formatDate = (d: Date): string => {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-};
 
 type OverlayMode = 'natal' | 'daily';
 
@@ -180,7 +174,7 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
         </div>
         {overlayMode === 'daily' && horoscope && (
           <div className="mt-2.5 pt-2 border-t border-slate-700/40 text-center">
-            <p className="text-xs text-sky-400 num-tabular">Lưu Nhật: {formatDate(overlayDate)}</p>
+            <p className="text-xs text-sky-400 num-tabular">Lưu Nhật: {formatIsoDate(overlayDate)}</p>
           </div>
         )}
         <button
@@ -438,7 +432,7 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
           {overlayMode === 'daily' && (
             <input
               type="date"
-              value={formatDate(overlayDate)}
+              value={formatIsoDate(overlayDate)}
               onChange={(e) => setOverlayDate(new Date(e.target.value + 'T00:00:00'))}
               className="input-field w-auto text-xs py-1.5 px-2.5 num-tabular"
             />

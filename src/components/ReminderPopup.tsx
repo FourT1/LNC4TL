@@ -5,6 +5,7 @@ import { openExternalUrl } from '../data/db';
 import type { AccountSpaceMode } from '../core/types';
 import type { UpcomingHoliday } from '../core/calendar_engine';
 import { getLunarDateInfo } from '../core/calendar_engine';
+import { formatDMY, formatDaysLeft } from '../core/date_utils';
 import { getMorningBriefing, fetchLiveNews, getCachedLiveNews, type LiveNewsData } from '../data/morning_news';
 import profilesData from '../data/profiles.json';
 
@@ -18,17 +19,6 @@ interface ReminderPopupProps {
   selfName?: string;
   selfAvatar?: string;
 }
-
-const formatDisplayDate = (dateStr: string): string => {
-  const [y, m, d] = dateStr.split('-');
-  return `${d}/${m}/${y}`;
-};
-
-const formatDaysLeft = (daysLeft: number): string => {
-  if (daysLeft === 0) return 'Hôm nay 🎉';
-  if (daysLeft === 1) return 'Ngày mai';
-  return `Còn ${daysLeft} ngày`;
-};
 
 const ReminderPopup: React.FC<ReminderPopupProps> = ({
   isOpen,
@@ -176,7 +166,7 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
                           💖 {item.event.title}
                         </p>
                         <p className="text-xs text-amber-300/90 mt-0.5">
-                          📅 {formatDisplayDate(item.date)}
+                          📅 {formatDMY(item.date)}
                           {item.event.isRecurring ? ' • 🔁 Hằng năm' : ''}
                         </p>
                       </div>
@@ -208,7 +198,7 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
                           🪷 {h.name}
                         </p>
                         <p className="text-xs text-purple-300/80 mt-0.5">
-                          📅 {formatDisplayDate(h.date)} ({h.lunarLabel})
+                          📅 {formatDMY(h.date)} ({h.lunarLabel})
                         </p>
                       </div>
                       <span

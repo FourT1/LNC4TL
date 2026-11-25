@@ -5,6 +5,7 @@
 
 import { Solar, Lunar } from 'lunar-typescript';
 import type { LunarDateInfo } from './types';
+import { formatDMY, dmyToIso } from './date_utils';
 
 // ---------------------------------------------------------------------------
 // Hán-Việt Dictionaries
@@ -243,22 +244,7 @@ function translateGanZhi(ganZhi: string): string {
 // Helper: Vietnamese day of week
 // ---------------------------------------------------------------------------
 
-/** Định dạng hiển thị dd/mm/yyyy từ Date hoặc chuỗi 'YYYY-M-D' / 'dd/mm/yyyy' */
-export function formatDMY(input: Date | string): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  if (input instanceof Date) {
-    return `${pad(input.getDate())}/${pad(input.getMonth() + 1)}/${input.getFullYear()}`;
-  }
-  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(input);
-  if (iso) return `${pad(+iso[3])}/${pad(+iso[2])}/${iso[1]}`;
-  return input;
-}
-
-/** Chuyển 'dd/mm/yyyy' → 'YYYY-M-D' (định dạng iztro). Chuỗi ISO giữ nguyên. */
-export function dmyToIso(input: string): string {
-  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(input.trim());
-  return m ? `${m[3]}-${+m[2]}-${+m[1]}` : input;
-}
+export { formatDMY, dmyToIso };
 
 /** Trả về tên thứ tiếng Việt cho Date */
 export function getDayOfWeekViet(date: Date): string {

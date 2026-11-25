@@ -15,7 +15,8 @@ import {
   filterByPeople,
   defaultEntryPerson,
 } from '../core/people';
-import { getLunarDateInfo, formatDMY } from '../core/calendar_engine';
+import { getLunarDateInfo } from '../core/calendar_engine';
+import { formatDMY, formatIsoDate } from '../core/date_utils';
 import { getDailyHoroscope } from '../core/tuvi_engine';
 import { scoreDayForCouple } from '../core/trach_cat_engine';
 import { getEventsByDate, getJournalsByDate, addJournal } from '../data/db';
@@ -30,14 +31,6 @@ interface Tab1Props {
   embedded?: boolean;
   isSoloAccount?: boolean;
 }
-
-/** Format Date to YYYY-MM-DD */
-const formatDate = (d: Date): string => {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-};
 
 const formatDateVN = (d: Date): string => {
   const days = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
@@ -80,7 +73,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
 
-  const dateStr = formatDate(currentDate);
+  const dateStr = formatIsoDate(currentDate);
   const showT = isSoloAccount || selectedPeople.includes('T');
   const showL = !isSoloAccount && selectedPeople.includes('L');
   const both = !isSoloAccount && isBoth(selectedPeople);
@@ -135,7 +128,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
     onDateChange?.(now);
   };
 
-  const isViewingToday = formatDate(currentDate) === formatDate(new Date());
+  const isViewingToday = formatIsoDate(currentDate) === formatIsoDate(new Date());
 
   const handleJournalSave = async (data: Partial<JournalEntry>): Promise<void> => {
     try {
