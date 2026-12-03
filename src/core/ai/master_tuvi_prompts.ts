@@ -18,14 +18,19 @@ import { getNatalChart } from '../tuvi_engine';
 import { getFamilyMembers } from '../../data/profile_store';
 import { getAiGatewayConfig } from './gateway_config';
 import { callWithAutoFailover } from './gateway_transport';
+import { getBirthAstroMeta } from './tuvi_birth_meta';
 import {
+  buildDynamicBirthTimeContext,
+  buildDynamicPalaceAnalysisContext,
   buildDynamicTimeContext,
   buildEnrichedNatalSupplement,
+  findMentionedStarsOnChart,
   formatImportantAdjectiveStars,
 } from './tuvi_context_engine';
-import { selectKnowledgeSnippets } from './tuvi_knowledge_base';
+import { getOverviewKnowledgeSnippet, selectKnowledgeSnippets } from './tuvi_knowledge_base';
 
-const FAMILY_CTX_STORAGE_KEY = 'lnc4tl:master_family_ctx_v1';
+const FAMILY_CTX_STORAGE_KEY = 'lnc4tl:master_family_ctx_v2';
+const LEGACY_FAMILY_CTX_STORAGE_KEY = 'lnc4tl:master_family_ctx_v1';
 const MASTER_MODERATION_STORAGE_KEY = 'lnc4tl:master_moderation_v2';
 const LEGACY_MODERATION_STORAGE_KEY = 'lnc4tl:master_moderation_v1';
 const ABUSE_TAG_REGEX = /^\s*\[\[ABUSE_WARNING\]\]\s*/i;
@@ -149,6 +154,7 @@ export function buildFamilyMembersContext(currentProfile: PersonProfile): string
   if (memHit !== undefined) return memHit;
 
   try {
+    localStorage.removeItem(LEGACY_FAMILY_CTX_STORAGE_KEY);
     const rawCached = localStorage.getItem(FAMILY_CTX_STORAGE_KEY);
     if (rawCached) {
       const parsed = JSON.parse(rawCached) as { fingerprint?: string; text?: string };
@@ -164,18 +170,22 @@ export function buildFamilyMembersContext(currentProfile: PersonProfile): string
   const blocks: string[] = [];
   for (const m of others) {
     try {
-      const memberChart = getNatalChart({
+      const memberProfile: PersonProfile = {
         id: (m.slotKey === 'L' ? 'L' : 'T') as PersonId,
         name: m.name,
         gender: m.gender,
         solarBirthDate: m.solarBirthDate,
         birthTimeIndex: m.birthTimeIndex,
         avatar: m.avatar,
-      });
+      };
+      const memberChart = getNatalChart(memberProfile);
+      const mMeta = getBirthAstroMeta(memberProfile, memberChart.fiveElement);
       blocks.push(
         [
-          `• ${m.name} (${m.role || 'Thành viên'}, ${m.gender === '男' ? 'Nam' : 'Nữ'}) — Sinh DL: ${memberChart.solarDate} (ÂL: ${memberChart.lunarDate}, Giờ chỉ số: ${m.birthTimeIndex})`,
-          `  - ${memberChart.fiveElement} | Mệnh chủ: ${memberChart.soul} | Thân chủ: ${memberChart.body}`,
+          `• ${m.name} (${m.role || 'Thành viên'}, ${mMeta.yinYangGender}) — Sinh DL: ${memberChart.solarDate} (ÂL: ${memberChart.lunarDate}, ${mMeta.birthHourLabel})`,
+          `  - Năm sinh: ${mMeta.yearCanChi || '?'} — Bản mệnh (Nạp âm): ${
+            mMeta.naYinName ? `${mMeta.naYinName} (Hành ${mMeta.naYinElement})` : 'Chưa rõ'
+          } | Cục: ${memberChart.fiveElement} (${mMeta.menhCucRelation}) | Mệnh chủ: ${memberChart.soul} | Thân chủ: ${memberChart.body}`,
           `  - ${formatKeyPalaceSummary(memberChart, ['mệnh'], 'Mệnh')}`,
           `  - ${formatKeyPalaceSummary(memberChart, ['quan'], 'Quan Lộc')}`,
           `  - ${formatKeyPalaceSummary(memberChart, ['tài'], 'Tài Bạch')}`,
@@ -213,12 +223,20 @@ function formatPalaceLine(p: PalaceData): string {
     .join(', ');
   const minors = p.minorStars
     .map((s) => `${s.name}${s.mutagen ? `[Hóa ${s.mutagen}]` : ''}`)
-    .slice(0, 8)
     .join(', ');
   const adj = formatImportantAdjectiveStars(p);
-  return `- Cung ${p.name} (${p.ganZhi}${p.decadalAge ? `, Đại vận: ${p.decadalAge}` : ''}): Chính tinh [${
-    majors || 'Vô Chính Diệu'
-  }] | Phụ tinh [${minors || 'Không'}]${adj ? ` | Tạp diệu [${adj}]` : ''}`;
+  const rings = [
+    p.changsheng12 ? `Tràng Sinh: ${p.changsheng12}` : '',
+    p.boshi12 ? `Bác Sĩ: ${p.boshi12}` : '',
+    p.suiqian12 ? `Thái Tuế: ${p.suiqian12}` : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
+  return `- Cung ${p.name}${p.isBodyPalace ? ' [CUNG THÂN]' : ''} (Can Chi cung: ${p.ganZhi}${
+    p.decadalAge ? `, Đại vận: ${p.decadalAge}` : ''
+  }): Chính tinh [${majors || 'Vô Chính Diệu'}] | Phụ tinh [${minors || 'Không'}]${
+    adj ? ` | Tạp diệu [${adj}]` : ''
+  }${rings ? ` | Vòng [${rings}]` : ''}`;
 }
 
 /**
@@ -250,13 +268,48 @@ export function buildFullAstroContext(
 
   const enrichedNatal = buildEnrichedNatalSupplement(profile, chart, selectedDate);
   const familyCtx = buildFamilyMembersContext(profile);
+  const bodyPalace = chart.palaces.find((p) => p.isBodyPalace);
+  const birthMeta = getBirthAstroMeta(profile, chart.fiveElement);
+
+  // Tổng hợp 1 dòng Tứ Hóa Sinh Niên theo thứ tự Lộc - Quyền - Khoa - Kỵ
+  const mutagenOrder = ['Lộc', 'Quyền', 'Khoa', 'Kỵ'];
+  const natalMutagens: Array<{ kind: string; text: string }> = [];
+  for (const p of chart.palaces) {
+    for (const s of [...p.majorStars, ...p.minorStars]) {
+      if (s.mutagen) {
+        natalMutagens.push({
+          kind: s.mutagen,
+          text: `Hóa ${s.mutagen}: ${s.name} tại ${p.name}`,
+        });
+      }
+    }
+  }
+  natalMutagens.sort(
+    (a, b) => mutagenOrder.indexOf(a.kind) - mutagenOrder.indexOf(b.kind)
+  );
+  const natalMutagensText = natalMutagens.map((m) => m.text).join(' | ');
 
   return [
     `=== HỒ SƠ ĐƯƠNG SỐ & LÁ SỐ TỬ VI ĐẨU SỐ ===`,
-    `• Đương số: ${profile.name} (${profile.gender === '男' ? 'Nam mệnh / Dương Nam - Âm Nam' : 'Nữ mệnh / Dương Nữ - Âm Nữ'})`,
-    `• Ngày sinh Dương lịch: ${chart.solarDate} (Giờ sinh chỉ số: ${profile.birthTimeIndex})`,
-    `• Ngày sinh Âm lịch: ${chart.lunarDate}`,
-    `• Mệnh chủ: ${chart.soul} | Thân chủ: ${chart.body} | Ngũ hành cục: ${chart.fiveElement}`,
+    `• Đương số: ${profile.name} (${birthMeta.yinYangGender})`,
+    `• Ngày sinh Dương lịch: ${chart.solarDate} (${birthMeta.birthHourLabel})`,
+    `• Ngày sinh Âm lịch: ${chart.lunarDate}${
+      birthMeta.yearCanChi ? ` (Năm ${birthMeta.yearCanChi})` : ''
+    }`,
+    birthMeta.naYinName
+      ? `• Bản mệnh (Nạp âm năm sinh ${birthMeta.yearCanChi}): ${birthMeta.naYinName} (Hành ${birthMeta.naYinElement})`
+      : '',
+    `• Ngũ hành Cục: ${chart.fiveElement} | Quan hệ Mệnh–Cục: ${birthMeta.menhCucRelation}${
+      birthMeta.yearCanChi
+        ? ` (Lưu ý: Bản mệnh tính theo Nạp âm năm sinh ${birthMeta.yearCanChi}, KHÔNG tính theo Can Chi của cung Mệnh)`
+        : ''
+    }`,
+    `• Mệnh chủ: ${chart.soul} | Thân chủ: ${chart.body}${
+      bodyPalace
+        ? ` | Cung Thân (Hậu vận): ${bodyPalace.name} (Can Chi cung: ${bodyPalace.ganZhi})`
+        : ''
+    }`,
+    natalMutagensText ? `• Tứ Hóa Sinh Niên: ${natalMutagensText}` : '',
     ``,
     `=== CHI TIẾT 12 CUNG TRÊN TINH BÀN ===`,
     palacesText,
@@ -316,9 +369,11 @@ export async function autoGenerateMasterChartReading(params: {
       selectedDate.getDate()
     );
     const astroCtx = buildFullAstroContext(profile, chart, horoscope, lunarInfo, dateStr, selectedDate);
+    const overviewKnowledge = getOverviewKnowledgeSnippet();
 
     const autoPrompt = [
       astroCtx,
+      ...(overviewKnowledge ? [``, overviewKnowledge] : []),
       ``,
       `=== YÊU CẦU BẤM ĐỘN TỰ ĐỘNG ===`,
       `Hãy chủ động luận giải tổng quan lá số của đương số ${profile.name} kết hợp Nhật Vận ngày ${dateStr} (${lunarInfo.dayCanChi}) theo đúng bố cục 3 phần tinh gọn, dễ đọc bằng ngôn ngữ đời thường:`,
@@ -443,6 +498,8 @@ export async function sendChatToMasterAi(params: {
   }
 
   const astroCtx = buildFullAstroContext(profile, chart, horoscope, lunarInfo, dateStr, selectedDate);
+  const mentionedStarsCtx = findMentionedStarsOnChart(chart, question);
+  const palaceAnalysisCtx = buildDynamicPalaceAnalysisContext(chart, question, recentUserTexts);
   const dynamicTimeCtx = buildDynamicTimeContext(
     profile,
     chart,
@@ -450,6 +507,7 @@ export async function sendChatToMasterAi(params: {
     selectedDate,
     recentUserTexts
   );
+  const birthTimeCtx = buildDynamicBirthTimeContext(profile, question, recentUserTexts);
   const knowledgeCtx = selectKnowledgeSnippets(question, recentUserTexts);
   const summaryBlock =
     priorSummary && priorSummary.trim()
@@ -459,7 +517,10 @@ export async function sendChatToMasterAi(params: {
   const systemParts = [
     getAiGatewayConfig().systemPersona,
     astroCtx,
+    mentionedStarsCtx,
+    palaceAnalysisCtx,
     dynamicTimeCtx,
+    birthTimeCtx,
     knowledgeCtx,
   ].filter((p) => Boolean(p && p.trim()));
 

@@ -96,6 +96,14 @@ const PalaceCard: React.FC<PalaceCardProps> = ({
         >
           {palace.name}
         </span>
+        {palace.isBodyPalace && (
+          <span
+            className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/50 flex-shrink-0"
+            title="Cung Thân (chủ hậu vận)"
+          >
+            THÂN
+          </span>
+        )}
         <span className="text-xs text-slate-500 flex-shrink-0">{palace.ganZhi}</span>
       </div>
 

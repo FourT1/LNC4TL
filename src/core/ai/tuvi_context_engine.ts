@@ -5,32 +5,49 @@
 // ============================================================================
 
 import type { NatalChart, PalaceData, PersonProfile } from '../types';
-import { getDailyHoroscope, getHoroscopeForDate } from '../tuvi_engine';
+import { getLunarDateInfo } from '../calendar_engine';
+import { canonicalStarKey, getDailyHoroscope, getHoroscopeForDate } from '../tuvi_engine';
+import {
+  analyzePalaceRelations,
+  computePhiHoaFromPalace,
+  detectStarFormations,
+  findPalaceIndexByQuery,
+  rotatePalacesTaiChi,
+} from '../tuvi_palace_analysis';
+import {
+  formatTimingOverlapSummary,
+  getSolarMonthLunarSpan,
+  getYearlyExtendedStars,
+  resolveLunarMonthToSolarMidDate,
+} from '../tuvi_timing';
+import { formatBirthTimeRectificationContext } from '../tuvi_birth_time';
 
 const MUTAGEN_ORDER = ['Lộc', 'Quyền', 'Khoa', 'Kỵ'];
 
-/** Danh sách tạp diệu có giá trị luận giải cao (lọc gọn để không loãng token) */
-const IMPORTANT_ADJECTIVE_STARS = new Set([
-  'Hồng Loan',
-  'Đào Hoa',
-  'Thiên Hỉ',
-  'Cô Thần',
-  'Quả Tú',
-  'Thiên Hình',
-  'Thiên Riêu',
-  'Thiên Y',
-  'Thiên Mã',
-  'Thiên Đức',
-  'Nguyệt Đức',
-  'Thiên Quan',
-  'Thiên Phúc',
-  'Thiên Không',
-  'Phá Toái',
-  'Tang Môn',
-  'Bạch Hổ',
-  'Thiên Khốc',
-  'Thiên Hư',
-]);
+/** Danh sách tạp diệu có giá trị luận giải cao (dùng canonicalStarKey để khớp chuẩn chính tả) */
+const IMPORTANT_ADJECTIVE_STAR_KEYS = new Set(
+  [
+    'Hồng Loan',
+    'Đào Hoa',
+    'Thiên Hỉ',
+    'Cô Thần',
+    'Quả Tú',
+    'Thiên Hình',
+    'Thiên Riêu',
+    'Thiên Y',
+    'Thiên Mã',
+    'Thiên Đức',
+    'Nguyệt Đức',
+    'Thiên Quan',
+    'Thiên Phúc',
+    'Thiên Không',
+    'Phá Toái',
+    'Tang Môn',
+    'Bạch Hổ',
+    'Thiên Khốc',
+    'Thiên Hư',
+  ].map(canonicalStarKey)
+);
 
 /** Cache kết quả tính Lưu Niên / Lưu Nguyệt theo năm để tránh gọi iztro lặp lại */
 const dynamicYearCache = new Map<string, string>();
@@ -50,8 +67,40 @@ export function formatImportantAdjectiveStars(palace: PalaceData): string {
   if (!Array.isArray(palace.adjectiveStars) || palace.adjectiveStars.length === 0) return '';
   const picked = palace.adjectiveStars
     .map((s) => s.name)
-    .filter((name) => IMPORTANT_ADJECTIVE_STARS.has(name));
+    .filter((name) => IMPORTANT_ADJECTIVE_STAR_KEYS.has(canonicalStarKey(name)));
   return picked.slice(0, 6).join(', ');
+}
+
+/**
+ * Nếu người dùng hỏi đích danh một sao cụ thể (kể cả tạp diệu ngoài danh sách ưu tiên),
+ * tìm và trả về vị trí chính xác trên 12 cung để AI không bao giờ bỏ sót.
+ */
+export function findMentionedStarsOnChart(chart: NatalChart, question: string): string {
+  const normQ = normalizeViText(question);
+  if (!normQ) return '';
+
+  const foundLines: string[] = [];
+  const seen = new Set<string>();
+
+  for (const p of chart.palaces) {
+    const allStars = [...p.majorStars, ...p.minorStars, ...p.adjectiveStars];
+    for (const s of allStars) {
+      const name = (s.name || '').trim();
+      const normName = normalizeViText(name);
+      if (normName.length < 4 || seen.has(normName)) continue;
+      if (normQ.includes(normName)) {
+        seen.add(normName);
+        foundLines.push(
+          `  • Sao "${name}" đang đóng tại cung ${p.name} (Can Chi cung: ${p.ganZhi})${
+            s.brightness ? ` (${s.brightness})` : ''
+          }${s.mutagen ? ` [Hóa ${s.mutagen}]` : ''}`
+        );
+      }
+    }
+  }
+
+  if (foundLines.length === 0) return '';
+  return [`=== VỊ TRÍ SAO ĐƯỢC HỎI TRÊN LÁ SỐ ===`, ...foundLines.slice(0, 6)].join('\n');
 }
 
 function getBirthYear(profile: PersonProfile): number {
@@ -90,23 +139,21 @@ function summarizeYearHoroscope(
     const horo = getDailyHoroscope(profile, midYearDate);
     const rawHoro = getHoroscopeForDate(profile, midYearDate, profile.birthTimeIndex);
     const yearlyPalace = chart.palaces[horo.yearly.soulPalaceIndex];
+    const agePalace =
+      horo.age && typeof horo.age.soulPalaceIndex === 'number'
+        ? chart.palaces[horo.age.soulPalaceIndex]
+        : undefined;
 
     const yearlyMutagens: string[] = [];
-    const yearlyKeyStars: string[] = [];
     for (const ov of horo.yearly.palaceOverlays) {
       const pName = chart.palaces[ov.palaceIndex]?.name || `Cung #${ov.palaceIndex + 1}`;
       for (const mu of ov.mutagens) {
         yearlyMutagens.push(`${mu} (cung ${pName})`);
       }
-      for (const st of ov.stars) {
-        if (
-          /(Lộc Tồn|Thiên Mã|Kình Dương|Đà La|Thái Tuế|Tang Môn|Bạch Hổ|Hóa)/.test(st.name) &&
-          yearlyKeyStars.length < 8
-        ) {
-          yearlyKeyStars.push(`${st.name} (cung ${pName})`);
-        }
-      }
     }
+    const yearlyKeyStars = getYearlyExtendedStars(profile, chart, targetYear)
+      .slice(0, 12)
+      .map((st) => `${st.name} (cung ${st.palaceName})`);
 
     // Tứ Hóa Đại Vận của năm targetYear (nếu iztro trả về)
     let decadalMutagenText = '';
@@ -128,16 +175,20 @@ function summarizeYearHoroscope(
           }`
         : '',
       yearlyPalace
-        ? `  - Lưu Niên: Tiểu hạn/Lưu Mệnh tại cung ${yearlyPalace.name} (${yearlyPalace.ganZhi})`
+        ? `  - Lưu Niên (Thái Tuế): Cung ${yearlyPalace.name} (${yearlyPalace.ganZhi})`
+        : '',
+      agePalace
+        ? `  - Tiểu vận (${nominalAge} tuổi): Cung ${agePalace.name} (${agePalace.ganZhi})`
         : '',
       yearlyMutagens.length > 0 ? `  - Lưu Tứ Hóa năm ${targetYear}: ${yearlyMutagens.join('; ')}` : '',
       yearlyKeyStars.length > 0 ? `  - Sao Lưu Niên nổi bật: ${yearlyKeyStars.join(', ')}` : ''
     );
 
     if (includeMonthly) {
-      lines.push(`  - Chi tiết Lưu Nguyệt 12 tháng Dương lịch năm ${targetYear}:`);
+      lines.push(`  - Chi tiết Lưu Nguyệt 12 tháng Dương lịch năm ${targetYear} (kèm tháng Âm lịch tương ứng):`);
       for (let month = 1; month <= 12; month++) {
         const mHoro = getDailyHoroscope(profile, `${targetYear}-${month}-15`);
+        const lunarSpan = getSolarMonthLunarSpan(targetYear, month);
         const mPalace = chart.palaces[mHoro.monthly.soulPalaceIndex];
         const mMutagens: string[] = [];
         for (const ov of mHoro.monthly.palaceOverlays) {
@@ -147,7 +198,7 @@ function summarizeYearHoroscope(
           }
         }
         lines.push(
-          `    + Tháng ${month}/${targetYear}: Cung ${mPalace?.name || '?'} (${mPalace?.ganZhi || ''})${
+          `    + Tháng ${month}/${targetYear} DL (${lunarSpan}): Cung ${mPalace?.name || '?'} (${mPalace?.ganZhi || ''})${
             mMutagens.length > 0 ? ` | Lưu Tứ Hóa: ${mMutagens.join(', ')}` : ''
           }`
         );
@@ -179,16 +230,29 @@ export function buildEnrichedNatalSupplement(
   const birthYear = getBirthYear(profile);
   const nominalAge = currentYear - birthYear + 1;
 
-  // Tam hợp & Đối cung của cung Mệnh
+  // Tam hợp & Đối cung của các cung trọng yếu (Mệnh, Quan Lộc, Tài Bạch, Phu Thê)
   const menhIdx = chart.palaces.findIndex((p) => p.name.toLowerCase().includes('mệnh'));
   const tamHopText =
     menhIdx >= 0
       ? `Tam hợp Mệnh: [${chart.palaces[menhIdx]?.name}, ${
           chart.palaces[(menhIdx + 4) % 12]?.name
-        }, ${chart.palaces[(menhIdx + 8) % 12]?.name}] | Xung chiếu: [${
-          chart.palaces[(menhIdx + 6) % 12]?.name
-        }]`
+        }, ${chart.palaces[(menhIdx + 8) % 12]?.name}]`
       : '';
+  const oppositePairs: string[] = [];
+  for (const [label, kw] of [
+    ['Mệnh', 'mệnh'],
+    ['Quan Lộc', 'quan'],
+    ['Tài Bạch', 'tài'],
+    ['Phu Thê', 'phu thê'],
+  ] as const) {
+    const idx = chart.palaces.findIndex((p) => p.name.toLowerCase().includes(kw));
+    if (idx >= 0) {
+      const opp = chart.palaces[(idx + 6) % 12];
+      if (opp) oppositePairs.push(`${label} ↔ ${opp.name}`);
+    }
+  }
+  const oppositeText =
+    oppositePairs.length > 0 ? `Đối cung (Xung chiếu): ${oppositePairs.join(' | ')}` : '';
 
   // Xác định Đại Vận kế tiếp
   const nextDecadalAge = nominalAge + 10;
@@ -200,10 +264,17 @@ export function buildEnrichedNatalSupplement(
   });
 
   const currentYearSummary = summarizeYearHoroscope(profile, chart, currentYear, false);
+  const formations = detectStarFormations(chart);
+  const formationLine =
+    formations.length > 0
+      ? `• Cách cục nổi bật trên lá số:\n${formations.map((f) => `  - ${f.summary}`).join('\n')}`
+      : '';
 
   return [
     `=== ĐẠI VẬN & LƯU NIÊN HIỆN TẠI (${currentYear}) ===`,
     tamHopText ? `• ${tamHopText}` : '',
+    oppositeText ? `• ${oppositeText}` : '',
+    formationLine,
     currentYearSummary,
     nextDecadalPalace
       ? `• Đại Vận kế tiếp: Cung ${nextDecadalPalace.name} (${nextDecadalPalace.ganZhi}, tuổi ${nextDecadalPalace.decadalAge})`
@@ -211,6 +282,106 @@ export function buildEnrichedNatalSupplement(
   ]
     .filter(Boolean)
     .join('\n');
+}
+
+/**
+ * Lớp 2B (Đợt 3): Tự động bơm Quan hệ cung (Tam Phương Tứ Chính, Giáp cung, Nhị hợp),
+ * Phi cung Tứ Hóa / Tự Hóa và Lập Thái Cực khi người dùng hỏi tới cung chức năng hoặc kỹ thuật liên quan.
+ */
+export function buildDynamicPalaceAnalysisContext(
+  chart: NatalChart,
+  question: string,
+  contextTexts: string[] = []
+): string {
+  const normQ = normalizeViText(question);
+  const normCtx = normalizeViText([question, ...contextTexts.slice(0, 2)].join(' '));
+  if (!normQ) return '';
+
+  const asksTechnique =
+    /(phi hoa|phi cung|tu hoa|ly tam|huong tam|giap cung|nhi hop|tam phuong|tu chinh|xung chieu|lap thai cuc|chuyen cung)/.test(
+      normQ
+    );
+  const asksTaiChi =
+    /(lap thai cuc|chuyen cung|phu the lam menh|menh tam thoi)/.test(normCtx);
+
+  let targetIndices = findPalaceIndexByQuery(chart, question);
+  if (targetIndices.length === 0 && (asksTechnique || asksTaiChi)) {
+    // Nếu hỏi chung về Phi Hóa / Tự Hóa mà không nêu tên cung → lấy cung Mệnh; nếu hỏi Lập Thái Cực → ưu tiên Phu Thê nếu có nhắc vợ/chồng
+    const prefersPhuThe = asksTaiChi && /(vo|chong|phu the|hon nhan)/.test(normCtx);
+    const defaultIdx = chart.palaces.findIndex((p) =>
+      normalizeViText(p.name).includes(prefersPhuThe ? 'phu the' : 'menh')
+    );
+    if (defaultIdx >= 0) targetIndices = [defaultIdx];
+  }
+
+  if (!asksTechnique && !asksTaiChi && targetIndices.length === 0) {
+    return '';
+  }
+
+  const lines: string[] = [];
+
+  for (const idx of targetIndices.slice(0, 2)) {
+    const rel = analyzePalaceRelations(chart, idx);
+    if (rel) {
+      lines.push(
+        `• Quan hệ cung ${rel.base.name} (${rel.base.ganZhi}): Tam hợp [${rel.tamHop
+          .map((p) => `${p.name} (${p.ganZhi})`)
+          .join(', ')}] | Xung chiếu [${rel.opposite.name} (${rel.opposite.ganZhi})] | Giáp cung [${rel.flanking
+          .map((p) => p.name)
+          .join(', ')}]${
+          rel.nhiHop ? ` | Nhị hợp [${rel.nhiHop.name} (${rel.nhiHop.ganZhi})]` : ''
+        }`
+      );
+    }
+
+    const phi = computePhiHoaFromPalace(chart, idx);
+    if (phi && phi.paths.length > 0) {
+      const pathText = phi.paths
+        .map((p) => {
+          const tag =
+            p.selfTransform === 'ly_tam'
+              ? ' [Tự Hóa Ly tâm]'
+              : p.selfTransform === 'huong_tam'
+                ? ' [Tự Hóa Hướng tâm]'
+                : '';
+          return `Hóa ${p.mutagen} (${p.starName}) → ${p.targetPalaceName}${tag}`;
+        })
+        .join(' | ');
+      lines.push(`• Phi cung Tứ Hóa từ ${phi.sourcePalace.name} (Can ${phi.stem}): ${pathText}`);
+    }
+  }
+
+  if (asksTaiChi && targetIndices.length > 0) {
+    const baseIdx = targetIndices[0];
+    const basePalace = chart.palaces[baseIdx];
+    const mappings = rotatePalacesTaiChi(chart, baseIdx);
+    const keyTempNames = new Set([
+      'Mệnh',
+      'Quan Lộc',
+      'Tài Bạch',
+      'Thiên Di',
+      'Phúc Đức',
+      'Điền Trạch',
+    ]);
+    const picked = mappings
+      .filter((m) => keyTempNames.has(m.tempName))
+      .map((m) => {
+        const majors =
+          m.originalPalace.majorStars.map((s) => s.name).join(', ') || 'Vô Chính Diệu';
+        return `${m.tempName} tạm thời = ${m.originalPalace.name} gốc [${majors}]`;
+      });
+    if (picked.length > 0) {
+      lines.push(
+        `• Lập Thái Cực lấy cung ${basePalace?.name || '?'} làm Mệnh tạm thời: ${picked.join(' | ')}`
+      );
+    }
+  }
+
+  if (lines.length === 0) return '';
+  return [
+    `=== PHÂN TÍCH QUAN HỆ CUNG, PHI HÓA & THÁI CỰC (ENGINE ĐỢT 3) ===`,
+    ...lines,
+  ].join('\n');
 }
 
 /**
@@ -263,7 +434,82 @@ export function buildDynamicTimeContext(
     );
   const blocks: string[] = [];
 
-  // Chống đẩy mất năm mục tiêu: tách năm hiện tại ra khỏi giới hạn 2 năm động và ưu tiên giữ năm tương lai
+  // Trường hợp 0: Người dùng hỏi ngày cụ thể (dd/mm/yyyy hoặc "ngay d thang m nam yyyy") khác ngày đang mở
+  const specificDateMatch =
+    /\b(\d{1,2})[/\-](\d{1,2})[/\-](19\d{2}|20\d{2}|2100)\b/.exec(combinedNorm) ||
+    /\bngay\s+(\d{1,2})\s+thang\s+(\d{1,2})\s+nam\s+(19\d{2}|20\d{2}|2100)\b/.exec(combinedNorm);
+  if (specificDateMatch) {
+    const qDay = parseInt(specificDateMatch[1], 10);
+    const qMonth = parseInt(specificDateMatch[2], 10);
+    const qYear = parseInt(specificDateMatch[3], 10);
+    const sameAsScreen =
+      qDay === selectedDate.getDate() &&
+      qMonth === selectedDate.getMonth() + 1 &&
+      qYear === currentYear;
+    if (!sameAsScreen && qMonth >= 1 && qMonth <= 12 && qDay >= 1 && qDay <= 31) {
+      try {
+        const qLunar = getLunarDateInfo(qYear, qMonth, qDay);
+        const qHoro = getDailyHoroscope(profile, `${qYear}-${qMonth}-${qDay}`);
+        const dPalace = chart.palaces[qHoro.daily.soulPalaceIndex];
+        const dMutagens: string[] = [];
+        for (const ov of qHoro.daily.palaceOverlays) {
+          const pName = chart.palaces[ov.palaceIndex]?.name || '';
+          for (const mu of ov.mutagens) dMutagens.push(`${mu}@${pName}`);
+        }
+        blocks.push(
+          `• Ngày được hỏi riêng (${String(qDay).padStart(2, '0')}/${String(qMonth).padStart(
+            2,
+            '0'
+          )}/${qYear}): Âm lịch ${qLunar.lunarDayName} ${qLunar.lunarMonthName}, Ngày ${
+            qLunar.dayCanChi
+          } (${qLunar.isHuangDao ? 'Hoàng Đạo' : 'Hắc Đạo'}) | Lưu Nhật tại cung ${
+            dPalace?.name || '?'
+          } (${dPalace?.ganZhi || ''})${
+            dMutagens.length > 0 ? ` | Lưu Tứ Hóa ngày: ${dMutagens.join(', ')}` : ''
+          }`
+        );
+      } catch {
+        // ignore invalid date
+      }
+    }
+  }
+
+  // Trường hợp 0B: Người dùng hỏi đích danh một tháng Âm lịch (VD: "tháng 8 âm năm 2026", "tháng Giêng âm")
+  const lunarMonthMatch =
+    /\bthang\s+(gieng|chap|1[0-2]|[1-9])\s*(nhuan)?\s*(?:am|al|am lich)(?:\s*(?:nam\s*)?(19\d{2}|20\d{2}|2100))?\b/.exec(
+      combinedNorm
+    );
+  if (lunarMonthMatch) {
+    const rawM = lunarMonthMatch[1];
+    const lunarM = rawM === 'gieng' ? 1 : rawM === 'chap' ? 12 : parseInt(rawM, 10);
+    const isLeapReq = Boolean(lunarMonthMatch[2]);
+    const lunarY = lunarMonthMatch[3]
+      ? parseInt(lunarMonthMatch[3], 10)
+      : collectedYears[0] ?? currentYear;
+    const resolved = resolveLunarMonthToSolarMidDate(lunarY, lunarM, isLeapReq);
+    if (resolved) {
+      try {
+        const lHoro = getDailyHoroscope(profile, resolved.iso, profile.birthTimeIndex);
+        const lPalace = chart.palaces[lHoro.monthly.soulPalaceIndex];
+        const lMutagens: string[] = [];
+        for (const ov of lHoro.monthly.palaceOverlays) {
+          const pName = chart.palaces[ov.palaceIndex]?.name || '';
+          for (const mu of ov.mutagens) lMutagens.push(`${mu}@${pName}`);
+        }
+        blocks.push(
+          `• Mốc Tháng ${lunarM}${resolved.usedLeap ? ' Nhuận' : ''} Âm lịch năm ${lunarY} (giữa tháng ứng ngày ${resolved.label} DL): Lưu Nguyệt tại cung ${
+            lPalace?.name || '?'
+          } (${lPalace?.ganZhi || ''})${
+            lMutagens.length > 0 ? ` | Lưu Tứ Hóa tháng: ${lMutagens.join(', ')}` : ''
+          }`
+        );
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  // Trường hợp 1: Người dùng nêu năm cụ thể (VD: "năm 2027 tháng nào tốt") -> tối đa 2 năm/lượt
   const nonCurrentYears = collectedYears.filter((y) => y !== currentYear);
   const futureYears = nonCurrentYears.filter((y) => y > currentYear);
   const pastYears = nonCurrentYears.filter((y) => y < currentYear);
@@ -274,6 +520,17 @@ export function buildDynamicTimeContext(
   }
   for (const yr of selectedDynamicYears) {
     blocks.push(summarizeYearHoroscope(profile, chart, yr, asksAboutMonths));
+  }
+
+  // Trường hợp 1B (Đợt 4): Phân tích Trùng điệp 4 tầng & Ứng kỳ khi hỏi về thời điểm tốt/xấu, biến động hoặc năm cụ thể
+  const asksTimingOverlap =
+    /(ung ky|trung diep|thang nao|tot|xau|thuan|ky|bien dong|khi nao|luc nao|thoi diem|co hoi|rui ro)/.test(
+      combinedNorm
+    );
+  if (asksTimingOverlap || selectedDynamicYears.length > 0) {
+    const focusYear = selectedDynamicYears[0] ?? collectedYears[0] ?? currentYear;
+    const focusPalaceIdx = findPalaceIndexByQuery(chart, question)[0];
+    blocks.push(formatTimingOverlapSummary(profile, chart, focusYear, focusPalaceIdx));
   }
 
   // Trường hợp 2: Không nêu năm cụ thể nhưng hỏi "3 tháng tới / 6 tháng tới / tháng sau"
@@ -290,6 +547,7 @@ export function buildDynamicTimeContext(
       const m = d.getMonth() + 1;
       try {
         const mHoro = getDailyHoroscope(profile, `${y}-${m}-15`);
+        const mLunar = getLunarDateInfo(y, m, 15);
         const mPalace = chart.palaces[mHoro.monthly.soulPalaceIndex];
         const mMutagens: string[] = [];
         for (const ov of mHoro.monthly.palaceOverlays) {
@@ -297,7 +555,7 @@ export function buildDynamicTimeContext(
           for (const mu of ov.mutagens) mMutagens.push(`${mu}@${pName}`);
         }
         monthLines.push(
-          `  - Tháng ${m}/${y}: Cung ${mPalace?.name || '?'} (${mPalace?.ganZhi || ''})${
+          `  - Tháng ${m}/${y} DL (${mLunar.lunarMonthName} ÂL): Cung ${mPalace?.name || '?'} (${mPalace?.ganZhi || ''})${
             mMutagens.length > 0 ? ` | Lưu Tứ Hóa: ${mMutagens.join(', ')}` : ''
           }`
         );
@@ -339,4 +597,15 @@ export function buildDynamicTimeContext(
     `=== DỮ LIỆU LƯU NIÊN / LƯU NGUYỆT THEO CÂU HỎI ===`,
     ...blocks,
   ].join('\n');
+}
+
+/**
+ * Lớp 2C (Đợt 5): Bơm bảng đối chiếu đa giờ sinh & quy đổi múi giờ IANA khi người dùng hỏi định giờ sinh.
+ */
+export function buildDynamicBirthTimeContext(
+  profile: PersonProfile,
+  question: string,
+  contextTexts: string[] = []
+): string {
+  return formatBirthTimeRectificationContext(profile, question, contextTexts);
 }

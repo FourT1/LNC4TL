@@ -18,6 +18,12 @@ export interface PersonProfile {
   solarBirthDate: string;
   /** Chỉ số giờ sinh (0-12): 0=Tý(23-1h), 1=Sửu(1-3h), ... 12=early Tý */
   birthTimeIndex: number;
+  /** Giờ/phút gốc dạng 'HH:mm' (tùy chọn, dùng khi cần quy đổi múi giờ) */
+  birthTimeExact?: string;
+  /** Múi giờ IANA nơi sinh (tùy chọn, VD 'Asia/Ho_Chi_Minh', 'America/Los_Angeles') */
+  birthTimeZone?: string;
+  /** Độ chính xác giờ sinh (tùy chọn) */
+  birthTimeAccuracy?: 'exact' | 'approximate' | 'unknown';
   /** Emoji avatar */
   avatar: string;
 }
@@ -105,6 +111,16 @@ export interface PalaceData {
   adjectiveStars: StarData[];
   /** Đại vận (10 năm) */
   decadalAge?: string;
+  /** Cờ đánh dấu Cung Thân (hậu vận) */
+  isBodyPalace?: boolean;
+  /** Vòng Tràng Sinh */
+  changsheng12?: string;
+  /** Vòng Bác Sĩ (theo Lộc Tồn) */
+  boshi12?: string;
+  /** Vòng Thái Tuế */
+  suiqian12?: string;
+  /** Vòng Tướng Tiền */
+  jiangqian12?: string;
 }
 
 /** Luận lá số theo khía cạnh */
@@ -127,6 +143,9 @@ export interface NatalChart {
   soul: string;
   body: string;
   fiveElement: string; // Ngũ hành cục
+  /** Vị trí & tên Cung Thân (0-11) */
+  bodyPalaceIndex?: number;
+  bodyPalaceName?: string;
   /** Luận lá số theo khía cạnh */
   interpretation?: ChartInterpretation;
   /** 12 cung */
@@ -150,6 +169,10 @@ export interface HoroscopeOverlay {
 export interface DailyHoroscope {
   personId: PersonId;
   date: string;
+  /** Đại vận (10 năm) */
+  decadal?: HoroscopeOverlay;
+  /** Tiểu vận (tách biệt với Lưu Niên yearly) */
+  age?: HoroscopeOverlay;
   yearly: HoroscopeOverlay;
   monthly: HoroscopeOverlay;
   daily: HoroscopeOverlay;

@@ -5,41 +5,27 @@ description: Khung tri thức Tử Vi Đẩu Số (Nam phái Tam Hợp kết h�
 
 # Khung Tri Thức Tử Vi & Phong Thủy (`master-tuvi-knowledge`)
 
-Tài liệu này là kho tri thức chuyên môn cho **Đại Sư Tử Vi AI**, tách bạch hoàn toàn với quy chuẩn văn phong (`master-tuvi-ai`) và kỷ luật hội thoại (`master-tuvi-guardrails`) để tránh trùng lặp dữ liệu.
+Tài liệu này là mục lục tra cứu chuẩn theo **4 Khối Kiến Thức Cốt Lõi** của Đại Sư Tử Vi AI, tách bạch hoàn toàn với quy chuẩn văn phong (`master-tuvi-ai`) và kỷ luật (`master-tuvi-guardrails`).
 
-## 1. Trường phái & Nguyên tắc luận giải 4 tầng
-- **Nền tảng (Nam phái Tam Hợp)**: Dùng **Mệnh – Thân – Phúc Đức** làm gốc tính cách và phúc phần; xét Tam Hợp **Mệnh – Tài Bạch – Quan Lộc** để định hướng công danh, tiền bạc; xét cung **Phu Thê – Tử Tức – Điền Trạch** cho gia đạo và tài sản.
-- **Điểm kích hoạt (Bắc phái Tứ Hóa)**: Dùng **Lộc – Quyền – Khoa – Kỵ** qua 4 tầng thời gian để xác định thời điểm biến động:
-  1. **Tiên Thiên**: Căn cơ cả đời.
-  2. **Đại Vận (10 năm)**: Khí vận tổng thể một thập kỷ.
-  3. **Lưu Niên (1 năm)**: Sự kiện trọng tâm trong năm (Lưu Niên + Lưu Tứ Hóa + Lưu Lộc Tồn/Kình/Đà/Mã).
-  4. **Lưu Nguyệt (tháng) & Lưu Nhật (ngày)**: Thời điểm ra quyết định cụ thể.
+> **Nguồn dữ liệu chuẩn đang chạy trong ứng dụng:** [src/data/tuvi/knowledge_blocks.ts](file:///d:/4Tech/LNC4TL-main/src/data/tuvi/knowledge_blocks.ts) (tự động nạp chọn lọc bởi `src/core/ai/tuvi_knowledge_base.ts`). Khi cập nhật kiến thức mới, chỉnh trực tiếp tại `knowledge_blocks.ts` để tránh lệch 2 bản nội dung.
 
-## 2. Cách cục & Tổ hợp sao cốt lõi
-- **Thiên Phủ / Vũ Khúc / Thái Âm**: Chủ tài khố, tích sản thực (vàng, đất đai, dòng tiền bền).
-- **Tử Vi / Thiên Tướng**: Chủ ấn tín, quản lý, vị thế tổ chức (Hãm địa dễ làm việc hỗ trợ, thiếu thực quyền).
-- **Sát – Phá – Lang (Thất Sát, Phá Quân, Tham Lang)**: Chủ đột phá, đổi mới, kinh doanh, truyền thông/công nghệ; kỵ an phận nhưng cần kiểm soát rủi ro.
-- **Cơ – Nguyệt – Đồng – Lương (Thiên Cơ, Thái Âm, Thiên Đồng, Thiên Lương)**: Hợp chuyên môn, tham mưu, dịch vụ, giáo dục, nghiên cứu.
-- **Cự Môn / Văn Xương / Văn Khúc gặp Hóa Kỵ**: Dễ vướng giấy tờ, hợp đồng, lời nói, chính sách nền tảng; cần rà soát văn bản kỹ.
-- **Kình Dương / Đà La / Hỏa Tinh / Linh Tinh / Địa Không / Địa Kiếp**: Sát tinh tạo áp lực và tốc độ (tốt khi đi cùng chính tinh miếu/vượng hoặc cần bứt phá; kỵ vay nợ dài hạn hoặc quyết định nóng vội).
+## Khối 1 — Nền tảng Dịch học & Cấu trúc lá số
+1. **Âm Dương – Ngũ Hành (`yinyang_wuxing`)**: Tương sinh, tương khắc, phản sinh, phản khắc; 5 trạng thái vượng suy (*Vượng–Tướng–Hưu–Tù–Tử*); phân biệt **Bản mệnh Nạp âm (60 Hoa Giáp theo năm sinh)** vs **Ngũ hành Cục** vs **Can Chi cung**.
+2. **Thiên Can – Địa Chi (`can_chi_relations`)**: 10 Can, 12 Chi và 6 quan hệ (*Tam hợp, Nhị hợp, Tam hội, Lục xung, Lục hại, Tương hình*).
+3. **Lịch pháp, Cung Thân & 4 Vòng sao (`calendar_rings`)**: Dương–Âm, Tiết khí, tháng nhuận, Tý sớm/muộn, **Cung Thân (hậu vận)** và logic an 14 Chính tinh, vòng Thái Tuế, vòng Lộc Tồn/Bác Sĩ, vòng Tràng Sinh.
+4. **Phong thủy cải vận (`fengshui_practical`)** & **Ghi chú Dị bản (`variants_note`, chỉ nạp khi user hỏi tới)**: Hướng/màu theo Ngũ hành Bản mệnh, cách hóa giải Hóa Kỵ/Sát tinh; ghi chú dị bản Can Canh/Nhâm/Quý, tháng nhuận, Tý muộn (ứng dụng lấy `iztro` làm chuẩn thống nhất với Tinh Bàn).
 
-## 3. Quy tắc chọn tháng / thời điểm tốt cho việc lớn
-- Chấm tháng tốt dựa trên **cung Lưu Nguyệt** và **Lưu Tứ Hóa của tháng đó**:
-  - **Tháng cát (nên triển khai)**: Lưu Nguyệt rơi vào cung có chính tinh sáng hoặc cung được **Lưu Hóa Lộc / Lưu Hóa Khoa / Lưu Hóa Quyền** chiếu vào trục Mệnh – Quan – Tài – Điền.
-  - **Tháng cần thận trọng (án binh / phòng thủ)**: Lưu Nguyệt gặp **Lưu Hóa Kỵ**, hoặc hội sát tinh nặng (Kình, Đà, Không, Kiếp, Tang, Hổ) chiếu thẳng vào cung việc cần làm.
-- Phân theo mục tiêu:
-  - *Chuyển việc / khai trương / ký hợp đồng*: Ưu tiên tháng sáng cung **Quan Lộc – Thiên Di**, tránh Lưu Hóa Kỵ.
-  - *Mua đất / mua vàng / đầu tư*: Ưu tiên tháng cát cung **Tài Bạch – Điền Trạch**, có Lộc/Khoa trợ lực.
-  - *Cưới hỏi / việc gia đạo*: Ưu tiên tháng có **Hồng Loan, Thiên Hỉ, Đào Hoa** hoặc Lộc/Khoa tại **Phu Thê – Phúc Đức**.
+## Khối 2 — Hệ thống Sao & Tinh hệ (Trọng tâm Nam phái)
+1. **14 Chính tinh & Độ sáng (`major_stars_14`)**: Ngũ hành, Hóa khí gốc và 6 bậc độ sáng (*Miếu–Vượng–Đắc–Lợi–Bình–Hãm*).
+2. **Phụ tinh trọng yếu (`minor_star_groups`)**: Lục Cát, Lục Sát, bộ Đào hoa, bộ Quyền/Danh, bộ Tài/Phúc, bộ Hình/Ám/Cô và Tuần Không – Triệt Lộ.
+3. **Cách cục & Tinh hệ (`star_formations`)**: *Tử Phủ Vũ Tướng Liêm, Sát Phá Tham, Cơ Nguyệt Đồng Lương, Cự Nhật*, cung *Vô Chính Diệu* mượn đối cung, *đắc Tam Không*, *Sát tinh đắc địa*.
 
-## 4. Quy tắc đối chiếu lá số gia đình & cặp đôi
-- Đối chiếu **Ngũ Hành cục** (tương sinh hỗ trợ nhau, tương khắc cần nhường nhịn/bổ khuyết màu sắc–hướng).
-- Đối chiếu giao cung: Chính tinh cung **Phu Thê / Phúc Đức** của người này có tương ứng với **Mệnh** của người kia không; Tứ Hóa (Lộc/Khoa/Quyền hay Kỵ) của hai lá số chiếu vào cung nào của nhau để biết điểm nâng đỡ và điểm dễ va chạm.
+## Khối 3 — Luật tương tác cung & Tứ Hóa Phi Tinh
+1. **Kết nối cung & Lập Thái Cực (`palace_interaction`)**: *Tam Phương Tứ Chính*, *Giáp cung*, *Nhị hợp* và kỹ thuật *Lập Thái Cực (Chuyển cung)*.
+2. **Tứ Hóa Sinh Niên, Phi Hóa & Tự Hóa (`four_transforms_phi_hoa`)**: Tứ Hóa năm sinh, *Phi cung Tứ Hóa* (truy nhân quả từ Can cung A sang cung B), và *Tự Hóa Ly tâm* vs *Tự Hóa Hướng tâm*.
+3. **Đối chiếu gia đình & Cặp đôi (`family_synastry`)**: Tương sinh/khắc Ngũ hành Bản mệnh, giao cung Mệnh – Phu Thê – Phúc Đức và Tứ Hóa chiếu lẫn nhau.
 
-## 5. Phong thủy cải vận thực tế
-- **Kim cục**: Vượng Tây, Tây Bắc; hợp trắng, vàng kim, nâu đất; giữ kỷ luật và minh bạch tài chính.
-- **Mộc cục**: Vượng Đông, Đông Nam, Bắc; hợp xanh lá, xanh dương; hợp tích sản dài hạn.
-- **Thủy cục**: Vượng Bắc, Tây; hợp xanh dương, đen, ánh kim; lấy nhu thắng cương, tránh cứng nhắc.
-- **Hỏa cục**: Vượng Nam, Đông; hợp đỏ trầm, cam ấm, xanh lá; giữ điềm tĩnh, tránh quyết định lúc nóng giận.
-- **Thổ cục**: Vượng Tây Nam, Đông Bắc; hợp vàng đất, nâu, đỏ trầm; trọng chữ tín, hậu vận điền sản vững.
-- **Hóa giải Hóa Kỵ & Sát tinh**: Chuẩn hóa hợp đồng bằng văn bản, giữ quỹ dự phòng tiền mặt 3–6 tháng, tránh vay quá sức, chọn khung giờ Hoàng Đạo buổi sáng khi ký kết việc lớn.
+## Khối 4 — Vận hạn, Ứng kỳ & Tư duy Dịch tượng hiện đại
+1. **Vận hạn 4 tầng & Ứng kỳ (`timing_4_layers`)**: *Tiên Thiên → Đại Vận → Lưu Niên kết hợp Tiểu vận → Lưu Nguyệt & Lưu Nhật*, sao Lưu và nguyên tắc *Trùng điệp* chấm tháng cát/hung.
+2. **Dịch tượng hiện đại (`modern_symbolism`)**: Chuyển hóa tượng sao cổ sang kinh tế/nghề nghiệp hiện đại (Hỏa–Linh → công nghệ/AI, Xương–Khúc → dữ liệu/truyền thông/hợp đồng số, Phủ–Vũ → tài sản thực...).
+3. **Định giờ sinh (`birth_time_rectification`)**: Nguyên tắc đối chiếu hình dáng, tính cách và mốc sự kiện quá khứ để xác minh giờ sinh khả dĩ.

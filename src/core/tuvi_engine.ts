@@ -33,6 +33,24 @@ function getAstrolabe(p: PersonProfile) {
   return a;
 }
 
+/** Bảng chuẩn hóa chính tả tên sao đã kiểm chứng (không gộp các sao khác nhau như Đào Hoa/Hàm Trì) */
+const STAR_SPELLING_MAP: Record<string, string> = {
+  'Thiên Hỷ': 'Thiên Hỉ',
+  'Thiên Diêu': 'Thiên Riêu',
+  'Tả Phù': 'Tả Phụ',
+};
+
+/** Chuẩn hóa tên sao hiển thị về khóa tiếng Việt thống nhất */
+export function normalizeStarDisplayName(name: string): string {
+  const nfc = (name ?? '').normalize('NFC').trim();
+  return STAR_SPELLING_MAP[nfc] ?? nfc;
+}
+
+/** Khóa tra cứu sao ổn định (hỗ trợ đối chiếu qua các lớp & chính tả) */
+export function canonicalStarKey(name: string): string {
+  return normalizeStarDisplayName(name).toLowerCase();
+}
+
 /**
  * Map a single iztro star object to our StarData type.
  */
@@ -41,7 +59,7 @@ function mapStar(
   type: StarData['type'],
 ): StarData {
   return {
-    name: star?.name ?? '',
+    name: normalizeStarDisplayName(star?.name ?? ''),
     brightness: star?.brightness ?? '',
     mutagen: star?.mutagen ?? '',
     type,
@@ -73,6 +91,11 @@ function mapPalace(palace: any, index: number): PalaceData {
     minorStars: mapStars(palace?.minorStars, 'minor'),
     adjectiveStars: mapStars(palace?.adjectiveStars, 'adjective'),
     decadalAge: palace?.decadal?.range ?? palace?.decadal ?? undefined,
+    isBodyPalace: Boolean(palace?.isBodyPalace),
+    changsheng12: palace?.changsheng12 || undefined,
+    boshi12: palace?.boshi12 || undefined,
+    suiqian12: palace?.suiqian12 || undefined,
+    jiangqian12: palace?.jiangqian12 || undefined,
   };
 }
 
@@ -419,6 +442,7 @@ export function getNatalChart(profile: PersonProfile): NatalChart {
       });
     }
 
+    const bodyIdx = palaces.findIndex((p) => p.isBodyPalace);
     const chart: NatalChart = {
       personId: profile.id,
       solarDate: formatDMY(astrolabe.solarDate ?? dmyToIso(profile.solarBirthDate)),
@@ -426,6 +450,8 @@ export function getNatalChart(profile: PersonProfile): NatalChart {
       soul: astrolabe.soul ?? '',
       body: astrolabe.body ?? '',
       fiveElement: astrolabe.fiveElementsClass ?? '',
+      bodyPalaceIndex: bodyIdx >= 0 ? bodyIdx : undefined,
+      bodyPalaceName: bodyIdx >= 0 ? palaces[bodyIdx].name : undefined,
       palaces,
     };
     chart.interpretation = getChartInterpretation(chart);
@@ -499,15 +525,18 @@ export function getDailyHoroscope(
           name: String(s?.name ?? '').replace(/\([a-z]\)$/, ''),
         }));
 
-        // Tứ Hóa lưu: sao gốc (trong cung idx) bị Hóa theo can của scope
+        // Tứ Hóa lưu: sao gốc (trong cung idx) bị Hóa theo can của scope (dùng canonicalStarKey)
         const natal = astrolabe.palaces?.[idx];
-        const natalNames = new Set<string>(
-          [...(natal?.majorStars ?? []), ...(natal?.minorStars ?? [])].map((s: any) => s?.name),
+        const natalKeys = new Set<string>(
+          [...(natal?.majorStars ?? []), ...(natal?.minorStars ?? [])].map((s: any) =>
+            canonicalStarKey(s?.name ?? '')
+          ),
         );
         const mutagens: string[] = [];
         mutagenStars.forEach((starName, mIdx) => {
-          if (natalNames.has(starName)) {
-            mutagens.push(`${starName} Hóa ${MUTAGEN_ORDER[mIdx]}`);
+          const normName = normalizeStarDisplayName(starName);
+          if (natalKeys.has(canonicalStarKey(normName))) {
+            mutagens.push(`${normName} Hóa ${MUTAGEN_ORDER[mIdx]}`);
           }
         });
 
@@ -520,6 +549,8 @@ export function getDailyHoroscope(
     return {
       personId: profile.id,
       date,
+      decadal: mapHoroscopeScope(horoscope?.decadal, 'yearly'),
+      age: mapHoroscopeScope(horoscope?.age, 'yearly'),
       yearly: mapHoroscopeScope(horoscope?.yearly, 'yearly'),
       monthly: mapHoroscopeScope(horoscope?.monthly, 'monthly'),
       daily: mapHoroscopeScope(horoscope?.daily, 'daily'),
