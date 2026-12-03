@@ -2,7 +2,6 @@
 // ============================================================================
 // scripts/ai-gateway/server.mjs — LNC4TL Local AI Proxy / Gateway (v2)
 // Chuẩn OpenAI-compatible (/v1/chat/completions, /v1/models, /v1/test-connection, /health, /auth/setup)
-// Ánh xạ trực tiếp "gemini-argon" -> "gemini-4-argon" (thinkingLevel: MEDIUM).
 // Tích hợp: Hàng đợi chống gọi đúp (Burst Queue), Tự động Retry HTTP 429 tạm thời,
 // và Bóc tách chi tiết JSON lỗi từ Google sang tiếng Việt rõ ràng (không bị cắt chữ).
 // ============================================================================
@@ -20,7 +19,7 @@ const AUTH_FILE_PATH = path.join(ROOT_DIR, '.gateway-auth.json');
 
 const PORT = Number(process.env.LNC_GATEWAY_PORT || 8787);
 const HOST = process.env.LNC_GATEWAY_HOST || '127.0.0.1';
-const DEFAULT_VIRTUAL_KEY = process.env.LNC_GATEWAY_VIRTUAL_KEY || 'sk-lnc4tl-argon-local';
+const DEFAULT_VIRTUAL_KEY = process.env.LNC_GATEWAY_VIRTUAL_KEY || '';
 
 if (process.argv.includes('--check')) {
   console.log('[LNC-AI-Gateway] Syntax & configuration check OK.');
@@ -140,16 +139,12 @@ async function getVertexAccessToken(saPath) {
 }
 
 /**
- * Chuẩn hóa mã model do người dùng tự chọn (không gán cứng mặc định gemini-argon):
- * - Nếu người dùng tự nhập "gemini-argon" -> ánh xạ sang "gemini-4-argon"
- * - Giữ nguyên các mã model khác mà người dùng chọn từ danh sách tài khoản.
+ * Chuẩn hóa mã model do người dùng tự chọn (không gán cứng model mặc định):
+ * - Giữ nguyên các mã model mà người dùng chọn từ danh sách tài khoản.
  */
 function resolveUpstreamModelName(requestedModel) {
   const m = String(requestedModel || '').trim();
   if (!m) return '';
-  if (m.toLowerCase() === 'gemini-argon') {
-    return 'gemini-4-argon';
-  }
   return m.replace(/^models\//i, '');
 }
 
@@ -241,7 +236,7 @@ function convertMessagesToGeminiPayload(
   messages,
   systemPromptOverride,
   thinkingLevel = 'MEDIUM',
-  targetModel = 'gemini-4-argon',
+  targetModel = '',
   maxOutputTokens = 0
 ) {
   const systemParts = [];
@@ -276,8 +271,7 @@ function convertMessagesToGeminiPayload(
   }
 
   const generationConfig = {};
-  const isArgonModel = targetModel.includes('argon');
-  if (isArgonModel) {
+  if (/thinking/i.test(targetModel)) {
     const validLevel = ['LOW', 'MEDIUM', 'HIGH'].includes(String(thinkingLevel).toUpperCase())
       ? String(thinkingLevel).toUpperCase()
       : 'MEDIUM';

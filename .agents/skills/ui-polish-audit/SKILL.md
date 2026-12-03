@@ -13,12 +13,12 @@ Thực hiện đủ 3 vòng rà soát sau khi chỉnh sửa component/view và t
 ## Vòng 1 — Critique (Phân Tích Bố Cục & Vị Trí Chức Năng)
 
 - [ ] **Không trùng lặp thông tin**: Không lặp lại bộ lọc thành viên, badge máy/tài khoản hay nút cài đặt vốn đã có trên `TopWorkspaceBar` và `Sidebar`.
-- [ ] **Phân cấp thị giác 3 giây**: Khi mở bất kỳ tab nào trong 6 tab, mắt phải nhận ra ngay 1 nội dung trọng tâm chính (Điểm ngày / Lịch tháng / Tinh bàn 12 cung / Điểm tương hợp / 3 thẻ KPI thu chi / Bảng & Biểu đồ Giá Vàng).
+- [ ] **Phân cấp thị giác 3 giây**: Khi mở bất kỳ phân hệ nào trong 4 phân hệ chính (và màn hình chi tiết Trạch Nhật / Duyên Phận), mắt phải nhận ra ngay 1 nội dung trọng tâm chính (Lịch tháng & Điểm ngày / Tinh bàn 12 cung & Duyên Phận / 3 thẻ KPI thu chi & Kho Vàng / Bảng & Biểu đồ Giá Vàng).
 - [ ] **Progressive Disclosure**: Cấu hình đồng bộ Cloud, Xuất/Nhập DB, chỉnh sửa mẫu không chiếm diện tích bề mặt chính khi người dùng không bấm mở.
 
 ## Vòng 2 — Anti-Slop & Đồng Nhất Hệ Token
 
-- [ ] Toàn bộ thẻ dùng đúng tầng bề mặt Obsidian (`--surface-rail` `#0e1118`, `--surface-card` `#131722`, `--surface-elevated` `#191f2e`), không lẫn màu nền lệch tông.
+- [ ] Toàn bộ thẻ dùng đúng 4 tầng bề mặt Obsidian theo `pc-desktop-design-system` (`--surface-canvas`, `--surface-rail`, `--surface-card`, `--surface-elevated`), không lẫn màu nền lệch tông.
 - [ ] Toàn bộ số tiền VND, phần trăm, chỉ/lượng vàng, điểm số và ngày trên lưới lịch gắn `.num-tabular`.
 - [ ] Khoảng cách đồng bộ theo bội số `4px` (`gap-3`, `gap-4`, `gap-5`, `p-5`).
 

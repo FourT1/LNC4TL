@@ -3,28 +3,35 @@ import {
   AlertCircle,
   CheckCircle2,
   ExternalLink,
+  Eye,
+  EyeOff,
   RotateCcw,
   Search,
   Server,
+  SlidersHorizontal,
   Sparkles,
   Zap,
 } from 'lucide-react';
 import type {
-  ArgonThinkingLevel,
+  AiThinkingLevel,
   GatewayHealthStatus,
   GatewayModelItem,
   GatewayProviderPreset,
 } from '../../core/types';
 import {
-  GATEWAY_PRESETS,
+  DIRECT_GATEWAY_PRESETS,
   MASTER_TUVI_SYSTEM_PROMPT,
+  PROXY_GATEWAY_PRESETS,
   checkGatewayHealth,
   detectPresetFromUrl,
   fetchAccountModelsFromGateway,
   findWorkingModelOnGateway,
   getAiGatewayConfig,
+  getPresetInfo,
   getProviderProfile,
+  isProxyPreset,
   isSwitchableModelError,
+  resolveGatewayEndpoints,
   saveAiGatewayConfig,
   setupGatewayAccountAuth,
   testAiGatewayConnection,
@@ -38,8 +45,14 @@ interface AiGatewaySettingsSectionProps {
   onFeedback: (msg: { ok: boolean; text: string } | null) => void;
 }
 
+function detectProxyBranch(url: string): '9router' | 'openrouter' | 'custom' {
+  const detected = detectPresetFromUrl(url);
+  if (detected === '9router' || detected === 'openrouter') return detected;
+  return 'custom';
+}
+
 /**
- * Tab cấu hình đa nguồn AI Gateway (9Router, OpenRouter, Google AI, Groq, Custom) và tự dò model.
+ * Tab cấu hình nguồn AI: 3 nguồn trực tiếp (Claude, Google Gemini, Groq) + Gateway Trung Gian gộp chung.
  */
 const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
   busy,
@@ -51,8 +64,10 @@ const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
   const [virtualKey, setVirtualKey] = useState('');
   const [model, setModel] = useState('');
   const [modelSearch, setModelSearch] = useState('');
-  const [thinkingLevel, setThinkingLevel] = useState<ArgonThinkingLevel>('MEDIUM');
+  const [thinkingLevel, setThinkingLevel] = useState<AiThinkingLevel>('MEDIUM');
   const [systemPersona, setSystemPersona] = useState(MASTER_TUVI_SYSTEM_PROMPT);
+  const [showApiKey, setShowApiKey] = useState(false);
+  const [showAdvancedUrl, setShowAdvancedUrl] = useState(false);
   const [health, setHealth] = useState<GatewayHealthStatus | null>(null);
   const [accountModels, setAccountModels] = useState<GatewayModelItem[]>([]);
   const [modelsNote, setModelsNote] = useState<string | null>(null);
@@ -64,7 +79,12 @@ const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
     Array<{ model: string; status?: number; error?: string }>
   >([]);
 
-  const refreshGatewayHealth = useCallback(async () => {
+  const refreshGatewayHealth = useCallback(async (urlToCheck?: string) => {
+    const targetUrl = urlToCheck ?? getAiGatewayConfig().gatewayUrl;
+    if (!resolveGatewayEndpoints(targetUrl).isLncLocal) {
+      setHealth(null);
+      return;
+    }
     const h = await checkGatewayHealth();
     setHealth(h);
     if (h.ok && h.authConfigured) {
@@ -78,13 +98,19 @@ const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
 
   useEffect(() => {
     const gwCfg = getAiGatewayConfig();
-    setProviderPreset(gwCfg.providerPreset || detectPresetFromUrl(gwCfg.gatewayUrl));
+    const initialPreset = gwCfg.providerPreset || detectPresetFromUrl(gwCfg.gatewayUrl);
+    setProviderPreset(initialPreset);
     setGatewayUrl(gwCfg.gatewayUrl);
     setVirtualKey(gwCfg.virtualKey);
     setModel(gwCfg.model);
     setThinkingLevel(gwCfg.thinkingLevel);
     setSystemPersona(gwCfg.systemPersona);
-    void refreshGatewayHealth();
+    const presetInfo = getPresetInfo(initialPreset);
+    if (!isProxyPreset(initialPreset) && presetInfo?.fallbackModels?.length) {
+      setAccountModels(presetInfo.fallbackModels);
+      setModelsNote('Đang hiển thị sẵn các model phổ biến. Bạn có thể bấm Kiểm Tra Kết Nối ngay hoặc tải lại từ máy chủ.');
+    }
+    void refreshGatewayHealth(gwCfg.gatewayUrl);
   }, [refreshGatewayHealth]);
 
   const handleSelectPreset = (presetId: GatewayProviderPreset) => {
@@ -97,21 +123,74 @@ const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
       systemPersona,
     });
     const nextProfile = getProviderProfile(presetId, updated);
+    const presetInfo = getPresetInfo(presetId);
+    const nextModel = nextProfile.model || presetInfo?.defaultModel || '';
     setProviderPreset(presetId);
     setGatewayUrl(nextProfile.gatewayUrl);
     setVirtualKey(nextProfile.apiKey);
-    setModel(nextProfile.model);
+    setModel(nextModel);
+    setShowAdvancedUrl(false);
     onFeedback(null);
     setConnTestResult(null);
-    setAccountModels([]);
-    setModelsNote(null);
     setScanTriedLog([]);
+    if (!isProxyPreset(presetId) && presetInfo?.fallbackModels?.length) {
+      setAccountModels(presetInfo.fallbackModels);
+      setModelsNote('Đã nạp sẵn model mặc định & danh sách phổ biến. Dán API Key rồi bấm "⚡ Kiểm Tra Kết Nối" để chạy ngay.');
+    } else {
+      setAccountModels([]);
+      setModelsNote(null);
+    }
     saveAiGatewayConfig({
       providerPreset: presetId,
       gatewayUrl: nextProfile.gatewayUrl,
       virtualKey: nextProfile.apiKey,
-      model: nextProfile.model,
+      model: nextModel,
     });
+    void refreshGatewayHealth(nextProfile.gatewayUrl);
+  };
+
+  const handleSelectProxyMode = () => {
+    const targetPreset: GatewayProviderPreset = isProxyPreset(providerPreset)
+      ? providerPreset
+      : (() => {
+          const cfg = getAiGatewayConfig();
+          const withKey = PROXY_GATEWAY_PRESETS.find((p) => {
+            const prof = getProviderProfile(p.id, cfg);
+            return Boolean(prof.apiKey);
+          });
+          return withKey?.id || '9router';
+        })();
+    handleSelectPreset(targetPreset);
+  };
+
+  const handleProxyUrlChange = (nextUrl: string) => {
+    const nextBranch = detectProxyBranch(nextUrl);
+    if (nextBranch !== providerPreset) {
+      const updated = saveAiGatewayConfig({
+        providerPreset,
+        gatewayUrl,
+        virtualKey,
+        model,
+        thinkingLevel,
+        systemPersona,
+      });
+      const branchProfile = getProviderProfile(nextBranch, updated);
+      setProviderPreset(nextBranch);
+      setGatewayUrl(nextUrl);
+      setVirtualKey(branchProfile.apiKey);
+      setModel(branchProfile.model);
+      setConnTestResult(null);
+      setAccountModels([]);
+      setModelsNote(null);
+      saveAiGatewayConfig({
+        providerPreset: nextBranch,
+        gatewayUrl: nextUrl,
+        virtualKey: branchProfile.apiKey,
+        model: branchProfile.model,
+      });
+    } else {
+      setGatewayUrl(nextUrl);
+    }
   };
 
   const handleInspectAccountModels = async () => {
@@ -128,15 +207,14 @@ const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
     setModelsNote(null);
     try {
       if (
-        providerPreset === 'lnc_google' &&
-        savedCfg.virtualKey &&
-        savedCfg.virtualKey !== 'sk-lnc4tl-argon-local'
+        resolveGatewayEndpoints(savedCfg.gatewayUrl).isLncLocal &&
+        savedCfg.virtualKey
       ) {
         await setupGatewayAccountAuth(
           { apiKey: savedCfg.virtualKey, authMode: 'google_account_key' },
           savedCfg
         );
-        await refreshGatewayHealth();
+        await refreshGatewayHealth(savedCfg.gatewayUrl);
       }
       const res = await fetchAccountModelsFromGateway(savedCfg);
       if (res.ok) {
@@ -148,6 +226,7 @@ const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
         });
       } else {
         setAccountModels(res.models || []);
+        setModelsNote(res.note || null);
         onFeedback({
           ok: false,
           text: res.error || 'Không tải được danh sách model từ Gateway.',
@@ -174,8 +253,8 @@ const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
     setModel(saved.model);
     setThinkingLevel(saved.thinkingLevel);
     setSystemPersona(saved.systemPersona);
-    if (saved.providerPreset === 'lnc_google') {
-      void refreshGatewayHealth();
+    if (resolveGatewayEndpoints(saved.gatewayUrl).isLncLocal) {
+      void refreshGatewayHealth(saved.gatewayUrl);
     }
     onFeedback({
       ok: true,
@@ -254,14 +333,14 @@ const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
     setConnTestResult(null);
     onFeedback(null);
     try {
-      if (providerPreset === 'lnc_google') {
-        if (savedCfg.virtualKey && savedCfg.virtualKey !== 'sk-lnc4tl-argon-local') {
+      if (resolveGatewayEndpoints(savedCfg.gatewayUrl).isLncLocal) {
+        if (savedCfg.virtualKey) {
           await setupGatewayAccountAuth(
             { apiKey: savedCfg.virtualKey, authMode: 'google_account_key' },
             savedCfg
           );
         }
-        await refreshGatewayHealth();
+        await refreshGatewayHealth(savedCfg.gatewayUrl);
       }
       const res = await testAiGatewayConnection(
         { model: savedCfg.model, thinkingLevel: savedCfg.thinkingLevel },
@@ -277,21 +356,31 @@ const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
     }
   };
 
-  const activePresetInfo = GATEWAY_PRESETS.find((p) => p.id === providerPreset);
+  const inProxyMode = isProxyPreset(providerPreset);
+  const activePresetInfo = getPresetInfo(providerPreset);
+  const isLncLocalUrl = resolveGatewayEndpoints(gatewayUrl).isLncLocal;
+  const proxyHasAnySavedKey = PROXY_GATEWAY_PRESETS.some((p) => {
+    const prof = getProviderProfile(p.id);
+    return Boolean(prof.apiKey);
+  });
+  const detectedProxyBadge = isLncLocalUrl
+    ? '🏠 LNC Local 8787'
+    : activePresetInfo?.label || '⚙️ Custom Gateway';
 
   return (
     <div className="space-y-4">
-      {/* Bước 1: Chọn Nguồn Gateway */}
+      {/* Bước 1: Chọn Nguồn AI */}
       <div className="p-4 rounded-xl bg-slate-950/70 border border-amber-500/35 space-y-3.5">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
             <h4 className="text-sm font-bold text-amber-300 flex items-center gap-2">
               <Server className="w-4 h-4" />
-              <span>1. Chọn Nguồn AI Gateway (Lưu API Key Riêng Từng Nhà Cung Cấp)</span>
+              <span>1. Chọn Nguồn AI (Trực Tiếp Hoặc Gateway Trung Gian)</span>
             </h4>
             <p className="text-xs text-slate-400 mt-0.5">
-              Mỗi nguồn (<strong>9Router</strong>, <strong>OpenRouter</strong>,{' '}
-              <strong>Google AI</strong>, <strong>Groq Free</strong>, <strong>Custom</strong>) đều lưu API Key và Model độc lập.
+              Dùng thẳng API của <strong>Claude</strong>, <strong>Google Gemini</strong>,{' '}
+              <strong>Groq</strong> hoặc gộp chung <strong>9Router / OpenRouter / Custom</strong> qua{' '}
+              <strong>Gateway Trung Gian</strong>.
             </p>
           </div>
 
@@ -306,11 +395,11 @@ const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
           </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-          {GATEWAY_PRESETS.map((p) => {
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+          {DIRECT_GATEWAY_PRESETS.map((p) => {
             const isActive = providerPreset === p.id;
             const prof = getProviderProfile(p.id);
-            const hasSavedKey = Boolean(prof.apiKey && prof.apiKey !== 'sk-lnc4tl-argon-local');
+            const hasSavedKey = Boolean(prof.apiKey);
             return (
               <button
                 key={p.id}
@@ -335,62 +424,185 @@ const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
               </button>
             );
           })}
+
+          <button
+            type="button"
+            onClick={handleSelectProxyMode}
+            className={`p-2.5 rounded-xl border text-left transition-all ${
+              inProxyMode
+                ? 'bg-amber-500/20 border-amber-400 text-amber-200 shadow-md'
+                : 'bg-slate-900/90 border-slate-800 text-slate-300 hover:border-slate-700'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-1">
+              <p className="text-xs font-bold truncate">🔀 Gateway Trung Gian</p>
+              {proxyHasAnySavedKey && (
+                <span
+                  className="w-2 h-2 rounded-full bg-emerald-400 shrink-0"
+                  title="Đã lưu API Key cho nhánh trung gian"
+                />
+              )}
+            </div>
+            <p className="text-[10px] text-slate-400 truncate mt-0.5">
+              {inProxyMode
+                ? `Đang dùng: ${detectedProxyBadge}`
+                : 'Gộp 9Router • OpenRouter • Custom'}
+            </p>
+          </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="text-xs text-slate-300 font-medium">
-                Địa chỉ Gateway Base URL (/v1)
-              </label>
-              {activePresetInfo?.docsUrl && (
+        {inProxyMode ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-1 flex-wrap">
+                <div className="flex items-center gap-1.5">
+                  <label className="text-xs text-slate-300 font-medium">
+                    Địa chỉ Gateway Base URL (/v1)
+                  </label>
+                  <span className="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/35 text-sky-300 text-[10px] font-semibold">
+                    {detectedProxyBadge}
+                  </span>
+                </div>
+                {activePresetInfo?.docsUrl && (
+                  <button
+                    type="button"
+                    onClick={() => void openExternalUrl(activePresetInfo.docsUrl)}
+                    className="text-[11px] text-amber-400 hover:text-amber-300 flex items-center gap-1"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    <span>{activePresetInfo.docsLabel}</span>
+                  </button>
+                )}
+              </div>
+              <input
+                type="text"
+                value={gatewayUrl}
+                onChange={(e) => handleProxyUrlChange(e.target.value)}
+                placeholder="VD: http://localhost:20128/v1 hoặc https://openrouter.ai/api/v1"
+                className="input-field text-xs font-mono"
+              />
+              <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-slate-400">
+                <span>Điền nhanh:</span>
+                {PROXY_GATEWAY_PRESETS.filter((p) => p.id !== 'custom').map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => handleProxyUrlChange(p.defaultUrl)}
+                    className={`px-2 py-0.5 rounded border transition-colors ${
+                      providerPreset === p.id
+                        ? 'bg-amber-500/20 border-amber-400/60 text-amber-200 font-semibold'
+                        : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs text-slate-300 font-medium">
+                  API Key / Bearer Token ({detectedProxyBadge})
+                </label>
+                {isLncLocalUrl && (
+                  <span className="text-[11px]">
+                    {health?.authConfigured ? (
+                      <strong className="text-emerald-400">
+                        Trạm 8787: Đã gắn ({health.maskedKey || health.authMode})
+                      </strong>
+                    ) : (
+                      <strong className="text-amber-400">Trạm 8787: Chưa gắn Key</strong>
+                    )}
+                  </span>
+                )}
+              </div>
+              <div className="relative">
+                <input
+                  type={showApiKey ? 'text' : 'password'}
+                  value={virtualKey}
+                  onChange={(e) => setVirtualKey(e.target.value)}
+                  placeholder={activePresetInfo?.keyPlaceholder || 'Nhập API Key (nếu có)...'}
+                  className="input-field text-xs font-mono pr-9"
+                />
                 <button
                   type="button"
-                  onClick={() => void openExternalUrl(activePresetInfo.docsUrl)}
-                  className="text-[11px] text-amber-400 hover:text-amber-300 flex items-center gap-1"
+                  onClick={() => setShowApiKey((v) => !v)}
+                  title={showApiKey ? 'Ẩn API Key' : 'Hiện API Key'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200"
                 >
-                  <ExternalLink className="w-3 h-3" />
-                  <span>{activePresetInfo.docsLabel}</span>
+                  {showApiKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                 </button>
-              )}
+              </div>
             </div>
-            <input
-              type="text"
-              value={gatewayUrl}
-              onChange={(e) => setGatewayUrl(e.target.value)}
-              placeholder="VD: http://localhost:20128/v1 hoặc https://openrouter.ai/api/v1"
-              className="input-field text-xs font-mono"
-            />
           </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-xs text-slate-300 font-medium">
-                {providerPreset === 'lnc_google'
-                  ? 'Google AI Studio API Key (AIza...)'
-                  : `API Key / Bearer Token (Của ${providerPreset.toUpperCase()})`}
-              </label>
-              {providerPreset === 'lnc_google' && (
-                <span className="text-[11px]">
-                  {health?.authConfigured ? (
-                    <strong className="text-emerald-400">
-                      Trạm 8787: Đã gắn ({health.maskedKey || health.authMode})
-                    </strong>
-                  ) : (
-                    <strong className="text-amber-400">Trạm 8787: Chưa gắn Key</strong>
+        ) : (
+          <div className="space-y-2.5 pt-1">
+            <div>
+              <div className="flex items-center justify-between mb-1 flex-wrap gap-2">
+                <label className="text-xs text-slate-300 font-medium">
+                  {providerPreset === 'claude'
+                    ? 'Anthropic / Claude API Key (sk-ant-...)'
+                    : providerPreset === 'lnc_google'
+                    ? 'Google AI Studio API Key (AIza...)'
+                    : 'Groq API Key (gsk_...)'}
+                </label>
+                <div className="flex items-center gap-3">
+                  {activePresetInfo?.docsUrl && (
+                    <button
+                      type="button"
+                      onClick={() => void openExternalUrl(activePresetInfo.docsUrl)}
+                      className="text-[11px] text-amber-400 hover:text-amber-300 flex items-center gap-1"
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                      <span>{activePresetInfo.docsLabel}</span>
+                    </button>
                   )}
-                </span>
-              )}
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvancedUrl((v) => !v)}
+                    className="text-[11px] text-slate-400 hover:text-slate-200 flex items-center gap-1"
+                  >
+                    <SlidersHorizontal className="w-3 h-3" />
+                    <span>{showAdvancedUrl ? 'Ẩn URL nâng cao' : 'Tùy chỉnh URL nâng cao'}</span>
+                  </button>
+                </div>
+              </div>
+              <div className="relative">
+                <input
+                  type={showApiKey ? 'text' : 'password'}
+                  value={virtualKey}
+                  onChange={(e) => setVirtualKey(e.target.value)}
+                  placeholder={activePresetInfo?.keyPlaceholder || 'Nhập API Key...'}
+                  className="input-field text-xs font-mono pr-9"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowApiKey((v) => !v)}
+                  title={showApiKey ? 'Ẩn API Key' : 'Hiện API Key'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200"
+                >
+                  {showApiKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                </button>
+              </div>
             </div>
-            <input
-              type="password"
-              value={virtualKey}
-              onChange={(e) => setVirtualKey(e.target.value)}
-              placeholder={activePresetInfo?.keyPlaceholder || 'Nhập API Key (nếu có)...'}
-              className="input-field text-xs font-mono"
-            />
+
+            {showAdvancedUrl && (
+              <div>
+                <label className="block text-[11px] text-slate-400 mb-1">
+                  Endpoint Base URL (mặc định: <code className="text-slate-300">{activePresetInfo?.defaultUrl}</code>)
+                </label>
+                <input
+                  type="text"
+                  value={gatewayUrl}
+                  onChange={(e) => setGatewayUrl(e.target.value)}
+                  placeholder={activePresetInfo?.defaultUrl}
+                  className="input-field text-xs font-mono"
+                />
+              </div>
+            )}
           </div>
-        </div>
+        )}
 
         {connTestResult && (
           <div
@@ -618,7 +830,7 @@ const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
             </label>
             <select
               value={thinkingLevel}
-              onChange={(e) => setThinkingLevel(e.target.value as ArgonThinkingLevel)}
+              onChange={(e) => setThinkingLevel(e.target.value as AiThinkingLevel)}
               className="input-field text-xs"
             >
               <option value="LOW">LOW (Phản hồi nhanh &amp; Tiết kiệm hạn mức)</option>

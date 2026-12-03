@@ -6,11 +6,15 @@
 export {
   DEFAULT_AI_MODEL,
   DEFAULT_GATEWAY_URL,
-  DEFAULT_VIRTUAL_KEY,
+  DEFAULT_GOOGLE_DIRECT_URL,
+  DIRECT_GATEWAY_PRESETS,
   GATEWAY_PRESETS,
+  PROXY_GATEWAY_PRESETS,
   MASTER_TUVI_SYSTEM_PROMPT,
   MASTER_QUICK_PROMPTS,
   detectPresetFromUrl,
+  getPresetInfo,
+  isProxyPreset,
   resolveGatewayEndpoints,
   getProviderProfile,
   getAiGatewayConfig,
@@ -38,7 +42,11 @@ export {
 
 export {
   buildFullAstroContext,
-  buildMasterAutoReadingOffline,
+  buildSessionTitle,
+  buildConversationSummary,
+  getMasterModerationState,
+  recordMasterAbuseStrike,
   autoGenerateMasterChartReading,
   sendChatToMasterAi,
+  type MasterModerationState,
 } from './ai/master_tuvi_prompts';

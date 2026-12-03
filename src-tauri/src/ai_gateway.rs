@@ -52,6 +52,14 @@ fn is_local_gateway_url(url: &str) -> bool {
 fn sanitize_bearer_headers(api_key: &str, include_openrouter: bool, url: &str) -> Vec<String> {
     let clean_key: String = api_key.chars().filter(|c| !c.is_control()).collect();
     let mut headers = Vec::new();
+    let lower_url = url.to_ascii_lowercase();
+    if lower_url.contains("api.anthropic.com") {
+        if !clean_key.is_empty() {
+            headers.push(format!("x-api-key: {}", clean_key));
+        }
+        headers.push("anthropic-version: 2023-06-01".to_string());
+        return headers;
+    }
     if !clean_key.is_empty() {
         headers.push(format!("Authorization: Bearer {}", clean_key));
     }

@@ -25,9 +25,6 @@ function buildCorsHeaders(req: Request): Record<string, string> {
 function resolveUpstreamModelName(requestedModel: string): string {
   const m = (requestedModel || '').trim();
   if (!m) return '';
-  if (m.toLowerCase() === 'gemini-argon') {
-    return 'gemini-4-argon';
-  }
   return m.replace(/^models\//i, '');
 }
 
@@ -130,7 +127,7 @@ Deno.serve(async (req: Request) => {
     if (systemParts.length > 0) {
       geminiBody.systemInstruction = { parts: systemParts };
     }
-    if (targetModel.includes('argon')) {
+    if (/thinking/i.test(targetModel)) {
       geminiBody.generationConfig = {
         thinkingConfig: { thinkingLevel },
       };

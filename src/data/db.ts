@@ -16,6 +16,9 @@ export {
   getAiChatMessages,
   appendAiChatMessage,
   clearAiChatMessages,
+  listAiChatSessions,
+  upsertAiChatSession,
+  pruneAiChatSessions,
   getDailyAiCache,
   saveDailyAiCache,
 } from './db/ai_cache_repo';

@@ -13,8 +13,6 @@
 - Sau khi người dùng duyệt plan mới bắt tay vào triển khai.
 
 ### 2.2. Làm việc nhóm đa nhánh & Dùng Code-Diff (`git diff`)
-- Dự án có **nhiều người cùng tham gia**, nên mã nguồn có thể thay đổi giữa các phiên làm việc (cụ thể: **dew** đang phát triển trên nhánh `feat/mobile-coloros-ios`).
-- Khi làm việc mobile, kiểm tra nhánh đang mở bằng `git branch --show-current`. Nếu đang ở nhánh khác, xem `git status --short --branch` rồi dùng `git switch feat/mobile-coloros-ios`. Nếu Git báo xung đột hoặc nhánh đang mở ở worktree khác, giữ các chỉnh sửa hiện có và kiểm tra `git worktree list` trước khi tiếp tục.
 - **Luôn kiểm tra trạng thái Git và dùng `git diff` (code-diff)** trước khi sửa code hoặc lên Plan để nhận biết chính xác các thay đổi mới nhất mà **không cần đọc lại toàn bộ file** (chỉ đọc phần vùng liên quan khi thật sự cần thiết):
   ```powershell
   git status --short --branch
@@ -25,7 +23,6 @@
   git diff HEAD -- src/App.tsx  # Ví dụ: chỉ xem các đoạn sửa cục bộ của tệp đang xử lý
   ```
 - Khi bàn giao, ghi SHA của HEAD và các tệp còn sửa dở. Sang phiên sau, dùng `git diff --name-status <SHA-đã-ghi> HEAD` để tìm các tệp đổi qua commit, rồi xem `git diff <SHA-đã-ghi> HEAD -- <tệp>` ở phần liên quan. `git status` còn liệt kê tệp mới chưa được theo dõi (`??`). Với tệp đang có người cùng sửa, đối chiếu lại diff ngay trước khi ghi.
-- Tránh ghi đè, hoàn tác hay xóa nhầm các thay đổi của thành viên khác; trước khi gộp nhánh hoặc chỉnh sửa vùng code chung với `feat/mobile-coloros-ios`, phải đối chiếu diff hai nhánh.
 
 ### 2.3. Luôn build lại và chạy lại phần mềm
 
@@ -73,7 +70,6 @@ Remove-Item -LiteralPath .tauri-build.json -Force
 - `package.json` có `"type": "module"`.
 
 ## 5. Môi trường
-- Windows, PowerShell 5.1, có Git repo đa nhánh (nhánh chính `main`, nhánh phát triển Mobile của dew `feat/mobile-coloros-ios`).
 - Không dùng `&&`; dùng `;` hoặc chạy từng lệnh.
 - Mở app bằng `Start-Process explorer.exe -ArgumentList '"<đường dẫn exe>"'`
   để cửa sổ chắc chắn hiện trong phiên đăng nhập của người dùng.

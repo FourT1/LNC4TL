@@ -19,6 +19,7 @@ pub fn run() {
             sync_fs::write_sync_json,
             sync_fs::read_sync_json,
             feeds::fetch_news_feed,
+            feeds::translate_en_to_vi,
             feeds::fetch_gold_prices,
             feeds::fetch_weather,
             feeds::get_device_location,

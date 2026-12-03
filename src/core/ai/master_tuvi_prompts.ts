@@ -4,15 +4,208 @@
 
 import type {
   DailyHoroscope,
+  FamilyMember,
+  GatewayErrorCategory,
   LunarDateInfo,
   NatalChart,
   PalaceData,
+  PersonId,
   PersonProfile,
 } from '../types';
 import { getLunarDateInfo } from '../calendar_engine';
 import { formatDMY } from '../date_utils';
+import { getNatalChart } from '../tuvi_engine';
+import { getFamilyMembers } from '../../data/profile_store';
 import { getAiGatewayConfig } from './gateway_config';
 import { callWithAutoFailover } from './gateway_transport';
+import {
+  buildDynamicTimeContext,
+  buildEnrichedNatalSupplement,
+  formatImportantAdjectiveStars,
+} from './tuvi_context_engine';
+import { selectKnowledgeSnippets } from './tuvi_knowledge_base';
+
+const FAMILY_CTX_STORAGE_KEY = 'lnc4tl:master_family_ctx_v1';
+const MASTER_MODERATION_STORAGE_KEY = 'lnc4tl:master_moderation_v2';
+const LEGACY_MODERATION_STORAGE_KEY = 'lnc4tl:master_moderation_v1';
+const ABUSE_TAG_REGEX = /^\s*\[\[ABUSE_WARNING\]\]\s*/i;
+// Thang thời gian tạm dừng tăng dần (1 giờ, 3 giờ, 12 giờ, 1 ngày, 3 ngày) khi lăng mạ tới lần thứ 3
+const LOCKOUT_HOURS_LADDER = [1, 3, 12, 24, 72];
+const familyCtxMemoryCache = new Map<string, string>();
+
+export interface MasterModerationState {
+  strikes: number;
+  lockoutTier: number;
+  lockedUntil: number;
+}
+
+function readModerationMap(): Record<string, MasterModerationState> {
+  try {
+    localStorage.removeItem(LEGACY_MODERATION_STORAGE_KEY);
+    const raw = localStorage.getItem(MASTER_MODERATION_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, MasterModerationState>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Lấy trạng thái kỷ luật hiện tại của người dùng trong khung chat Đại Sư */
+export function getMasterModerationState(scopeKey: string): MasterModerationState {
+  const map = readModerationMap();
+  const cur = map[scopeKey];
+  if (!cur) return { strikes: 0, lockoutTier: 0, lockedUntil: 0 };
+  return {
+    strikes: Number(cur.strikes) || 0,
+    lockoutTier: Number(cur.lockoutTier) || 0,
+    lockedUntil: Number(cur.lockedUntil) || 0,
+  };
+}
+
+/** Ghi nhận 1 lần lăng mạ; đến lần thứ 3 sẽ tạm dừng phiên theo thang thời gian tăng dần */
+export function recordMasterAbuseStrike(scopeKey: string): {
+  state: MasterModerationState;
+  justLocked: boolean;
+  lockHours: number;
+} {
+  const map = readModerationMap();
+  const cur = getMasterModerationState(scopeKey);
+  const nextStrikes = cur.strikes + 1;
+
+  if (nextStrikes >= 3) {
+    const tierIdx = Math.min(cur.lockoutTier, LOCKOUT_HOURS_LADDER.length - 1);
+    const lockHours = LOCKOUT_HOURS_LADDER[tierIdx];
+    const nextState: MasterModerationState = {
+      strikes: 0,
+      lockoutTier: cur.lockoutTier + 1,
+      lockedUntil: Date.now() + lockHours * 3600_000,
+    };
+    map[scopeKey] = nextState;
+    try {
+      localStorage.setItem(MASTER_MODERATION_STORAGE_KEY, JSON.stringify(map));
+    } catch {
+      // ignore
+    }
+    return { state: nextState, justLocked: true, lockHours };
+  }
+
+  const nextState: MasterModerationState = {
+    strikes: nextStrikes,
+    lockoutTier: cur.lockoutTier,
+    lockedUntil: cur.lockedUntil,
+  };
+  map[scopeKey] = nextState;
+  try {
+    localStorage.setItem(MASTER_MODERATION_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore
+  }
+  return { state: nextState, justLocked: false, lockHours: 0 };
+}
+
+function formatKeyPalaceSummary(chart: NatalChart, keywords: string[], fallbackLabel: string): string {
+  const palace = chart.palaces.find((p) =>
+    keywords.some((kw) => p.name.toLowerCase().includes(kw))
+  );
+  if (!palace) return `${fallbackLabel}: Chưa rõ`;
+  const majors =
+    palace.majorStars.length > 0
+      ? palace.majorStars
+          .map(
+            (s) =>
+              `${s.name}${s.brightness ? `(${s.brightness})` : ''}${s.mutagen ? `[Hóa ${s.mutagen}]` : ''}`
+          )
+          .join(', ')
+      : 'Vô Chính Diệu';
+  const minorMutagens = palace.minorStars
+    .filter((s) => Boolean(s.mutagen))
+    .map((s) => `${s.name}[Hóa ${s.mutagen}]`)
+    .join(', ');
+  return `${palace.name} (${palace.ganZhi}): [${majors}]${
+    minorMutagens ? ` | Phụ tinh Tứ Hóa: [${minorMutagens}]` : ''
+  }`;
+}
+
+/**
+ * Nạp & cache tóm tắt lá số các thành viên khác trong gia đình (chỉ tính 1 lần cho mỗi cấu hình gia đình).
+ */
+export function buildFamilyMembersContext(currentProfile: PersonProfile): string {
+  let members: FamilyMember[] = [];
+  try {
+    members = getFamilyMembers();
+  } catch {
+    return '';
+  }
+
+  const others = members.filter(
+    (m) => m.id !== currentProfile.id || m.name.trim() !== currentProfile.name.trim()
+  );
+  if (others.length === 0) return '';
+
+  const fingerprint = `${currentProfile.id}::${others
+    .map((m) => `${m.id}|${m.name}|${m.role}|${m.gender}|${m.solarBirthDate}|${m.birthTimeIndex}`)
+    .join(';')}`;
+
+  const memHit = familyCtxMemoryCache.get(fingerprint);
+  if (memHit !== undefined) return memHit;
+
+  try {
+    const rawCached = localStorage.getItem(FAMILY_CTX_STORAGE_KEY);
+    if (rawCached) {
+      const parsed = JSON.parse(rawCached) as { fingerprint?: string; text?: string };
+      if (parsed?.fingerprint === fingerprint && typeof parsed.text === 'string') {
+        familyCtxMemoryCache.set(fingerprint, parsed.text);
+        return parsed.text;
+      }
+    }
+  } catch {
+    // bỏ qua lỗi đọc cache
+  }
+
+  const blocks: string[] = [];
+  for (const m of others) {
+    try {
+      const memberChart = getNatalChart({
+        id: (m.slotKey === 'L' ? 'L' : 'T') as PersonId,
+        name: m.name,
+        gender: m.gender,
+        solarBirthDate: m.solarBirthDate,
+        birthTimeIndex: m.birthTimeIndex,
+        avatar: m.avatar,
+      });
+      blocks.push(
+        [
+          `• ${m.name} (${m.role || 'Thành viên'}, ${m.gender === '男' ? 'Nam' : 'Nữ'}) — Sinh DL: ${memberChart.solarDate} (ÂL: ${memberChart.lunarDate}, Giờ chỉ số: ${m.birthTimeIndex})`,
+          `  - ${memberChart.fiveElement} | Mệnh chủ: ${memberChart.soul} | Thân chủ: ${memberChart.body}`,
+          `  - ${formatKeyPalaceSummary(memberChart, ['mệnh'], 'Mệnh')}`,
+          `  - ${formatKeyPalaceSummary(memberChart, ['quan'], 'Quan Lộc')}`,
+          `  - ${formatKeyPalaceSummary(memberChart, ['tài'], 'Tài Bạch')}`,
+          `  - ${formatKeyPalaceSummary(memberChart, ['phu thê', 'phối'], 'Phu Thê')}`,
+          `  - ${formatKeyPalaceSummary(memberChart, ['phúc'], 'Phúc Đức')}`,
+        ].join('\n')
+      );
+    } catch {
+      blocks.push(
+        `• ${m.name} (${m.role || 'Thành viên'}, ${m.gender === '男' ? 'Nam' : 'Nữ'}) — Sinh DL: ${m.solarBirthDate}`
+      );
+    }
+  }
+
+  const result =
+    blocks.length > 0
+      ? `=== HỒ SƠ & TÓM TẮT LÁ SỐ THÀNH VIÊN TRONG GIA ĐÌNH ===\n${blocks.join('\n')}`
+      : '';
+
+  familyCtxMemoryCache.set(fingerprint, result);
+  try {
+    localStorage.setItem(
+      FAMILY_CTX_STORAGE_KEY,
+      JSON.stringify({ fingerprint, text: result })
+    );
+  } catch {
+    // bỏ qua lỗi ghi cache
+  }
+  return result;
+}
 
 function formatPalaceLine(p: PalaceData): string {
   const majors = p.majorStars
@@ -22,9 +215,10 @@ function formatPalaceLine(p: PalaceData): string {
     .map((s) => `${s.name}${s.mutagen ? `[Hóa ${s.mutagen}]` : ''}`)
     .slice(0, 8)
     .join(', ');
+  const adj = formatImportantAdjectiveStars(p);
   return `- Cung ${p.name} (${p.ganZhi}${p.decadalAge ? `, Đại vận: ${p.decadalAge}` : ''}): Chính tinh [${
     majors || 'Vô Chính Diệu'
-  }] | Phụ tinh [${minors || 'Không'}]`;
+  }] | Phụ tinh [${minors || 'Không'}]${adj ? ` | Tạp diệu [${adj}]` : ''}`;
 }
 
 /**
@@ -35,7 +229,8 @@ export function buildFullAstroContext(
   chart: NatalChart,
   horoscope: DailyHoroscope | null,
   lunarInfo: LunarDateInfo,
-  dateStr: string
+  dateStr: string,
+  selectedDate: Date = new Date()
 ): string {
   const palacesText = chart.palaces.map(formatPalaceLine).join('\n');
 
@@ -53,6 +248,9 @@ export function buildFullAstroContext(
     }
   }
 
+  const enrichedNatal = buildEnrichedNatalSupplement(profile, chart, selectedDate);
+  const familyCtx = buildFamilyMembersContext(profile);
+
   return [
     `=== HỒ SƠ ĐƯƠNG SỐ & LÁ SỐ TỬ VI ĐẨU SỐ ===`,
     `• Đương số: ${profile.name} (${profile.gender === '男' ? 'Nam mệnh / Dương Nam - Âm Nam' : 'Nữ mệnh / Dương Nữ - Âm Nữ'})`,
@@ -62,6 +260,7 @@ export function buildFullAstroContext(
     ``,
     `=== CHI TIẾT 12 CUNG TRÊN TINH BÀN ===`,
     palacesText,
+    ...(enrichedNatal ? [``, enrichedNatal] : []),
     ``,
     `=== THÔNG TIN NHẬT VẬN / LƯU NHẬT NGÀY ĐANG XEM (${dateStr}) ===`,
     `• Âm lịch ngày xem: ${lunarInfo.lunarDayName} ${lunarInfo.lunarMonthName}, Năm ${lunarInfo.yearCanChi}, Tháng ${lunarInfo.monthCanChi}, Ngày ${lunarInfo.dayCanChi}`,
@@ -73,116 +272,20 @@ export function buildFullAstroContext(
     overlayLines.length > 0
       ? `• Sao Lưu Nhật hội chiếu các cung:\n${overlayLines.join('\n')}`
       : `• Sao Lưu Nhật vận chuyển điều hòa trên 12 cung.`,
-  ].join('\n');
-}
-
-/**
- * Bản luận giải tự động chuẩn phong thái Đại Sư Tử Vi (fallback offline trực tiếp từ 12 cung).
- */
-export function buildMasterAutoReadingOffline(
-  profile: PersonProfile,
-  chart: NatalChart,
-  horoscope: DailyHoroscope | null,
-  selectedDate: Date
-): string {
-  const y = selectedDate.getFullYear();
-  const m = selectedDate.getMonth() + 1;
-  const d = selectedDate.getDate();
-  const lunar = getLunarDateInfo(y, m, d);
-
-  const findPalace = (kw: string) =>
-    chart.palaces.find((p) => p.name.toLowerCase().includes(kw.toLowerCase()));
-
-  const menh = findPalace('Mệnh') || chart.palaces[0];
-  const quan = findPalace('Quan') || chart.palaces[4];
-  const tai = findPalace('Tài') || chart.palaces[8];
-  const dien = findPalace('Điền') || chart.palaces[3];
-  const phuThe = findPalace('Phu Thê') || findPalace('Phối') || chart.palaces[10];
-  const phuc = findPalace('Phúc') || chart.palaces[2];
-
-  const starsOf = (p?: PalaceData) =>
-    p && p.majorStars.length > 0
-      ? p.majorStars
-          .map((s) => `${s.name}${s.brightness ? ` (${s.brightness})` : ''}${s.mutagen ? ` [Hóa ${s.mutagen}]` : ''}`)
-          .join(', ')
-      : 'Vô Chính Diệu (đắc chính tinh xung chiếu)';
-
-  const overlayStars: string[] = [];
-  if (horoscope?.daily?.palaceOverlays) {
-    for (const ov of horoscope.daily.palaceOverlays.slice(0, 5)) {
-      const pName = chart.palaces[ov.palaceIndex]?.name || `Cung #${ov.palaceIndex + 1}`;
-      for (const s of ov.stars) {
-        if (s.name && overlayStars.length < 5) overlayStars.push(`${s.name} (cung ${pName})`);
-      }
-    }
-  }
-
-  const elementAdvice: Record<string, string> = {
-    Hỏa: 'Bản mệnh Hỏa cục vượng khí tại hướng Nam và Đông (Mộc sinh Hỏa); hợp sắc đỏ trầm, tím, xanh lục; bàn làm việc nên đón ánh sáng tự nhiên để kích hoạt quý nhân.',
-    Mộc: 'Bản mệnh Mộc cục đắc địa tại hướng Đông và Đông Nam, tương sinh với Thủy (hướng Bắc); rất hợp tích lũy tài sản bền vững, vàng bạc và cây phong thủy xanh tốt.',
-    Kim: 'Bản mệnh Kim cục vượng tại hướng Tây và Tây Bắc (Thổ sinh Kim); hợp sắc trắng, vàng kim, nâu đất; quyết đoán đúng thời điểm sẽ thu hoạch đại lộc.',
-    Thủy: 'Bản mệnh Thủy cục linh hoạt, trí tuệ sâu rộng, vượng tại hướng Bắc và Tây; hợp màu xanh dương, đen, ánh kim; lấy nhu thắng cương sẽ thành đại nghiệp.',
-    Thổ: 'Bản mệnh Thổ cục điềm đạm, chữ tín làm đầu, vượng tại Trung cung, Tây Nam và Đông Bắc; hậu vận điền sản và tài khố cực kỳ vững chãi.',
-  };
-
-  const elKey =
-    ['Hỏa', 'Mộc', 'Kim', 'Thủy', 'Thổ'].find((k) => chart.fiveElement.includes(k)) || 'Hỏa';
-
-  return [
-    `🧙‍♂️ **LỜI LUẬN TỔNG QUAN TỪ ĐẠI SƯ TỬ VI & PHONG THỦY THẾ GIỚI**`,
-    `*(Bấm độn tự động cho đương số **${profile.name}** • Sinh: ${chart.solarDate} • ${chart.fiveElement})*`,
-    ``,
-    `### I. Điểm Huyệt Chân Mệnh & Khí Chất Đương Số`,
-    `• Trong suốt hành trình cố vấn mệnh lý và phong thủy cho các bậc nguyên thủ, chính khách và những doanh nhân hàng đầu như Tô Lâm, Phạm Nhật Vượng..., tôi luôn nhìn vào **trục Mệnh – Thân – Phúc Đức** đầu tiên để định lượng tầm vóc của một con người.`,
-    `• Lá số của **${profile.name}** lập mạng tại cung **${menh?.ganZhi || ''}**, tọa thủ chính tinh **${starsOf(
-      menh
-    )}**, Mệnh chủ **${chart.soul}**, Thân chủ **${chart.body}**, thuộc **${chart.fiveElement}**.`,
-    `• Cung Phúc Đức (${phuc?.ganZhi || ''}) quy tụ **${starsOf(
-      phuc
-    )}** tạo thành nền tảng phúc ấm sâu dày. Đương số có nội lực trầm ổn, trực giác nhạy bén, càng đứng trước quyết định lớn càng thể hiện rõ bản lĩnh tự chủ.`,
-    ``,
-    `### II. Đại Cuộc Công Danh (Quan Lộc) – Tài Khố (Tài Bạch & Điền Trạch)`,
-    `• **Cung Quan Lộc (${quan?.ganZhi || ''})**: Tọa thủ **${starsOf(
-      quan
-    )}**. Đây là thế đứng của người làm chủ chuyên môn và có uy tín cao trong tập thể; khi vào đúng đại vận sẽ nắm giữ vị trí trọng yếu hoặc tự điều hành cơ nghiệp riêng.`,
-    `• **Cung Tài Bạch (${tai?.ganZhi || ''}) & Điền Trạch (${dien?.ganZhi || ''})**: Hội chiếu **${starsOf(
-      tai
-    )}** cùng điền sản **${starsOf(
-      dien
-    )}**. Dòng tiền của đương số phát triển theo thế "tích tiểu thành đại, hậu phát vượng tài" — rất hợp tích trữ tài sản thực (vàng 9999, bất động sản, quỹ tích sản dài hạn).`,
-    `• **Cung Phu Thê (${phuThe?.ganZhi || ''})**: Tọa thủ **${starsOf(
-      phuThe
-    )}**. Người bạn đời có cá tính rõ nét, vừa là tri kỷ vừa là điểm tựa bổ khuyết ngũ hành cho đương số; gia đạo càng hòa thuận thì tài lộc càng hanh thông.`,
-    ``,
-    `### III. Bấm Độn Nhật Vận Lưu Nhật (${formatDMY(selectedDate)} — Ngày ${lunar.dayCanChi}) & Phong Thủy Cải Vận`,
-    `• **Khí vận ngày ${lunar.dayCanChi}** (${lunar.lunarDayName} ${lunar.lunarMonthName}, Trực **${
-      lunar.zhi
-    }**, Sao **${lunar.xiu}** — ${
-      lunar.isHuangDao ? 'Hoàng Đạo Cát Khánh' : 'Hắc Đạo Nên Tĩnh Tâm'
-    }): ${
-      overlayStars.length > 0
-        ? `Các sao lưu động mạnh gồm: **${overlayStars.join(', ')}**.`
-        : `Khí vận 12 cung lưu chuyển ổn định, thuận cho việc giữ nhịp độ đều đặn.`
-    }`,
-    `• **Chỉ điểm hành sự trong ngày**: ${
-      lunar.yiList.length > 0
-        ? `Thuận lợi cho: *${lunar.yiList.slice(0, 4).join(', ')}*.`
-        : 'Ưu tiên giải quyết dứt điểm các việc trọng tâm.'
-    } ${
-      lunar.jiList.length > 0
-        ? `Nên hạn chế: *${lunar.jiList.slice(0, 3).join(', ')}*.`
-        : ''
-    }`,
-    `• **Bí pháp Phong Thủy hộ mệnh**: ${elementAdvice[elKey]}`,
-    ``,
-    `---`,
-    `*💬 Gia chủ muốn hỏi sâu thêm về cung vị nào, hạn năm/tháng hay quyết định tài chính, sự nghiệp cụ thể, hãy chọn gợi ý bên dưới hoặc nhắn trực tiếp cho lão sư.*`,
+    ...(familyCtx ? [``, familyCtx] : []),
   ].join('\n');
 }
 
 const inFlightAutoReadingMap = new Map<
   string,
-  Promise<{ content: string; fromGateway: boolean; gatewayError?: string }>
+  Promise<{
+    ok: boolean;
+    content?: string;
+    fromGateway: boolean;
+    gatewayError?: string;
+    errorCategory?: GatewayErrorCategory;
+    modelUsed?: string;
+  }>
 >();
 
 /** Tự động luận giải Lá Số Tiên Thiên + Nhật Vận Lưu Nhật ngay khi mở Pop-up */
@@ -192,9 +295,12 @@ export async function autoGenerateMasterChartReading(params: {
   horoscope: DailyHoroscope | null;
   selectedDate: Date;
 }): Promise<{
-  content: string;
+  ok: boolean;
+  content?: string;
   fromGateway: boolean;
   gatewayError?: string;
+  errorCategory?: GatewayErrorCategory;
+  modelUsed?: string;
 }> {
   const { profile, chart, horoscope, selectedDate } = params;
   const dateStr = formatDMY(selectedDate);
@@ -209,36 +315,41 @@ export async function autoGenerateMasterChartReading(params: {
       selectedDate.getMonth() + 1,
       selectedDate.getDate()
     );
-    const astroCtx = buildFullAstroContext(profile, chart, horoscope, lunarInfo, dateStr);
+    const astroCtx = buildFullAstroContext(profile, chart, horoscope, lunarInfo, dateStr, selectedDate);
 
     const autoPrompt = [
       astroCtx,
       ``,
       `=== YÊU CẦU BẤM ĐỘN TỰ ĐỘNG ===`,
-      `Hãy chủ động luận giải toàn diện lá số của đương số ${profile.name} ngay lập tức mà không cần chờ hỏi, gồm 3 phần rõ ràng:`,
-      `1. Điểm Huyệt Chân Mệnh, Thân Chủ & Khí Chất (Phân tích sâu cung Mệnh, Thân, Phúc Đức).`,
-      `2. Đại Cuộc Công Danh (Quan Lộc), Tài Khố (Tài Bạch - Điền Trạch) & Tình Duyên (Phu Thê).`,
-      `3. Bấm Độn Nhật Vận Lưu Nhật ngày ${dateStr} (Ngày ${lunarInfo.dayCanChi}) & Bí Pháp Phong Thủy Cải Vận.`,
+      `Hãy chủ động luận giải tổng quan lá số của đương số ${profile.name} kết hợp Nhật Vận ngày ${dateStr} (${lunarInfo.dayCanChi}) theo đúng bố cục 3 phần tinh gọn, dễ đọc bằng ngôn ngữ đời thường:`,
+      `### 🎯 1. Chốt nhanh tổng quan`,
+      `Tóm tắt 2–3 câu cốt lõi về bản mệnh và khí vận ngày hôm nay.`,
+      `### 🔍 2. Luận giải theo lá số`,
+      `Phân tích điểm thuận và nút thắt trên các trục chính (Mệnh – Thân – Phúc Đức, Quan Lộc – Tài Bạch – Điền Trạch, Phu Thê) cùng sao Lưu Nhật ngày ${dateStr}.`,
+      `### 🛠️ 3. Lời khuyên hành động & 🧭 Phong thủy cải vận`,
+      `Đưa ra 2–3 bước hành động thực tế cho hôm nay và gợi ý phong thủy hợp ngũ hành bản mệnh. Kết thúc bằng 1 câu ngắn mời gia chủ hỏi sâu thêm vấn đề cá nhân đang quan tâm.`,
     ].join('\n');
 
     const res = await callWithAutoFailover({
       messages: [{ role: 'user', content: autoPrompt }],
     });
+    const modelUsed = getAiGatewayConfig().model;
 
     if (res.ok && res.content) {
-      const switchNote = res.switchedTo
-        ? `> ⚙️ Model "${res.switchedFrom}" đang quá tải / hết hạn mức — đã tự động chuyển sang model "${res.switchedTo}".\n\n`
-        : '';
       return {
-        content: switchNote + res.content,
+        ok: true,
+        content: res.content,
         fromGateway: true,
+        modelUsed,
       };
     }
 
     return {
-      content: buildMasterAutoReadingOffline(profile, chart, horoscope, selectedDate),
+      ok: false,
       fromGateway: false,
-      gatewayError: res.error,
+      gatewayError: res.error || 'Không thể kết nối AI Gateway.',
+      errorCategory: res.errorCategory || 'system',
+      modelUsed,
     };
   })();
 
@@ -250,107 +361,112 @@ export async function autoGenerateMasterChartReading(params: {
   }
 }
 
-function buildContextualMasterAnswerOffline(
-  question: string,
-  profile: PersonProfile,
-  chart: NatalChart,
-  lunarInfo: LunarDateInfo,
-  dateStr: string,
-  gatewayError?: string
+/** Tạo tiêu đề ngắn gọn cho một cuộc hội thoại từ câu hỏi đầu tiên */
+export function buildSessionTitle(firstText: string): string {
+  const clean = firstText.replace(/\s+/g, ' ').trim();
+  if (!clean) return 'Cuộc hội thoại mới';
+  return clean.length > 56 ? `${clean.slice(0, 53)}...` : clean;
+}
+
+/**
+ * Tóm tắt ngầm nội dung cuộc hội thoại bằng thuật toán thuần TS (0 token AI)
+ * để nạp vào system message khi người dùng chat nối tiếp vào cuộc hội thoại cũ.
+ */
+export function buildConversationSummary(
+  messages: Array<{ role: 'user' | 'assistant'; content: string }>
 ): string {
-  const q = question.toLowerCase();
-  const matchedPalaces = chart.palaces.filter((p) => {
-    const pName = p.name.toLowerCase();
-    if (q.includes('tài') || q.includes('tiền') || q.includes('vàng') || q.includes('đầu tư')) {
-      return pName.includes('tài') || pName.includes('điền') || pName.includes('phúc');
-    }
-    if (q.includes('quan') || q.includes('việc') || q.includes('sự nghiệp') || q.includes('công danh')) {
-      return pName.includes('quan') || pName.includes('mệnh') || pName.includes('di');
-    }
-    if (
-      q.includes('phu thê') ||
-      q.includes('tình') ||
-      q.includes('duyên') ||
-      q.includes('gia đạo') ||
-      q.includes('vợ') ||
-      q.includes('chồng')
-    ) {
-      return pName.includes('phu') || pName.includes('phối') || pName.includes('phúc') || pName.includes('tử');
-    }
-    return pName.includes('mệnh') || pName.includes('tài') || pName.includes('quan');
-  });
+  if (!messages || messages.length === 0) return '';
+  const recent = messages.slice(-6);
+  const lines: string[] = [];
 
-  const palaceDetails = (matchedPalaces.length > 0 ? matchedPalaces : chart.palaces.slice(0, 3))
-    .map((p) => formatPalaceLine(p))
-    .join('\n');
-
-  const mutagens: string[] = [];
-  for (const p of chart.palaces) {
-    for (const s of [...p.majorStars, ...p.minorStars]) {
-      if (s.mutagen) {
-        mutagens.push(`• Sao **${s.name}** hóa **${s.mutagen}** tại cung **${p.name}** (${p.ganZhi})`);
-      }
+  for (const m of recent) {
+    const raw = (m.content || '').replace(/\r\n/g, '\n').trim();
+    if (!raw) continue;
+    if (m.role === 'user') {
+      const flat = raw.replace(/\s+/g, ' ');
+      lines.push(`- Gia chủ hỏi: ${flat.length > 110 ? `${flat.slice(0, 107)}...` : flat}`);
+    } else {
+      // Ưu tiên trích phần "Chốt nhanh tổng quan" nếu có, ngược lại lấy 1-2 câu đầu
+      const quickMatch = /Chốt nhanh tổng quan[^\n]*\n+([\s\S]*?)(?=\n###|\n---|$)/i.exec(raw);
+      const snippetSource = quickMatch ? quickMatch[1] : raw;
+      const cleanSnippet = snippetSource
+        .replace(/^#{1,3}\s+/gm, '')
+        .replace(/\*\*|\*|`/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      lines.push(
+        `- Thầy đã luận: ${
+          cleanSnippet.length > 180 ? `${cleanSnippet.slice(0, 177)}...` : cleanSnippet
+        }`
+      );
     }
   }
 
-  return [
-    `🧙‍♂️ **Luận Giải Chuyên Sâu Từ Đại Sư Tử Vi Cho ${profile.name}:**`,
-    ``,
-    `Xét câu hỏi của gia chủ trên nền lá số **${chart.fiveElement}** (Mệnh chủ **${chart.soul}**, Thân chủ **${chart.body}**):`,
-    ``,
-    `**1. Các cung vị & Chính tinh trực tiếp chi phối vấn đề của bạn:**`,
-    palaceDetails,
-    ``,
-    mutagens.length > 0
-      ? `**2. Điểm huyệt Tứ Hóa (Cơ hội & Nút thắt cần lưu tâm):**\n${mutagens.slice(0, 6).join('\n')}`
-      : '',
-    ``,
-    `**3. Chiếu theo Nhật Vận ngày ${dateStr} (Ngày ${lunarInfo.dayCanChi} — Trực ${lunarInfo.zhi}, Sao ${lunarInfo.xiu}):**`,
-    `• Hôm nay là ${
-      lunarInfo.isHuangDao
-        ? 'ngày Hoàng Đạo cát khí hội tụ, rất thuận để triển khai bước đi có tính toán'
-        : 'ngày Hắc Đạo, châm ngôn của bậc trí giả là "lấy tĩnh chế động", chuẩn bị kỹ hồ sơ và nguồn lực trước khi xuất chiêu'
-    }.`,
-    `• Việc thuận lợi: ${lunarInfo.yiList.slice(0, 5).join(', ') || 'Giữ nhịp ổn định'}.`,
-    `• Lời khuyên phong thủy: Giữ tâm thế điềm tĩnh của ${chart.soul}, ưu tiên khung giờ Hoàng Đạo buổi sáng (Giờ Thìn 07h–09h hoặc Giờ Tỵ 09h–11h) để quyết việc lớn.`,
-    gatewayError
-      ? `\n*(Ghi chú kết nối Gateway ` +
-        '`gemini-argon`' +
-        `: ${gatewayError})*`
-      : '',
-  ]
-    .filter(Boolean)
-    .join('\n');
+  const joined = lines.join('\n');
+  return joined.length > 900 ? `${joined.slice(0, 897)}...` : joined;
 }
 
 /** Gửi câu hỏi tương tác của người dùng trong khung Chat ở Tab 4 tới Đại Sư Tử Vi AI. */
 export async function sendChatToMasterAi(params: {
   question: string;
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
+  priorSummary?: string;
   profile: PersonProfile;
   chart: NatalChart;
   horoscope: DailyHoroscope | null;
   selectedDate: Date;
 }): Promise<{
   ok: boolean;
-  reply: string;
+  reply?: string;
   fromGateway: boolean;
   gatewayError?: string;
+  errorCategory?: GatewayErrorCategory;
+  modelUsed?: string;
+  abuseDetected?: boolean;
 }> {
-  const { question, history, profile, chart, horoscope, selectedDate } = params;
+  const { question, history, priorSummary, profile, chart, horoscope, selectedDate } = params;
   const dateStr = formatDMY(selectedDate);
   const lunarInfo = getLunarDateInfo(
     selectedDate.getFullYear(),
     selectedDate.getMonth() + 1,
     selectedDate.getDate()
   );
-  const astroCtx = buildFullAstroContext(profile, chart, horoscope, lunarInfo, dateStr);
+  // Thống nhất giới hạn tối đa 8 tin nhắn gần nhất (4 cặp hỏi–đáp) để tối ưu token
+  const recentHistory = history.slice(-8);
+  const recentUserTexts = recentHistory
+    .filter((m) => m.role === 'user')
+    .slice(-4)
+    .reverse()
+    .map((m) => m.content);
+  if (priorSummary && priorSummary.trim()) {
+    recentUserTexts.push(priorSummary.trim());
+  }
 
-  const recentHistory = history.slice(-12);
+  const astroCtx = buildFullAstroContext(profile, chart, horoscope, lunarInfo, dateStr, selectedDate);
+  const dynamicTimeCtx = buildDynamicTimeContext(
+    profile,
+    chart,
+    question,
+    selectedDate,
+    recentUserTexts
+  );
+  const knowledgeCtx = selectKnowledgeSnippets(question, recentUserTexts);
+  const summaryBlock =
+    priorSummary && priorSummary.trim()
+      ? `\n\n=== TÓM TẮT NGỮ CẢNH CUỘC HỘI THOẠI TRƯỚC ĐÓ (CHỈ ĐỂ THAM KHẢO NGẦM) ===\n${priorSummary.trim()}`
+      : '';
+
+  const systemParts = [
+    getAiGatewayConfig().systemPersona,
+    astroCtx,
+    dynamicTimeCtx,
+    knowledgeCtx,
+  ].filter((p) => Boolean(p && p.trim()));
+
   const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
     {
       role: 'system',
-      content: `${getAiGatewayConfig().systemPersona}\n\n${astroCtx}`,
+      content: `${systemParts.join('\n\n')}${summaryBlock}`,
     },
     ...recentHistory,
     {
@@ -360,28 +476,26 @@ export async function sendChatToMasterAi(params: {
   ];
 
   const res = await callWithAutoFailover({ messages });
+  const modelUsed = getAiGatewayConfig().model;
   if (res.ok && res.content) {
-    const switchNote = res.switchedTo
-      ? `> ⚙️ Model "${res.switchedFrom}" đang quá tải / hết hạn mức — đã tự động chuyển sang model "${res.switchedTo}".\n\n`
-      : '';
+    const abuseDetected = ABUSE_TAG_REGEX.test(res.content);
+    const cleanReply =
+      res.content.replace(ABUSE_TAG_REGEX, '').trim() ||
+      'Thầy luôn tôn trọng bạn và sẵn sàng lắng nghe. Tuy nhiên xin bạn giữ thái độ lịch sự tối thiểu để chúng ta có thể tiếp tục trao đổi.';
     return {
       ok: true,
-      reply: switchNote + res.content,
+      reply: cleanReply,
       fromGateway: true,
+      modelUsed,
+      abuseDetected,
     };
   }
 
   return {
-    ok: true,
-    reply: buildContextualMasterAnswerOffline(
-      question,
-      profile,
-      chart,
-      lunarInfo,
-      dateStr,
-      res.error
-    ),
+    ok: false,
     fromGateway: false,
-    gatewayError: res.error,
+    gatewayError: res.error || 'Không thể kết nối AI Gateway.',
+    errorCategory: res.errorCategory || 'system',
+    modelUsed,
   };
 }

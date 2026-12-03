@@ -18,13 +18,14 @@ pub fn apply_no_window(cmd: &mut Command) {
 }
 
 /// Kiểm tra URL mở trình duyệt ngoài: chỉ cho phép http:// hoặc https://, chặn RCE qua rundll32 / file:// / SMB
+/// Cho phép ký tự `&` trong query string URL vì `rundll32` chạy trực tiếp qua CreateProcessW (không qua cmd.exe).
 pub fn validate_external_url(url: &str) -> Result<String, String> {
     let u = url.trim();
     let ok_scheme = u.starts_with("https://") || u.starts_with("http://");
     let has_forbidden = u.chars().any(|c| {
         c.is_whitespace()
             || c.is_control()
-            || matches!(c, '"' | '\'' | '`' | '$' | ';' | '|' | '&' | '<' | '>' | '\\')
+            || matches!(c, '"' | '\'' | '`' | '$' | ';' | '|' | '<' | '>' | '\\')
     });
     if ok_scheme && !has_forbidden && u.len() < 2048 {
         Ok(u.to_string())
@@ -88,7 +89,7 @@ pub struct GatewayCurlRequest<'a> {
     pub append_http_status: bool,
 }
 
-/// Thực thi GET đơn giản bằng curl.exe (dùng cho RSS VnExpress & API giá vàng Vang Today)
+/// Thực thi GET đơn giản bằng curl.exe (dùng cho API giá vàng Vang Today & thời tiết)
 pub fn run_simple_get(url: &str, timeout_secs: u64, empty_err: &str) -> Result<String, String> {
     let timeout_str = timeout_secs.to_string();
     let mut cmd = Command::new("curl.exe");
@@ -102,6 +103,33 @@ pub fn run_simple_get(url: &str, timeout_secs: u64, empty_err: &str) -> Result<S
         &timeout_str,
         "-A",
         "Mozilla/5.0 LNC4TL",
+        url,
+    ]);
+    apply_no_window(&mut cmd);
+
+    let output = cmd.output().map_err(|e| format!("Không chạy được curl: {}", e))?;
+    if !output.status.success() || output.stdout.is_empty() {
+        return Err(empty_err.to_string());
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// Thực thi GET cho các nguồn RSS/Atom/JSON quốc tế với User-Agent & Accept chuẩn trình duyệt desktop
+pub fn run_feed_get(url: &str, timeout_secs: u64, empty_err: &str) -> Result<String, String> {
+    let timeout_str = timeout_secs.to_string();
+    let mut cmd = Command::new("curl.exe");
+    cmd.args([
+        "-sL",
+        "--proto",
+        "=http,https",
+        "--proto-redir",
+        "=http,https",
+        "--max-time",
+        &timeout_str,
+        "-A",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        "-H",
+        "Accept: application/rss+xml, application/atom+xml, application/xml, text/xml, application/json;q=0.9, */*;q=0.8",
         url,
     ]);
     apply_no_window(&mut cmd);

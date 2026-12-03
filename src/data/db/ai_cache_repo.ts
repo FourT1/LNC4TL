@@ -2,20 +2,35 @@
 // db/ai_cache_repo.ts — Lưu & đọc lịch sử Chuyên Gia Tử Vi AI + Cache AI
 // ============================================================================
 
-import type { AiChatMessage, PersonId } from '../../core/types';
+import type { AiChatMessage, AiChatSession, PersonId } from '../../core/types';
 import { buildNatalMonthlyReading, type NatalAiReadingPayload } from '../natal_ai_readings';
 import { getDb, isTauriRuntime } from './connection';
 
 const LOCAL_AI_CHAT_FALLBACK_KEY = 'lnc4tl:ai_chat_messages_fallback_v1';
+const LOCAL_AI_SESSIONS_FALLBACK_KEY = 'lnc4tl:ai_chat_sessions_fallback_v1';
 const LOCAL_AI_DAILY_CACHE_KEY = 'lnc4tl:ai_daily_cache_fallback_v1';
+
+const MAX_RECENT_AI_SESSIONS = 5;
+const AI_SESSION_RETENTION_DAYS = 7;
 
 interface AiChatMessageRow {
   id: number;
   family_id: string;
   member_id: string;
+  session_id?: string;
   role: string;
   content: string;
   created_at: string;
+}
+
+interface AiChatSessionRow {
+  id: string;
+  family_id: string;
+  member_id: string;
+  title: string;
+  summary: string;
+  created_at: string;
+  updated_at: string;
 }
 
 /**
@@ -61,16 +76,89 @@ export async function getNatalAiReadingFromDb(
   }
 }
 
-/** Lấy lịch sử luận giải & hỏi đáp với Chuyên Gia Tử Vi AI của một thành viên */
-export async function getAiChatMessages(
-  familyId: string,
-  memberId: string
-): Promise<AiChatMessage[]> {
+/** Tự động dọn phiên chat Đại Sư Tử Vi AI: giữ tối đa 5 phiên gần nhất trong 7 ngày */
+export async function pruneAiChatSessions(familyId: string, memberId: string): Promise<void> {
+  const cutoffIso = new Date(Date.now() - AI_SESSION_RETENTION_DAYS * 86400_000).toISOString();
+
   if (!isTauriRuntime()) {
     try {
-      const raw = localStorage.getItem(LOCAL_AI_CHAT_FALLBACK_KEY);
-      const list: AiChatMessage[] = raw ? JSON.parse(raw) : [];
-      return list.filter((m) => m.familyId === familyId && m.memberId === memberId);
+      const rawSess = localStorage.getItem(LOCAL_AI_SESSIONS_FALLBACK_KEY);
+      const allSess: AiChatSession[] = rawSess ? JSON.parse(rawSess) : [];
+      const others = allSess.filter((s) => !(s.familyId === familyId && s.memberId === memberId));
+      const mine = allSess
+        .filter((s) => s.familyId === familyId && s.memberId === memberId && s.updatedAt >= cutoffIso)
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        .slice(0, MAX_RECENT_AI_SESSIONS);
+      const keptIds = new Set(mine.map((s) => s.id));
+      localStorage.setItem(LOCAL_AI_SESSIONS_FALLBACK_KEY, JSON.stringify([...others, ...mine]));
+
+      const rawMsgs = localStorage.getItem(LOCAL_AI_CHAT_FALLBACK_KEY);
+      if (rawMsgs) {
+        const allMsgs: AiChatMessage[] = JSON.parse(rawMsgs);
+        const prunedMsgs = allMsgs.filter((m) => {
+          if (m.familyId !== familyId || m.memberId !== memberId) return true;
+          return Boolean(m.sessionId && keptIds.has(m.sessionId));
+        });
+        localStorage.setItem(LOCAL_AI_CHAT_FALLBACK_KEY, JSON.stringify(prunedMsgs));
+      }
+    } catch {
+      // ignore
+    }
+    return;
+  }
+
+  try {
+    const database = await getDb();
+    await database.execute(
+      `DELETE FROM ai_chat_sessions WHERE family_id = ? AND member_id = ? AND updated_at < ?`,
+      [familyId, memberId, cutoffIso]
+    );
+    const keepRows = await database.select<{ id: string }[]>(
+      `SELECT id FROM ai_chat_sessions
+       WHERE family_id = ? AND member_id = ?
+       ORDER BY updated_at DESC
+       LIMIT ?`,
+      [familyId, memberId, MAX_RECENT_AI_SESSIONS]
+    );
+    const keptIds = keepRows.map((r) => r.id);
+    if (keptIds.length === 0) {
+      await database.execute(
+        `DELETE FROM ai_chat_messages WHERE family_id = ? AND member_id = ?`,
+        [familyId, memberId]
+      );
+      return;
+    }
+    const placeholders = keptIds.map(() => '?').join(', ');
+    await database.execute(
+      `DELETE FROM ai_chat_sessions
+       WHERE family_id = ? AND member_id = ? AND id NOT IN (${placeholders})`,
+      [familyId, memberId, ...keptIds]
+    );
+    await database.execute(
+      `DELETE FROM ai_chat_messages
+       WHERE family_id = ? AND member_id = ? AND (session_id = '' OR session_id NOT IN (${placeholders}))`,
+      [familyId, memberId, ...keptIds]
+    );
+  } catch (err) {
+    console.error('[DB] Failed to prune ai_chat_sessions:', err);
+  }
+}
+
+/** Lấy danh sách tối đa 5 cuộc hội thoại gần nhất trong 7 ngày của một thành viên */
+export async function listAiChatSessions(
+  familyId: string,
+  memberId: string
+): Promise<AiChatSession[]> {
+  await pruneAiChatSessions(familyId, memberId);
+
+  if (!isTauriRuntime()) {
+    try {
+      const raw = localStorage.getItem(LOCAL_AI_SESSIONS_FALLBACK_KEY);
+      const list: AiChatSession[] = raw ? JSON.parse(raw) : [];
+      return list
+        .filter((s) => s.familyId === familyId && s.memberId === memberId)
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        .slice(0, MAX_RECENT_AI_SESSIONS);
     } catch {
       return [];
     }
@@ -78,17 +166,112 @@ export async function getAiChatMessages(
 
   try {
     const database = await getDb();
-    const rows = await database.select<AiChatMessageRow[]>(
-      `SELECT * FROM ai_chat_messages
+    const rows = await database.select<AiChatSessionRow[]>(
+      `SELECT * FROM ai_chat_sessions
        WHERE family_id = ? AND member_id = ?
-       ORDER BY id ASC
-       LIMIT 100`,
-      [familyId, memberId]
+       ORDER BY updated_at DESC
+       LIMIT ?`,
+      [familyId, memberId, MAX_RECENT_AI_SESSIONS]
     );
     return rows.map((r) => ({
       id: r.id,
       familyId: r.family_id,
       memberId: r.member_id,
+      title: r.title,
+      summary: r.summary || '',
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    }));
+  } catch (err) {
+    console.error('[DB] Failed to list ai_chat_sessions:', err);
+    return [];
+  }
+}
+
+/** Tạo mới hoặc cập nhật thông tin & bản tóm tắt ngầm cho một phiên hội thoại */
+export async function upsertAiChatSession(session: AiChatSession): Promise<void> {
+  if (!isTauriRuntime()) {
+    try {
+      const raw = localStorage.getItem(LOCAL_AI_SESSIONS_FALLBACK_KEY);
+      const list: AiChatSession[] = raw ? JSON.parse(raw) : [];
+      const next = list.filter((s) => s.id !== session.id);
+      next.unshift(session);
+      localStorage.setItem(LOCAL_AI_SESSIONS_FALLBACK_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+    await pruneAiChatSessions(session.familyId, session.memberId);
+    return;
+  }
+
+  try {
+    const database = await getDb();
+    await database.execute(
+      `INSERT INTO ai_chat_sessions (id, family_id, member_id, title, summary, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         title = excluded.title,
+         summary = excluded.summary,
+         updated_at = excluded.updated_at`,
+      [
+        session.id,
+        session.familyId,
+        session.memberId,
+        session.title,
+        session.summary,
+        session.createdAt,
+        session.updatedAt,
+      ]
+    );
+    await pruneAiChatSessions(session.familyId, session.memberId);
+  } catch (err) {
+    console.error('[DB] Failed to upsert ai_chat_session:', err);
+  }
+}
+
+/** Lấy lịch sử luận giải & hỏi đáp với Chuyên Gia Tử Vi AI của một thành viên */
+export async function getAiChatMessages(
+  familyId: string,
+  memberId: string,
+  sessionId?: string
+): Promise<AiChatMessage[]> {
+  if (!isTauriRuntime()) {
+    try {
+      const raw = localStorage.getItem(LOCAL_AI_CHAT_FALLBACK_KEY);
+      const list: AiChatMessage[] = raw ? JSON.parse(raw) : [];
+      return list.filter(
+        (m) =>
+          m.familyId === familyId &&
+          m.memberId === memberId &&
+          (!sessionId || m.sessionId === sessionId)
+      );
+    } catch {
+      return [];
+    }
+  }
+
+  try {
+    const database = await getDb();
+    const rows = sessionId
+      ? await database.select<AiChatMessageRow[]>(
+          `SELECT * FROM ai_chat_messages
+           WHERE family_id = ? AND member_id = ? AND session_id = ?
+           ORDER BY id ASC
+           LIMIT 100`,
+          [familyId, memberId, sessionId]
+        )
+      : await database.select<AiChatMessageRow[]>(
+          `SELECT * FROM ai_chat_messages
+           WHERE family_id = ? AND member_id = ?
+           ORDER BY id ASC
+           LIMIT 100`,
+          [familyId, memberId]
+        );
+    return rows.map((r) => ({
+      id: r.id,
+      familyId: r.family_id,
+      memberId: r.member_id,
+      sessionId: r.session_id || '',
       role: r.role === 'user' ? 'user' : 'assistant',
       content: r.content,
       createdAt: r.created_at,
@@ -104,7 +287,8 @@ export async function appendAiChatMessage(
   familyId: string,
   memberId: string,
   role: 'user' | 'assistant',
-  content: string
+  content: string,
+  sessionId = ''
 ): Promise<AiChatMessage> {
   const nowIso = new Date().toISOString();
 
@@ -113,6 +297,7 @@ export async function appendAiChatMessage(
       id: Date.now(),
       familyId,
       memberId,
+      sessionId,
       role,
       content,
       createdAt: nowIso,
@@ -130,30 +315,48 @@ export async function appendAiChatMessage(
 
   const database = await getDb();
   const res = await database.execute(
-    `INSERT INTO ai_chat_messages (family_id, member_id, role, content, created_at)
-     VALUES (?, ?, ?, ?, ?)`,
-    [familyId, memberId, role, content, nowIso]
+    `INSERT INTO ai_chat_messages (family_id, member_id, session_id, role, content, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [familyId, memberId, sessionId, role, content, nowIso]
   );
 
   return {
     id: Number(res.lastInsertId || Date.now()),
     familyId,
     memberId,
+    sessionId,
     role,
     content,
     createdAt: nowIso,
   };
 }
 
-/** Xoá toàn bộ lịch sử trò chuyện Chuyên Gia Tử Vi AI của một thành viên để bấm độn lại từ đầu */
-export async function clearAiChatMessages(familyId: string, memberId: string): Promise<void> {
+/** Xoá lịch sử trò chuyện Chuyên Gia Tử Vi AI (theo phiên hoặc toàn bộ thành viên) */
+export async function clearAiChatMessages(
+  familyId: string,
+  memberId: string,
+  sessionId?: string
+): Promise<void> {
   if (!isTauriRuntime()) {
     try {
       const raw = localStorage.getItem(LOCAL_AI_CHAT_FALLBACK_KEY);
-      const list: AiChatMessage[] = (raw ? JSON.parse(raw) : []).filter(
-        (m: AiChatMessage) => !(m.familyId === familyId && m.memberId === memberId)
-      );
+      const list: AiChatMessage[] = (raw ? JSON.parse(raw) : []).filter((m: AiChatMessage) => {
+        if (m.familyId !== familyId || m.memberId !== memberId) return true;
+        if (sessionId) return m.sessionId !== sessionId;
+        return false;
+      });
       localStorage.setItem(LOCAL_AI_CHAT_FALLBACK_KEY, JSON.stringify(list));
+
+      const rawSess = localStorage.getItem(LOCAL_AI_SESSIONS_FALLBACK_KEY);
+      if (rawSess) {
+        const sessList: AiChatSession[] = JSON.parse(rawSess);
+        const nextSess = sessList.filter((s) => {
+          if (s.familyId !== familyId || s.memberId !== memberId) return true;
+          if (sessionId) return s.id !== sessionId;
+          return false;
+        });
+        localStorage.setItem(LOCAL_AI_SESSIONS_FALLBACK_KEY, JSON.stringify(nextSess));
+      }
     } catch {
       // ignore
     }
@@ -162,10 +365,25 @@ export async function clearAiChatMessages(familyId: string, memberId: string): P
 
   try {
     const database = await getDb();
-    await database.execute(
-      'DELETE FROM ai_chat_messages WHERE family_id = ? AND member_id = ?',
-      [familyId, memberId]
-    );
+    if (sessionId) {
+      await database.execute(
+        'DELETE FROM ai_chat_messages WHERE family_id = ? AND member_id = ? AND session_id = ?',
+        [familyId, memberId, sessionId]
+      );
+      await database.execute(
+        'DELETE FROM ai_chat_sessions WHERE family_id = ? AND member_id = ? AND id = ?',
+        [familyId, memberId, sessionId]
+      );
+    } else {
+      await database.execute(
+        'DELETE FROM ai_chat_messages WHERE family_id = ? AND member_id = ?',
+        [familyId, memberId]
+      );
+      await database.execute(
+        'DELETE FROM ai_chat_sessions WHERE family_id = ? AND member_id = ?',
+        [familyId, memberId]
+      );
+    }
   } catch (err) {
     console.error('[DB] Failed to clear ai_chat_messages:', err);
   }

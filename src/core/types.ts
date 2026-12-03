@@ -547,13 +547,23 @@ export interface SupabaseAuthConfig {
 }
 
 // ---------------------------------------------------------------------------
-// Chuyên Gia Tử Vi AI & Proxy / Gateway Types (gemini-argon -> gemini-4-argon)
+// Chuyên Gia Tử Vi AI & Proxy / Gateway Types
 // ---------------------------------------------------------------------------
 
-export type ArgonThinkingLevel = 'LOW' | 'MEDIUM' | 'HIGH';
+export type AiThinkingLevel = 'LOW' | 'MEDIUM' | 'HIGH';
+export type GatewayErrorCategory = 'api_or_model' | 'system';
 
-/** Các nguồn Gateway AI hỗ trợ chọn nhanh hoặc tự nhập */
-export type GatewayProviderPreset = '9router' | 'openrouter' | 'lnc_google' | 'groq' | 'custom';
+/** Các nguồn AI hỗ trợ (trực tiếp hoặc qua Gateway trung gian) */
+export type GatewayProviderPreset =
+  | 'claude'
+  | 'lnc_google'
+  | 'groq'
+  | '9router'
+  | 'openrouter'
+  | 'custom';
+
+/** Phân nhóm nguồn AI: gọi trực tiếp API hãng hoặc qua Gateway trung gian chuẩn OpenAI */
+export type GatewayProviderGroup = 'direct' | 'proxy';
 
 /** Hồ sơ cấu hình lưu riêng cho từng nhà cung cấp Gateway (không dùng chung 1 API Key) */
 export interface GatewayProviderProfile {
@@ -568,9 +578,9 @@ export interface AiGatewayConfig {
   gatewayUrl: string;
   virtualKey: string;
   model: string;
-  thinkingLevel: ArgonThinkingLevel;
+  thinkingLevel: AiThinkingLevel;
   systemPersona: string;
-  /** Lưu riêng URL, API Key và Model cho từng Provider (9router, openrouter, lnc_google, groq, custom) */
+  /** Lưu riêng URL, API Key và Model cho từng Provider (claude, lnc_google, groq, 9router, openrouter, custom) */
   providerProfiles?: Partial<Record<GatewayProviderPreset, GatewayProviderProfile>>;
 }
 
@@ -579,9 +589,21 @@ export interface AiChatMessage {
   id: number;
   familyId: string;
   memberId: string;
+  sessionId?: string;
   role: 'user' | 'assistant';
   content: string;
   createdAt: string;
+}
+
+/** Một phiên hội thoại với Đại Sư Tử Vi AI (tối đa 5 phiên gần nhất trong 7 ngày) */
+export interface AiChatSession {
+  id: string;
+  familyId: string;
+  memberId: string;
+  title: string;
+  summary: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 /** Thông tin một model trả về từ tài khoản Google qua Gateway (/v1/models) */

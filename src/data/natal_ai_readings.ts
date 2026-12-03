@@ -474,7 +474,7 @@ export function buildDailyAiReading(date: Date): DailyAiReadingResult {
 }
 
 /**
- * Tự động luận giải Nhật Vận theo ngày qua Chuyên Gia Tử Vi AI (gemini-argon Gateway)
+ * Tự động luận giải Nhật Vận theo ngày qua Chuyên Gia Tử Vi AI (AI Gateway)
  * mà không cần người dùng đặt câu hỏi, có cache theo ngày.
  */
 export async function fetchMasterDailyAiReading(date: Date): Promise<DailyAiReadingResult> {

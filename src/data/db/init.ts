@@ -167,9 +167,26 @@ export async function initDatabase(): Promise<void> {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         family_id TEXT NOT NULL DEFAULT 'family_default',
         member_id TEXT NOT NULL,
+        session_id TEXT NOT NULL DEFAULT '',
         role TEXT NOT NULL,
         content TEXT NOT NULL,
         created_at TEXT DEFAULT (datetime('now'))
+      );
+    `);
+
+    await database
+      .execute(`ALTER TABLE ai_chat_messages ADD COLUMN session_id TEXT NOT NULL DEFAULT ''`)
+      .catch(() => {});
+
+    await database.execute(`
+      CREATE TABLE IF NOT EXISTS ai_chat_sessions (
+        id TEXT PRIMARY KEY,
+        family_id TEXT NOT NULL DEFAULT 'family_default',
+        member_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        summary TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
       );
     `);
 

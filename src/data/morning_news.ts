@@ -1,30 +1,84 @@
 // ============================================================================
 // morning_news.ts — Dữ liệu Bản tin Chào Ngày Mới cho T (Công nghệ & AI)
-// và L (Giá Vàng Nhẫn 9999 Việt Nam & Tin tức thế giới tác động giá vàng)
-// Chu kỳ cập nhật tự động vào 07:00 sáng mỗi ngày.
+// và L (Giá Vàng Nhẫn 9999 Việt Nam, Tin thế giới & Dự báo giá vàng).
+// Tổng hợp RSS/Atom quốc tế uy tín, gom cụm xếp hạng theo độ Hot toàn cầu,
+// tự động dịch sang tiếng Việt qua Rust backend và lưu cache chu kỳ 07:00.
 // ============================================================================
 
 import { invoke } from '@tauri-apps/api/core';
+import {
+  EXPERT_GOLD_FEED_SOURCES,
+  extractExpertOutlooks,
+  type GoldExpertOutlook,
+} from '../core/gold_expert_engine';
+import { getCachedSnapshot } from './gold_price';
+import {
+  GOLD_FEED_SOURCES,
+  HN_FRONT_PAGE_URL,
+  TECH_FEED_SOURCES,
+  parseFeedXml,
+  parseHnAlgoliaJson,
+  polishVietnameseTranslation,
+  rankGoldArticles,
+  rankTechArticles,
+  type GoldImpact,
+  type GoldNewsCategory,
+  type RawFeedItem,
+  type RelatedSource,
+  type TechCategory,
+} from '../core/news_engine';
 
 export interface TechNewsItem {
   id: string;
+  category: TechCategory;
   tag: string;
+  /** Tiêu đề tiếng Việt (hoặc bản gốc nếu đang chờ dịch/offline) */
+  title: string;
   /** Nội dung tóm tắt ngắn gọn */
   summary: string;
-  /** Cụm chữ hiển thị có gắn link ẩn */
+  /** Tiêu đề tiếng Anh gốc */
+  originalTitle: string;
+  /** Tóm tắt tiếng Anh gốc */
+  originalSummary: string;
+  /** Tên trang tin đại diện */
+  source: string;
+  /** Cụm chữ hiển thị có gắn link ẩn (giữ tương thích ngược) */
   linkText: string;
-  /** Đường dẫn bài viết gốc (tiếng Việt) */
+  /** Đường dẫn bài viết gốc */
   url: string;
+  publishedAt: string | null;
+  hoursAgo: number;
+  hotScore: number;
+  coverageCount: number;
+  relatedSources: RelatedSource[];
+  translated: boolean;
 }
 
 export interface GoldWorldNewsItem {
   id: string;
+  category: GoldNewsCategory;
+  impact: GoldImpact;
+  /** Tiêu đề tiếng Việt */
+  title: string;
   /** Nội dung tóm tắt ngắn gọn tác động đến giá vàng */
   summary: string;
-  /** Cụm chữ hiển thị có gắn link ẩn */
+  /** Tiêu đề tiếng Anh gốc (dùng cho engine dự báo định lượng) */
+  originalTitle: string;
+  /** Tóm tắt tiếng Anh gốc (dùng cho engine dự báo định lượng) */
+  originalSummary: string;
+  /** Tên trang tin đại diện */
+  source: string;
+  /** Cụm chữ hiển thị có gắn link ẩn (giữ tương thích ngược) */
   linkText: string;
-  /** Đường dẫn bài viết gốc (ưu tiên tiếng Việt) */
+  /** Đường dẫn bài viết gốc */
   url: string;
+  publishedAt: string | null;
+  hoursAgo: number;
+  hotScore: number;
+  coverageCount: number;
+  relatedSources: RelatedSource[];
+  translated: boolean;
+  trust?: number;
 }
 
 export interface VietnamGold9999Info {
@@ -51,6 +105,20 @@ export interface MorningBriefingData {
   gold9999: VietnamGold9999Info;
   goldNews: GoldWorldNewsItem[];
   techNews: TechNewsItem[];
+  goldExpertOutlooks: GoldExpertOutlook[];
+}
+
+export interface LiveNewsData {
+  cycleKey: string;
+  techNews: TechNewsItem[];
+  goldNews: GoldWorldNewsItem[];
+  goldExpertOutlooks: GoldExpertOutlook[];
+  sourcesUsed: {
+    tech: string[];
+    gold: string[];
+  };
+  /** Thời điểm tải thành công (ISO) */
+  fetchedAt: string;
 }
 
 /**
@@ -98,139 +166,280 @@ const GOLD_SNAPSHOTS: Array<Omit<VietnamGold9999Info, 'cycleKey'>> = [
   },
 ];
 
-const GOLD_WORLD_NEWS: GoldWorldNewsItem[] = [
-  {
-    id: 'gold-1',
-    summary:
-      'Chỉ số USD quốc tế hạ nhiệt và kỳ vọng Fed điều chỉnh lộ trình lãi suất tiếp tục thúc đẩy dòng vốn trú ẩn tìm đến kim loại quý trên thị trường thế giới',
-    linkText: 'Xem phân tích trên VnExpress',
-    url: 'https://vnexpress.net/chu-de/gia-vang-1403',
-  },
-  {
-    id: 'gold-2',
-    summary:
-      'Nhu cầu tích trữ vàng nhẫn 9999 tại châu Á và Việt Nam duy trì ở mức cao trước biến động địa chính trị toàn cầu, giữ nhịp giá trong nước neo sát đỉnh',
-    linkText: 'Đọc bản tin Báo Lao Động',
-    url: 'https://laodong.vn/tien-te-dau-tu/',
-  },
-  {
-    id: 'gold-3',
-    summary:
-      'Các ngân hàng trung ương tiếp tục mua ròng vàng vật chất trong quý mới, tạo vùng đệm hỗ trợ vững chắc cho giá vàng thế giới quanh ngưỡng 4.050 USD/ounce',
-    linkText: 'Theo dõi trên CafeF',
-    url: 'https://cafef.vn/tai-chinh-quoc-te.chn',
-  },
+const mkFallbackGold = (
+  id: string,
+  category: GoldNewsCategory,
+  impact: GoldImpact,
+  title: string,
+  summary: string,
+  source: string,
+  url: string,
+  hotScore: number,
+  originalTitle: string
+): GoldWorldNewsItem => ({
+  id,
+  category,
+  impact,
+  title,
+  summary,
+  originalTitle,
+  originalSummary: originalTitle,
+  source,
+  linkText: `Đọc trên ${source}`,
+  url,
+  publishedAt: null,
+  hoursAgo: 3,
+  hotScore,
+  coverageCount: 1,
+  relatedSources: [],
+  translated: true,
+  trust: 1.0,
+});
+
+const GOLD_WORLD_NEWS_POOL: GoldWorldNewsItem[] = [
+  mkFallbackGold(
+    'gold-1',
+    'Fed & Lãi suất',
+    'bullish',
+    'Kỳ vọng Fed hạ lãi suất và USD hạ nhiệt thúc đẩy nhu cầu kim loại quý',
+    'Chỉ số USD quốc tế hạ nhiệt cùng kỳ vọng điều chỉnh lộ trình lãi suất của Fed giúp lực cầu trú ẩn duy trì tích cực.',
+    'Kitco News',
+    'https://www.kitco.com/',
+    82,
+    'Fed rate cut expectations and softer dollar support gold prices'
+  ),
+  mkFallbackGold(
+    'gold-2',
+    'NHTW & ETF',
+    'bullish',
+    'Ngân hàng trung ương tiếp tục mua ròng vàng vật chất củng cố vùng hỗ trợ',
+    'Lượng mua ròng ổn định từ các ngân hàng trung ương và nhu cầu tích trữ tại châu Á tạo bệ đỡ vững chắc cho giá vàng.',
+    'World Gold Council',
+    'https://www.gold.org/',
+    78,
+    'Central bank gold buying and Asian physical demand support bullion'
+  ),
+  mkFallbackGold(
+    'gold-3',
+    'Địa chính trị',
+    'bullish',
+    'Rủi ro địa chính trị và chính sách thuế quan duy trì dòng vốn trú ẩn an toàn',
+    'Bất ổn thương mại và căng thẳng địa chính trị toàn cầu khiến nhiều quỹ duy trì tỷ trọng vàng phòng thủ.',
+    'Reuters',
+    'https://www.reuters.com/markets/commodities/',
+    76,
+    'Geopolitical risks and tariff uncertainty boost safe-haven gold demand'
+  ),
+  mkFallbackGold(
+    'gold-4',
+    'USD & Lạm phát',
+    'neutral',
+    'Nhà đầu tư chờ dữ liệu lạm phát PCE của Mỹ để định hướng xu hướng vàng',
+    'Thị trường kim loại quý giao dịch thận trọng trước thời điểm công bố chỉ số lạm phát PCE và biên bản FOMC.',
+    'FXStreet',
+    'https://www.fxstreet.com/markets/commodities/metals/gold',
+    73,
+    'Gold holds steady ahead of US PCE inflation data and Fed signals'
+  ),
+  mkFallbackGold(
+    'gold-5',
+    'Fed & Lãi suất',
+    'bearish',
+    'Lợi suất trái phiếu Mỹ nhích tăng gây áp lực chốt lời ngắn hạn lên vàng',
+    'Đà phục hồi của lợi suất kỳ hạn 10 năm làm tăng chi phí cơ hội nắm giữ tài sản không sinh lãi như vàng.',
+    'Investing.com',
+    'https://www.investing.com/commodities/gold',
+    70,
+    'Rising US Treasury yields pressure gold prices in short-term pullback'
+  ),
+  mkFallbackGold(
+    'gold-6',
+    'Phân tích Vàng',
+    'neutral',
+    'Giá vàng nhẫn 9999 trong nước neo bám sát biến động XAU/USD và tỷ giá',
+    'Biên độ mua bán vàng nhẫn 9999 tại DOJI, PNJ, SJC biến động đồng pha với xu hướng vàng thế giới.',
+    'VnExpress Kinh doanh',
+    'https://vnexpress.net/chu-de/gia-vang-1403',
+    68,
+    'Domestic 9999 gold ring tracks global XAU/USD movement'
+  ),
+  mkFallbackGold(
+    'gold-7',
+    'NHTW & ETF',
+    'bullish',
+    'Dòng tiền các quỹ ETF vàng quốc tế ghi nhận tuần hút ròng trở lại',
+    'Các quỹ ETF lớn tăng nắm giữ vàng vật chất khi nhà đầu tư phòng ngừa biến động thị trường cổ phiếu.',
+    'Mining.com',
+    'https://www.mining.com/',
+    65,
+    'Gold ETF inflows rebound as institutional investors hedge equity volatility'
+  ),
+  mkFallbackGold(
+    'gold-8',
+    'USD & Lạm phát',
+    'bearish',
+    'Đồng USD mạnh lên trong rổ tiền tệ khiến vàng chịu áp lực điều chỉnh kỹ thuật',
+    'Chỉ số DXY tăng điểm khiến giá vàng trở nên đắt đỏ hơn đối với nhà đầu tư nắm giữ các đồng tiền khác.',
+    'CNBC',
+    'https://www.cnbc.com/commodities/',
+    63,
+    'Stronger US dollar weighs on gold and silver futures'
+  ),
+  mkFallbackGold(
+    'gold-9',
+    'Phân tích Vàng',
+    'neutral',
+    'Hội đồng Vàng Thế giới thử nghiệm mô hình thanh toán vàng kỹ thuật số mới',
+    'Nhiều ngân hàng lớn thử nghiệm chuẩn thanh toán mới nhằm mở rộng vai trò tài sản thế chấp của vàng vật chất.',
+    'Mining.com',
+    'https://www.mining.com/',
+    60,
+    'World Gold Council tests digital settlement model for institutional bullion'
+  ),
+  mkFallbackGold(
+    'gold-10',
+    'Kinh tế vĩ mô',
+    'neutral',
+    'Tỷ giá USD/VND và điều hành thị trường vàng là tâm điểm theo dõi trong tuần',
+    'Nhà đầu tư trong nước được khuyến nghị theo dõi chênh lệch giá trong nước và thế giới trước khi giao dịch.',
+    'CafeF',
+    'https://cafef.vn/tai-chinh-quoc-te.chn',
+    58,
+    'Currency policy and domestic spread remain key factors for gold buyers'
+  ),
 ];
+
+const mkFallbackTech = (
+  id: string,
+  category: TechCategory,
+  tag: string,
+  title: string,
+  summary: string,
+  source: string,
+  url: string,
+  hotScore: number
+): TechNewsItem => ({
+  id,
+  category,
+  tag,
+  title,
+  summary,
+  originalTitle: title,
+  originalSummary: summary,
+  source,
+  linkText: `xem trên ${source}`,
+  url,
+  publishedAt: null,
+  hoursAgo: 4,
+  hotScore,
+  coverageCount: 1,
+  relatedSources: [],
+  translated: true,
+});
 
 const TECH_AI_NEWS: TechNewsItem[] = [
-  {
-    id: 'tech-1',
-    tag: 'AI & Tự động hóa',
-    summary:
-      'Giải pháp Trợ lý AI xử lý hồ sơ thông minh giành Quán quân AI Hackathon Việt Nam, mở ra làn sóng ứng dụng AI Agent chuyên sâu cho doanh nghiệp',
-    linkText: 'xem chi tiết trên VnExpress Số Hóa',
-    url: 'https://vnexpress.net/so-hoa/cong-nghe',
-  },
-  {
-    id: 'tech-2',
-    tag: 'Thiết bị & Phần cứng',
-    summary:
-      'Dòng iPhone màn hình gập thế hệ mới và các mẫu laptop AI chạy chip tiến trình 2nm tạo cơn sốt đặt trước trên các diễn đàn công nghệ Việt Nam',
-    linkText: 'thảo luận sôi nổi tại Tinh Tế',
-    url: 'https://tinhte.vn/',
-  },
-  {
-    id: 'tech-3',
-    tag: 'Bán dẫn & Chip nhớ',
-    summary:
-      'Nhu cầu cụm máy chủ huấn luyện AI bùng nổ khiến nguồn cung chip nhớ HBM và DRAM toàn cầu khan hiếm, định hình lại giá linh kiện phần cứng',
-    linkText: 'cập nhật trên Dân Trí Công Nghệ',
-    url: 'https://dantri.com.vn/cong-nghe.htm',
-  },
-  {
-    id: 'tech-4',
-    tag: 'An ninh mạng',
-    summary:
-      'Chuyên gia bảo mật phát đi cảnh báo khẩn về lỗ hổng thực thi mã từ xa trên máy chủ web, khuyến nghị quản trị viên cập nhật bản vá ngay lập tức',
-    linkText: 'xem khuyến nghị tại Tuổi Trẻ Công Nghệ',
-    url: 'https://tuoitre.vn/cong-nghe.htm',
-  },
-  {
-    id: 'tech-5',
-    tag: 'Chuyển đổi số',
-    summary:
-      'Ứng dụng VNeID mở rộng tích hợp liên kết an sinh và đăng nhập một chạm trên nhiều nền tảng số quốc gia, thu hút lượng lớn tương tác trên mạng xã hội',
-    linkText: 'xem hướng dẫn trên GenK',
-    url: 'https://genk.vn/',
-  },
-  {
-    id: 'tech-6',
-    tag: 'AI tạo sinh',
-    summary:
-      'Các mô hình AI tạo sinh thế hệ mới hỗ trợ tiếng Việt tốt hơn, được nhiều doanh nghiệp trong nước tích hợp vào chăm sóc khách hàng và soạn thảo văn bản',
-    linkText: 'đọc thêm trên VnExpress Khoa học Công nghệ',
-    url: 'https://vnexpress.net/khoa-hoc-cong-nghe',
-  },
-  {
-    id: 'tech-7',
-    tag: 'Lập trình',
-    summary:
-      'Cộng đồng lập trình viên Việt Nam chuyển dần sang quy trình làm việc cùng AI Agent, rút ngắn thời gian viết mã và kiểm thử phần mềm',
-    linkText: 'xem thảo luận trên Viblo',
-    url: 'https://viblo.asia/',
-  },
-  {
-    id: 'tech-8',
-    tag: 'Viễn thông',
-    summary:
-      'Các nhà mạng mở rộng vùng phủ sóng 5G tại nhiều tỉnh thành, kéo theo làn sóng nâng cấp điện thoại hỗ trợ băng tần mới',
-    linkText: 'cập nhật trên VietnamNet ICT',
-    url: 'https://vietnamnet.vn/thong-tin-truyen-thong',
-  },
-  {
-    id: 'tech-9',
-    tag: 'Xe điện & Pin',
-    summary:
-      'Công nghệ pin thể rắn và trạm sạc nhanh tiếp tục được đầu tư mạnh, hứa hẹn cải thiện quãng đường di chuyển của xe điện tại Việt Nam',
-    linkText: 'xem chi tiết trên Dân Trí',
-    url: 'https://dantri.com.vn/cong-nghe.htm',
-  },
-  {
-    id: 'tech-10',
-    tag: 'Lừa đảo trực tuyến',
-    summary:
-      'Thủ đoạn giả giọng nói và video deepfake bằng AI để lừa chuyển tiền gia tăng, người dùng được khuyến cáo xác minh qua cuộc gọi trực tiếp',
-    linkText: 'xem cảnh báo trên VnExpress',
-    url: 'https://vnexpress.net/khoa-hoc-cong-nghe',
-  },
+  mkFallbackTech(
+    'tech-1',
+    'mobile',
+    'Điện thoại',
+    'Lộ diện thông số flagship Android dùng chip 2nm và bộ nhớ LPDDR6',
+    'Các mẫu smartphone cao cấp thế hệ mới tập trung nâng cấp hiệu năng AI trực tiếp trên thiết bị và tối ưu thời lượng pin.',
+    'GSMArena',
+    'https://www.gsmarena.com/',
+    74
+  ),
+  mkFallbackTech(
+    'tech-2',
+    'ai',
+    'AI',
+    'Thế hệ AI Agent mới hỗ trợ tự động hóa quy trình lập trình và kiểm thử',
+    'Các mô hình AI chuyên sâu đang chuyển từ hỏi đáp đơn thuần sang thực thi tác vụ đa bước và rà soát mã nguồn.',
+    'TechCrunch AI',
+    'https://techcrunch.com/category/artificial-intelligence/',
+    72
+  ),
+  mkFallbackTech(
+    'tech-3',
+    'hardware',
+    'Phần cứng PC',
+    'Thị trường bộ nhớ DDR5 và HBM biến động theo nhu cầu máy chủ AI',
+    'Nhu cầu hạ tầng huấn luyện AI đẩy công suất sản xuất bộ nhớ băng thông cao tăng mạnh, ảnh hưởng giá linh kiện PC.',
+    "Tom's Hardware",
+    'https://www.tomshardware.com/',
+    70
+  ),
+  mkFallbackTech(
+    'tech-4',
+    'mobile',
+    'Điện thoại',
+    'Apple và Google mở rộng tính năng AI xử lý cục bộ trên iOS và Android',
+    'Người dùng được kiểm soát chặt hơn quyền riêng tư dữ liệu trò chuyện khi vận hành trợ lý thông minh trên điện thoại.',
+    '9to5Mac',
+    'https://9to5mac.com/',
+    68
+  ),
+  mkFallbackTech(
+    'tech-5',
+    'hardware',
+    'Phần cứng PC',
+    'Đánh giá hiệu năng laptop gaming và workstation trang bị GPU thế hệ mới',
+    'Kiến trúc đồ họa mới kết hợp NPU chuyên dụng giúp tăng tốc xử lý đồ họa 3D và tác vụ dựng phim ngoại tuyến.',
+    "Tom's Hardware",
+    'https://www.tomshardware.com/',
+    66
+  ),
+  mkFallbackTech(
+    'tech-6',
+    'ai',
+    'AI',
+    'Các phòng lab lớn siết chặt quy trình kiểm định an toàn trước khi phát hành model',
+    'Chuyên gia bảo mật nhấn mạnh yêu cầu đánh giá rủi ro tự hành đối với những mô hình AI kích thước lớn sắp ra mắt.',
+    'The Verge',
+    'https://www.theverge.com/',
+    64
+  ),
+  mkFallbackTech(
+    'tech-7',
+    'mobile',
+    'Điện thoại',
+    'Xu hướng thiết bị đeo tích hợp AI ghi âm và tóm tắt cuộc gọi thông minh',
+    'Nhiều hãng công nghệ đưa trợ lý tóm tắt cuộc họp thời gian thực lên tai nghe và đồng hồ thông minh.',
+    '9to5Google',
+    'https://9to5google.com/',
+    62
+  ),
+  mkFallbackTech(
+    'tech-8',
+    'hardware',
+    'Phần cứng PC',
+    'Cập nhật lộ trình CPU tiến trình tiên tiến và chuẩn lưu trữ PCIe tốc độ cao',
+    'Các bộ xử lý mới tối ưu hiệu suất đơn nhân và điện năng tiêu thụ cho cả máy trạm lẫn laptop mỏng nhẹ.',
+    'Ars Technica',
+    'https://arstechnica.com/',
+    60
+  ),
+  mkFallbackTech(
+    'tech-9',
+    'ai',
+    'AI',
+    'Kiến trúc AI mã hóa đầu cuối bảo vệ dữ liệu riêng tư của doanh nghiệp',
+    'Giải pháp tính toán bảo mật giúp ngăn truy cập trái phép vào dữ liệu đầu vào trong quá trình suy luận mô hình.',
+    'TechCrunch AI',
+    'https://techcrunch.com/category/artificial-intelligence/',
+    58
+  ),
+  mkFallbackTech(
+    'tech-10',
+    'tech',
+    'Công nghệ',
+    'Cảnh báo lỗ hổng bảo mật khai thác tự động và biện pháp phòng vệ cho máy chủ',
+    'Cơ quan an ninh mạng khuyến nghị cập nhật bản vá sớm trước làn sóng tấn công dò quét tự động hóa bằng AI.',
+    'VnExpress Số Hóa',
+    'https://vnexpress.net/so-hoa/cong-nghe',
+    56
+  ),
 ];
 
-/** Thêm vài tin thị trường dự phòng để luân phiên khi không có mạng */
-const GOLD_WORLD_NEWS_EXTRA: GoldWorldNewsItem[] = [
-  {
-    id: 'gold-4',
-    summary:
-      'Biến động lợi suất trái phiếu Mỹ và dữ liệu lạm phát mới tác động trực tiếp đến kỳ vọng nắm giữ vàng của nhà đầu tư quốc tế',
-    linkText: 'Xem trên VnExpress Kinh doanh',
-    url: 'https://vnexpress.net/kinh-doanh',
-  },
-  {
-    id: 'gold-5',
-    summary:
-      'Chênh lệch giữa giá vàng trong nước và thế giới vẫn ở mức cao, người mua vàng nhẫn được khuyến nghị theo dõi kỹ trước khi giao dịch',
-    linkText: 'Đọc trên Báo Lao Động',
-    url: 'https://laodong.vn/tien-te-dau-tu/',
-  },
-  {
-    id: 'gold-6',
-    summary:
-      'Tỷ giá USD/VND và chính sách điều hành của Ngân hàng Nhà nước là yếu tố then chốt chi phối mặt bằng giá vàng nhẫn 9999 trong nước',
-    linkText: 'Theo dõi trên CafeF',
-    url: 'https://cafef.vn/tai-chinh-ngan-hang.chn',
-  },
-];
-
-/** Băm chuỗi khóa chu kỳ thành số nguyên (dùng để xoay vòng nội dung theo ngày) */
 function hashKey(key: string): number {
   let hash = 0;
   for (let i = 0; i < key.length; i++) {
@@ -239,22 +448,70 @@ function hashKey(key: string): number {
   return Math.abs(hash);
 }
 
-/** Lấy `count` phần tử liên tiếp (vòng tròn) bắt đầu từ vị trí `offset` */
 function rotatePick<T>(pool: T[], offset: number, count: number): T[] {
   const n = Math.min(count, pool.length);
   return Array.from({ length: n }, (_, i) => pool[(offset + i) % pool.length]);
 }
 
+const FALLBACK_EXPERT_OUTLOOKS: GoldExpertOutlook[] = [
+  {
+    id: 'expert-fallback-1',
+    expertName: 'World Gold Council',
+    stance: 'bullish',
+    priceTarget: null,
+    title: 'Nhu cầu mua ròng của các ngân hàng trung ương duy trì nền tảng dài hạn cho vàng',
+    summary:
+      'Hội đồng Vàng Thế giới đánh giá dòng vốn phòng thủ và tích trữ vật chất tiếp tục đóng vai trò lực đỡ chính trước biến động vĩ mô.',
+    originalTitle: 'Central bank demand continues to underpin gold market',
+    originalSummary: 'Central bank demand continues to underpin gold market',
+    source: 'World Gold Council',
+    url: 'https://www.gold.org/',
+    publishedAt: null,
+    hoursAgo: 12,
+    translated: true,
+  },
+  {
+    id: 'expert-fallback-2',
+    expertName: 'Chuyên gia Kitco News',
+    stance: 'neutral',
+    priceTarget: null,
+    title: 'Thị trường kim loại quý theo dõi sát lộ trình lãi suất Fed và dữ liệu lạm phát PCE',
+    summary:
+      'Biến động lợi suất trái phiếu Mỹ và sức mạnh đồng USD ngắn hạn đang chi phối vùng dao động kỹ thuật của XAU/USD.',
+    originalTitle: 'Gold traders eye Fed policy path and US inflation data',
+    originalSummary: 'Gold traders eye Fed policy path and US inflation data',
+    source: 'Kitco News',
+    url: 'https://www.kitco.com/',
+    publishedAt: null,
+    hoursAgo: 16,
+    translated: true,
+  },
+  {
+    id: 'expert-fallback-3',
+    expertName: 'Chuyên gia FXStreet',
+    stance: 'neutral',
+    priceTarget: null,
+    title: 'Vàng giằng co quanh vùng hỗ trợ kỹ thuật khi dòng tiền chờ chất xúc tác mới',
+    summary:
+      'Các nhịp điều chỉnh ngắn hạn thu hút lực cầu bắt đáy nhưng đà phục hồi vẫn phụ thuộc vào tín hiệu chính sách tiền tệ.',
+    originalTitle: 'Gold consolidates near key technical support ahead of macro catalysts',
+    originalSummary: 'Gold consolidates near key technical support ahead of macro catalysts',
+    source: 'FXStreet',
+    url: 'https://www.fxstreet.com/markets/commodities/metals/gold',
+    publishedAt: null,
+    hoursAgo: 20,
+    translated: true,
+  },
+];
+
 /**
- * Lấy dữ liệu bản tin buổi sáng (tự động xoay vòng theo mốc 07:00 sáng mỗi ngày).
- * Đây là dữ liệu dự phòng offline; tin trực tuyến lấy qua `fetchLiveNews()`.
+ * Lấy dữ liệu bản tin buổi sáng dự phòng (giữ tương thích ngược với TransactionModal & Tab5_Expense).
  */
 export function getMorningBriefing(now: Date = new Date()): MorningBriefingData {
   const cycleKey = getMorningCycleKey(now);
   const hash = hashKey(cycleKey);
   const idx = hash % GOLD_SNAPSHOTS.length;
   const baseGold = GOLD_SNAPSHOTS[idx];
-  const goldPool = [...GOLD_WORLD_NEWS, ...GOLD_WORLD_NEWS_EXTRA];
 
   return {
     cycleKey,
@@ -262,36 +519,17 @@ export function getMorningBriefing(now: Date = new Date()): MorningBriefingData 
       ...baseGold,
       cycleKey,
     },
-    // Xoay vòng theo ngày: mỗi ngày bắt đầu ở vị trí khác nhau trong kho tin
-    goldNews: rotatePick(goldPool, hash % goldPool.length, 3),
-    techNews: rotatePick(TECH_AI_NEWS, hash % TECH_AI_NEWS.length, 5),
+    goldNews: rotatePick(GOLD_WORLD_NEWS_POOL, hash % GOLD_WORLD_NEWS_POOL.length, 10),
+    techNews: rotatePick(TECH_AI_NEWS, hash % TECH_AI_NEWS.length, 10),
+    goldExpertOutlooks: FALLBACK_EXPERT_OUTLOOKS,
   };
 }
 
 // ============================================================================
-// TIN TỨC TRỰC TUYẾN (RSS VnExpress) — tải qua lệnh Rust để tránh CORS
+// TIN TỨC QUỐC TẾ TRỰC TUYẾN & DỊCH THUẬT TIẾNG VIỆT
 // ============================================================================
 
-const TECH_FEED_URL = 'https://vnexpress.net/rss/khoa-hoc-cong-nghe.rss';
-const BUSINESS_FEED_URL = 'https://vnexpress.net/rss/kinh-doanh.rss';
-const NEWS_CACHE_PREFIX = 'lnc4tl:morning_news_cache:';
-
-/** Từ khóa lọc tin tác động giá vàng trong chuyên mục Kinh doanh */
-const GOLD_KEYWORDS = /vàng|kim loại quý|usd|đôla|đô la|fed|lãi suất|tỷ giá|lạm phát|ngân hàng trung ương|trái phiếu|chứng khoán/i;
-
-export interface LiveNewsData {
-  cycleKey: string;
-  techNews: TechNewsItem[];
-  goldNews: GoldWorldNewsItem[];
-  /** Thời điểm tải thành công (ISO) */
-  fetchedAt: string;
-}
-
-interface RssItem {
-  title: string;
-  link: string;
-  description: string;
-}
+const NEWS_CACHE_PREFIX = 'lnc4tl:morning_news_v3:';
 
 function isTauri(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -301,42 +539,58 @@ async function fetchFeedText(url: string): Promise<string> {
   if (isTauri()) {
     return invoke<string>('fetch_news_feed', { url });
   }
-  // Chế độ trình duyệt (dev): thử fetch trực tiếp, có thể bị chặn CORS
   const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.text();
 }
 
-/** Bóc tách RSS bằng DOMParser; mô tả bỏ thẻ HTML (ảnh) chỉ giữ chữ */
-function parseRss(xml: string): RssItem[] {
-  const doc = new DOMParser().parseFromString(xml, 'text/xml');
-  return Array.from(doc.querySelectorAll('item'))
-    .map((it) => {
-      const rawDesc = it.querySelector('description')?.textContent ?? '';
-      const descDoc = new DOMParser().parseFromString(rawDesc, 'text/html');
-      return {
-        title: (it.querySelector('title')?.textContent ?? '').trim(),
-        link: (it.querySelector('link')?.textContent ?? '').trim(),
-        description: (descDoc.body.textContent ?? '').trim(),
-      };
-    })
-    .filter((x) => x.title && x.link.startsWith('https://'));
+async function translateBatchEnToVi(texts: string[]): Promise<string[]> {
+  if (texts.length === 0) return [];
+  if (isTauri()) {
+    try {
+      const translated = await invoke<string[]>('translate_en_to_vi', { texts });
+      if (Array.isArray(translated) && translated.length === texts.length) {
+        return translated.map((t) => polishVietnameseTranslation(t));
+      }
+    } catch (err) {
+      console.warn('Dịch tiếng Việt qua Rust gặp lỗi, giữ bản gốc:', err);
+    }
+  }
+  return texts;
 }
 
-/** Gán nhãn chủ đề đơn giản cho tin công nghệ dựa theo từ khóa tiêu đề */
-function guessTechTag(text: string): string {
-  const t = text.toLowerCase();
-  if (/\bai\b|trí tuệ nhân tạo|chatgpt|gemini|mô hình/.test(t)) return 'AI & Tự động hóa';
-  if (/iphone|samsung|điện thoại|laptop|máy tính|chip|thiết bị/.test(t)) return 'Thiết bị & Phần cứng';
-  if (/lừa đảo|hacker|bảo mật|tấn công|mã độc/.test(t)) return 'An ninh mạng';
-  if (/xe điện|pin|vinfast|tesla/.test(t)) return 'Xe điện & Pin';
-  if (/vũ trụ|tên lửa|nasa|khoa học|nghiên cứu/.test(t)) return 'Khoa học';
-  return 'Công nghệ';
-}
+/** Dịch các bài viết chưa dịch trong danh sách (theo chỉ số start..end) */
+async function translateArticleSlice<
+  T extends { title: string; summary: string; originalTitle: string; originalSummary: string; translated: boolean },
+>(items: T[], start: number, end: number): Promise<T[]> {
+  const copy = [...items];
+  const indices: number[] = [];
+  const payload: string[] = [];
 
-/** Rút gọn mô tả để hiển thị gọn trong pop-up */
-function shorten(text: string, max = 220): string {
-  return text.length > max ? `${text.slice(0, max).trimEnd()}…` : text;
+  for (let i = start; i < Math.min(end, copy.length); i++) {
+    if (!copy[i].translated) {
+      indices.push(i);
+      payload.push(copy[i].originalTitle);
+      payload.push(copy[i].originalSummary || copy[i].originalTitle);
+    }
+  }
+
+  if (payload.length === 0) return copy;
+
+  const translated = await translateBatchEnToVi(payload);
+  for (let k = 0; k < indices.length; k++) {
+    const idx = indices[k];
+    const trTitle = translated[k * 2] ?? copy[idx].originalTitle;
+    const trSummary = translated[k * 2 + 1] ?? copy[idx].originalSummary;
+    const didTranslate = trTitle !== copy[idx].originalTitle || trSummary !== copy[idx].originalSummary;
+    copy[idx] = {
+      ...copy[idx],
+      title: trTitle,
+      summary: trSummary,
+      translated: didTranslate,
+    };
+  }
+  return copy;
 }
 
 function readCache(cycleKey: string): LiveNewsData | null {
@@ -369,48 +623,118 @@ export function getCachedLiveNews(now: Date = new Date()): LiveNewsData | null {
 }
 
 /**
- * Tải tin trực tuyến: 5 tin công nghệ cho T, 3 tin tác động giá vàng cho L.
- * - `force = false`: dùng cache nếu đã tải trong chu kỳ hôm nay.
- * - Ném lỗi nếu không tải được (UI sẽ giữ dữ liệu dự phòng).
+ * Tải tin quốc tế uy tín song song, gom cụm xếp hạng theo độ Hot toàn cầu,
+ * trích xuất 3–5 nhận định chuyên gia vàng mới nhất và dịch ngay Top 10 T / Top 5 L / Top 5 Chuyên gia.
  */
 export async function fetchLiveNews(force = false, now: Date = new Date()): Promise<LiveNewsData> {
   const cycleKey = getMorningCycleKey(now);
   if (!force) {
     const cached = readCache(cycleKey);
-    if (cached) return cached;
+    if (cached && cached.techNews.length > 0 && cached.goldNews.length > 0) {
+      return cached;
+    }
   }
 
-  const [techXml, bizXml] = await Promise.all([
-    fetchFeedText(TECH_FEED_URL),
-    fetchFeedText(BUSINESS_FEED_URL),
+  const [techResults, hnResult, goldResults, expertResults] = await Promise.all([
+    Promise.allSettled(TECH_FEED_SOURCES.map((src) => fetchFeedText(src.url).then((xml) => ({ src, xml })))),
+    fetchFeedText(HN_FRONT_PAGE_URL).catch(() => ''),
+    Promise.allSettled(GOLD_FEED_SOURCES.map((src) => fetchFeedText(src.url).then((xml) => ({ src, xml })))),
+    Promise.allSettled(EXPERT_GOLD_FEED_SOURCES.map((src) => fetchFeedText(src.url).then((xml) => ({ src, xml })))),
   ]);
 
-  const techNews: TechNewsItem[] = parseRss(techXml)
-    .slice(0, 5)
-    .map((it, i) => ({
-      id: `live-tech-${i}`,
-      tag: guessTechTag(`${it.title} ${it.description}`),
-      summary: shorten(`${it.title}. ${it.description}`),
-      linkText: 'đọc trên VnExpress',
-      url: it.link,
-    }));
-
-  const bizItems = parseRss(bizXml);
-  // Ưu tiên tin có từ khóa vàng/tiền tệ; thiếu thì bổ sung tin kinh doanh mới nhất
-  const goldRelated = bizItems.filter((it) => GOLD_KEYWORDS.test(`${it.title} ${it.description}`));
-  const goldPicked = [...goldRelated, ...bizItems.filter((it) => !goldRelated.includes(it))].slice(0, 3);
-  const goldNews: GoldWorldNewsItem[] = goldPicked.map((it, i) => ({
-    id: `live-gold-${i}`,
-    summary: shorten(`${it.title}. ${it.description}`),
-    linkText: 'Đọc trên VnExpress Kinh doanh',
-    url: it.link,
-  }));
-
-  if (techNews.length === 0 && goldNews.length === 0) {
-    throw new Error('Nguồn tin trống');
+  const techRaw: RawFeedItem[] = [];
+  const techSourcesOk: string[] = [];
+  for (const r of techResults) {
+    if (r.status === 'fulfilled') {
+      const parsed = parseFeedXml(r.value.xml, r.value.src);
+      if (parsed.length > 0) {
+        techRaw.push(...parsed);
+        techSourcesOk.push(r.value.src.name);
+      }
+    }
   }
 
-  const data: LiveNewsData = { cycleKey, techNews, goldNews, fetchedAt: new Date().toISOString() };
+  const goldRaw: RawFeedItem[] = [];
+  const goldSourcesOk: string[] = [];
+  for (const r of goldResults) {
+    if (r.status === 'fulfilled') {
+      const parsed = parseFeedXml(r.value.xml, r.value.src);
+      if (parsed.length > 0) {
+        goldRaw.push(...parsed);
+        goldSourcesOk.push(r.value.src.name);
+      }
+    }
+  }
+
+  const expertRaw: RawFeedItem[] = [...goldRaw];
+  for (const r of expertResults) {
+    if (r.status === 'fulfilled') {
+      const parsed = parseFeedXml(r.value.xml, r.value.src);
+      if (parsed.length > 0) {
+        expertRaw.push(...parsed);
+      }
+    }
+  }
+
+  if (techRaw.length === 0 && goldRaw.length === 0) {
+    throw new Error('Không tải được nguồn tin quốc tế');
+  }
+
+  const nowMs = now.getTime();
+  const hnHits = hnResult ? parseHnAlgoliaJson(hnResult) : [];
+
+  const rankedTechBase: TechNewsItem[] = rankTechArticles(techRaw, hnHits, nowMs).map((it) => ({
+    ...it,
+    linkText: `Đọc trên ${it.source}`,
+  }));
+
+  const rankedGoldBase: GoldWorldNewsItem[] = rankGoldArticles(goldRaw, nowMs).map((it) => ({
+    ...it,
+    linkText: `Đọc trên ${it.source}`,
+  }));
+
+  const spotXau = getCachedSnapshot()?.quotes?.XAUUSD?.buy ?? 0;
+  const expertBase = extractExpertOutlooks(expertRaw, spotXau, nowMs);
+
+  // Dịch ngay Top 10 công nghệ, Top 5 vàng và Top 3-5 nhận định chuyên gia
+  const [techTranslatedTop10, goldTranslatedTop5, expertTranslated] = await Promise.all([
+    translateArticleSlice(rankedTechBase, 0, 10),
+    translateArticleSlice(rankedGoldBase, 0, 5),
+    translateArticleSlice(expertBase, 0, expertBase.length),
+  ]);
+
+  const data: LiveNewsData = {
+    cycleKey,
+    techNews: techTranslatedTop10,
+    goldNews: goldTranslatedTop5,
+    goldExpertOutlooks: expertTranslated.length > 0 ? expertTranslated : FALLBACK_EXPERT_OUTLOOKS,
+    sourcesUsed: {
+      tech: techSourcesOk,
+      gold: goldSourcesOk,
+    },
+    fetchedAt: new Date().toISOString(),
+  };
   writeCache(data);
   return data;
+}
+
+/**
+ * Dịch lười các tin tiếp theo khi người dùng bấm "Xem thêm" ở cột Công nghệ (từ tin 11)
+ * hoặc cột Vàng (từ tin 6), sau đó cập nhật lại cache.
+ */
+export async function translateMoreNewsItems(kind: 'tech' | 'gold', current: LiveNewsData): Promise<LiveNewsData> {
+  let updated: LiveNewsData;
+  if (kind === 'tech') {
+    const hasUntranslated = current.techNews.slice(10).some((it) => !it.translated);
+    if (!hasUntranslated) return current;
+    const nextTech = await translateArticleSlice(current.techNews, 10, current.techNews.length);
+    updated = { ...current, techNews: nextTech };
+  } else {
+    const hasUntranslated = current.goldNews.slice(5).some((it) => !it.translated);
+    if (!hasUntranslated) return current;
+    const nextGold = await translateArticleSlice(current.goldNews, 5, current.goldNews.length);
+    updated = { ...current, goldNews: nextGold };
+  }
+  writeCache(updated);
+  return updated;
 }

@@ -5,18 +5,26 @@
 import { invoke } from '@tauri-apps/api/core';
 import type {
   AiGatewayConfig,
+  GatewayErrorCategory,
   GatewayHealthStatus,
   GatewayModelItem,
 } from '../types';
 import {
-  DEFAULT_VIRTUAL_KEY,
   MASTER_TUVI_SYSTEM_PROMPT,
   detectPresetFromUrl,
   getAiGatewayConfig,
+  getPresetInfo,
   isAiTauriRuntime,
   resolveGatewayEndpoints,
   saveAiGatewayConfig,
 } from './gateway_config';
+
+const TEST_CONN_MAX_TOKENS = 256;
+// Anthropic bắt buộc truyền max_tokens: đặt mức mở rộng 16384 để không bó trần suy luận & trả lời
+const ANTHROPIC_UNBOUNDED_MAX_TOKENS = 16384;
+const ANTHROPIC_FALLBACK_MAX_TOKENS = 8192;
+const ANTHROPIC_MEDIUM_THINKING_BUDGET = 2048;
+const ANTHROPIC_HIGH_THINKING_BUDGET = 4096;
 
 /** Tách mã HTTP cuối chuỗi do ai_http_request trả về */
 function splitHttpStatus(rawOutput: string): { status: number; body: string } {
@@ -116,7 +124,6 @@ export function scoreModelQuality(modelId: string): number {
 
   const tiers: Array<[RegExp, number]> = [
     [/opus/, 100],
-    [/argon/, 96],
     [/\bgpt-5\b/, 95],
     [/\bo3\b|o3-pro/, 92],
     [/gemini-[\d.]+-pro|gemini-pro|-pro\b/, 90],
@@ -189,8 +196,8 @@ export async function checkGatewayHealth(
       ok: Boolean(parsed.ok),
       gateway: parsed.gateway,
       listen: parsed.listen,
-      defaultModel: parsed.defaultModel || 'gemini-argon',
-      mappedUpstreamModel: parsed.mappedUpstreamModel || 'gemini-4-argon',
+      defaultModel: parsed.defaultModel || '',
+      mappedUpstreamModel: parsed.mappedUpstreamModel || '',
       authConfigured: Boolean(parsed.authConfigured),
       authMode: parsed.authMode,
       maskedKey: parsed.maskedKey,
@@ -209,7 +216,6 @@ export async function fetchAccountModelsFromGateway(
   cfg: AiGatewayConfig = getAiGatewayConfig()
 ): Promise<{
   ok: boolean;
-  hasArgonAccess?: boolean;
   note?: string;
   models: GatewayModelItem[];
   error?: string;
@@ -222,7 +228,7 @@ export async function fetchAccountModelsFromGateway(
       if (isAiTauriRuntime()) {
         raw = await invoke<string>('query_ai_gateway', {
           gatewayBaseUrl: cfg.gatewayUrl,
-          virtualKey: cfg.virtualKey || DEFAULT_VIRTUAL_KEY,
+          virtualKey: cfg.virtualKey || '',
           method: 'GET',
           subPath: '/v1/models',
           bodyJson: '',
@@ -234,7 +240,6 @@ export async function fetchAccountModelsFromGateway(
       const parsed = JSON.parse(raw);
       return {
         ok: Boolean(parsed.ok),
-        hasArgonAccess: parsed.hasArgonAccess,
         note: parsed.note,
         models: Array.isArray(parsed.models) ? rankModelsBestToWorst(parsed.models) : [],
         error: parsed.error,
@@ -255,18 +260,32 @@ export async function fetchAccountModelsFromGateway(
       statusCode = split.status;
       rawBody = split.body;
     } else {
+      const headers: Record<string, string> = endpoints.isAnthropic
+        ? {
+            ...(cfg.virtualKey ? { 'x-api-key': cfg.virtualKey } : {}),
+            'anthropic-version': '2023-06-01',
+            'anthropic-dangerous-direct-browser-access': 'true',
+          }
+        : cfg.virtualKey
+        ? { Authorization: `Bearer ${cfg.virtualKey}` }
+        : {};
       const res = await fetch(endpoints.modelsUrl, {
         method: 'GET',
-        headers: cfg.virtualKey ? { Authorization: `Bearer ${cfg.virtualKey}` } : {},
+        headers,
       });
       statusCode = res.status;
       rawBody = await res.text();
     }
 
     if (statusCode >= 400 || !rawBody) {
+      const preset = cfg.providerPreset || detectPresetFromUrl(cfg.gatewayUrl);
+      const fallback = statusCode !== 401 && statusCode !== 403 ? getPresetInfo(preset)?.fallbackModels : undefined;
       return {
         ok: false,
-        models: [],
+        models: fallback || [],
+        note: fallback?.length
+          ? 'Không tải được từ máy chủ — đang hiển thị danh sách model phổ biến dự phòng.'
+          : undefined,
         error: `Gateway (${endpoints.modelsUrl}) trả lỗi HTTP ${statusCode}: ${rawBody.slice(0, 300)}`,
       };
     }
@@ -284,7 +303,9 @@ export async function fetchAccountModelsFromGateway(
       rawList
         .map((item) => {
           const id = String(item?.id || item?.name || '').replace(/^models\//, '').trim();
-          const displayName = String(item?.name || item?.displayName || item?.owned_by || id).trim();
+          const displayName = String(
+            item?.display_name || item?.name || item?.displayName || item?.owned_by || id
+          ).trim();
           const description = String(item?.description || '').trim();
           return { id, displayName, description };
         })
@@ -297,9 +318,14 @@ export async function fetchAccountModelsFromGateway(
       models,
     };
   } catch (err) {
+    const preset = cfg.providerPreset || detectPresetFromUrl(cfg.gatewayUrl);
+    const fallback = getPresetInfo(preset)?.fallbackModels;
     return {
       ok: false,
-      models: [],
+      models: fallback || [],
+      note: fallback?.length
+        ? 'Không kết nối được /models — đang hiển thị danh sách model phổ biến dự phòng.'
+        : undefined,
       error: `Không tải được danh sách model từ ${endpoints.modelsUrl}: ${
         err instanceof Error ? err.message : String(err)
       }`,
@@ -375,7 +401,7 @@ export async function testAiGatewayConnection(
       if (isAiTauriRuntime()) {
         raw = await invoke<string>('query_ai_gateway', {
           gatewayBaseUrl: cfg.gatewayUrl,
-          virtualKey: cfg.virtualKey || DEFAULT_VIRTUAL_KEY,
+          virtualKey: cfg.virtualKey || '',
           method: 'POST',
           subPath: '/v1/test-connection',
           bodyJson,
@@ -408,7 +434,7 @@ export async function testAiGatewayConnection(
           'Hãy trả lời đúng 1 câu ngắn bằng tiếng Việt: "Kết nối Đại Sư Tử Vi AI thông suốt!"',
       },
     ],
-    maxTokens: 64,
+    maxTokens: TEST_CONN_MAX_TOKENS,
     skipSystemPrompt: true,
     _noRetry: Boolean(params?.fastProbe),
     cfg: {
@@ -595,7 +621,7 @@ export async function findWorkingModelOnGateway(
 
     if (
       r.status === 401 &&
-      (preset === 'openrouter' || preset === 'groq' || preset === 'lnc_google')
+      (preset === 'claude' || preset === 'openrouter' || preset === 'groq' || preset === 'lnc_google')
     ) {
       return {
         ok: false,
@@ -631,6 +657,132 @@ export async function findWorkingModelOnGateway(
   };
 }
 
+/** Phân loại lỗi Gateway thành nhóm API Key/Model hoặc lỗi hệ thống */
+export function classifyGatewayError(
+  status?: number,
+  errorType?: string,
+  errorMsg?: string
+): GatewayErrorCategory {
+  if (status && [401, 402, 403, 404, 429].includes(status)) {
+    return 'api_or_model';
+  }
+  if (errorType === 'FreeUsageLimitError') {
+    return 'api_or_model';
+  }
+  const msg = (errorMsg || '').toLowerCase();
+  if (
+    /(chưa chọn model|api key|x-api-key|unauthorized|forbidden|invalid.*key|incorrect.*key|authentication|permission|quota|rate.?limit|credit|billing|insufficient|model.*not.*found|does not exist|unknown model)/.test(
+      msg
+    )
+  ) {
+    return 'api_or_model';
+  }
+  return 'system';
+}
+
+function extractContentBlocks(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (!Array.isArray(value)) return '';
+  const parts: string[] = [];
+  for (const item of value) {
+    if (typeof item === 'string') {
+      parts.push(item);
+      continue;
+    }
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const blockType = typeof obj.type === 'string' ? obj.type.toLowerCase() : '';
+    if (blockType === 'thinking' || blockType === 'reasoning' || blockType === 'redacted_thinking') {
+      continue;
+    }
+    if (typeof obj.text === 'string') {
+      parts.push(obj.text);
+    } else if (typeof obj.content === 'string') {
+      parts.push(obj.content);
+    }
+  }
+  return parts.join('');
+}
+
+function extractBlockTypes(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  if (value.length === 0) return ['empty_array'];
+  const types: string[] = [];
+  for (const item of value.slice(0, 6)) {
+    if (item && typeof item === 'object' && typeof (item as Record<string, unknown>).type === 'string') {
+      types.push(String((item as Record<string, unknown>).type));
+    } else {
+      types.push(typeof item);
+    }
+  }
+  return types;
+}
+
+/** Bóc tách văn bản an toàn từ mọi chuẩn phản hồi Gateway (OpenAI / Anthropic / Responses / Gemini) */
+export function extractTextFromGatewayResponse(parsed: any): {
+  text: string;
+  finishReason?: string;
+  contentTypes?: string[];
+  outputTokens?: number;
+} {
+  const finishReasonRaw =
+    parsed?.choices?.[0]?.finish_reason ??
+    parsed?.stop_reason ??
+    parsed?.candidates?.[0]?.finishReason;
+  const finishReason = typeof finishReasonRaw === 'string' ? finishReasonRaw : undefined;
+  const contentTypes =
+    extractBlockTypes(parsed?.content) ??
+    extractBlockTypes(parsed?.choices?.[0]?.message?.content);
+  const outputTokensRaw =
+    parsed?.usage?.output_tokens ??
+    parsed?.usage?.completion_tokens ??
+    parsed?.usageMetadata?.candidatesTokenCount;
+  const outputTokens =
+    typeof outputTokensRaw === 'number' && Number.isFinite(outputTokensRaw)
+      ? outputTokensRaw
+      : undefined;
+
+  const candidates: string[] = [];
+
+  // 1. OpenAI Chat Completions (string hoặc array content parts)
+  candidates.push(extractContentBlocks(parsed?.choices?.[0]?.message?.content));
+  // 2. OpenAI legacy completions
+  if (typeof parsed?.choices?.[0]?.text === 'string') {
+    candidates.push(parsed.choices[0].text);
+  }
+  // 3. Delta fallback
+  candidates.push(extractContentBlocks(parsed?.choices?.[0]?.delta?.content));
+  // 4. Anthropic Messages API
+  candidates.push(extractContentBlocks(parsed?.content));
+  // 5. OpenAI Responses API
+  if (typeof parsed?.output_text === 'string') {
+    candidates.push(parsed.output_text);
+  }
+  if (Array.isArray(parsed?.output)) {
+    const outText = parsed.output.map((item: any) => extractContentBlocks(item?.content)).join('');
+    candidates.push(outText);
+  }
+  // 6. Google Gemini native
+  if (Array.isArray(parsed?.candidates?.[0]?.content?.parts)) {
+    const geminiText = parsed.candidates[0].content.parts
+      .filter((p: any) => !p?.thought && typeof p?.text === 'string')
+      .map((p: any) => p.text)
+      .join('');
+    candidates.push(geminiText);
+  }
+  // 7. Wrapper dự phòng
+  candidates.push(extractContentBlocks(parsed?.message?.content));
+  if (typeof parsed?.response === 'string') candidates.push(parsed.response);
+  if (typeof parsed?.result === 'string') candidates.push(parsed.result);
+
+  for (const c of candidates) {
+    if (typeof c === 'string' && c.trim()) {
+      return { text: c.trim(), finishReason, contentTypes, outputTokens };
+    }
+  }
+  return { text: '', finishReason, contentTypes, outputTokens };
+}
+
 /**
  * Gửi yêu cầu hoàn thành hội thoại tới AI Gateway (hỗ trợ co giãn max_tokens 402 & retry 503).
  */
@@ -642,6 +794,8 @@ export async function callMasterGatewayCompletion(params: {
   _retried402?: boolean;
   _noRetry?: boolean;
   _retried503?: boolean;
+  _omitThinkingParam?: boolean;
+  _retriedMaxTokensLimit?: boolean;
 }): Promise<{
   ok: boolean;
   content?: string;
@@ -649,11 +803,13 @@ export async function callMasterGatewayCompletion(params: {
   error?: string;
   status?: number;
   errorType?: string;
+  errorCategory?: GatewayErrorCategory;
 }> {
   const cfg = params.cfg || getAiGatewayConfig();
   if (!cfg.model || !cfg.model.trim()) {
     return {
       ok: false,
+      errorCategory: 'api_or_model',
       error:
         'Chưa chọn Model AI. Hãy mở phần "Cài Đặt Tài Khoản" (ở thanh bên trái) -> mục "✨ Tài Khoản & Gateway AI" để chọn 1 model.',
     };
@@ -661,7 +817,8 @@ export async function callMasterGatewayCompletion(params: {
 
   const endpoints = resolveGatewayEndpoints(cfg.gatewayUrl);
   const systemText = (cfg.systemPersona || MASTER_TUVI_SYSTEM_PROMPT).trim();
-  const effectiveMaxTokens = params.maxTokens && params.maxTokens > 0 ? params.maxTokens : 1500;
+  const explicitMaxTokens =
+    params.maxTokens && params.maxTokens > 0 ? params.maxTokens : undefined;
 
   const hasSystemMsg = params.messages.some((m) => m.role === 'system');
   const openAiMessages =
@@ -669,19 +826,64 @@ export async function callMasterGatewayCompletion(params: {
       ? params.messages
       : [{ role: 'system' as const, content: systemText }, ...params.messages];
 
-  const payload = endpoints.isLncLocal
-    ? {
-        model: cfg.model.trim(),
-        thinking_level: cfg.thinkingLevel || 'MEDIUM',
-        system_prompt: systemText,
-        max_tokens: effectiveMaxTokens,
-        messages: openAiMessages,
+  let payload: Record<string, unknown>;
+  if (endpoints.isAnthropic) {
+    // Chuẩn Anthropic Messages API: tách role "system" và giữ nguyên thinking theo lựa chọn người dùng
+    const inlineSystem = params.messages
+      .filter((m) => m.role === 'system')
+      .map((m) => m.content.trim())
+      .filter(Boolean)
+      .join('\n\n');
+    const anthropicSystem = inlineSystem || (!params.skipSystemPrompt ? systemText : '');
+    const anthropicMessages = params.messages
+      .filter((m): m is { role: 'user' | 'assistant'; content: string } => m.role !== 'system')
+      .map((m) => ({ role: m.role, content: m.content }));
+
+    const level = cfg.thinkingLevel || 'MEDIUM';
+    let anthropicMaxTokens = explicitMaxTokens ?? ANTHROPIC_UNBOUNDED_MAX_TOKENS;
+    let thinkingField: Record<string, unknown> | undefined;
+
+    if (!params._omitThinkingParam) {
+      if (params.skipSystemPrompt || level === 'LOW') {
+        thinkingField = { type: 'disabled' };
+      } else if (level === 'HIGH') {
+        thinkingField = { type: 'enabled', budget_tokens: ANTHROPIC_HIGH_THINKING_BUDGET };
+      } else {
+        thinkingField = { type: 'enabled', budget_tokens: ANTHROPIC_MEDIUM_THINKING_BUDGET };
       }
-    : {
-        model: cfg.model.trim(),
-        max_tokens: effectiveMaxTokens,
-        messages: openAiMessages,
-      };
+      if (
+        thinkingField.type === 'enabled' &&
+        typeof thinkingField.budget_tokens === 'number' &&
+        anthropicMaxTokens <= thinkingField.budget_tokens
+      ) {
+        anthropicMaxTokens = thinkingField.budget_tokens + 1024;
+      }
+    }
+
+    payload = {
+      model: cfg.model.trim(),
+      max_tokens: anthropicMaxTokens,
+      stream: false,
+      ...(thinkingField ? { thinking: thinkingField } : {}),
+      ...(anthropicSystem ? { system: anthropicSystem } : {}),
+      messages: anthropicMessages,
+    };
+  } else if (endpoints.isLncLocal) {
+    payload = {
+      model: cfg.model.trim(),
+      thinking_level: cfg.thinkingLevel || 'MEDIUM',
+      system_prompt: systemText,
+      ...(explicitMaxTokens ? { max_tokens: explicitMaxTokens } : {}),
+      messages: openAiMessages,
+    };
+  } else {
+    payload = {
+      model: cfg.model.trim(),
+      ...(explicitMaxTokens ? { max_tokens: explicitMaxTokens } : {}),
+      stream: false,
+      messages: openAiMessages,
+    };
+  }
 
   try {
     let rawBody = '';
@@ -691,7 +893,7 @@ export async function callMasterGatewayCompletion(params: {
       if (isAiTauriRuntime()) {
         rawBody = await invoke<string>('call_ai_gateway', {
           gatewayUrl: endpoints.chatCompletionsUrl,
-          virtualKey: cfg.virtualKey || DEFAULT_VIRTUAL_KEY,
+          virtualKey: cfg.virtualKey || '',
           payloadJson: JSON.stringify(payload),
         });
       } else {
@@ -717,12 +919,20 @@ export async function callMasterGatewayCompletion(params: {
       statusCode = split.status;
       rawBody = split.body;
     } else {
+      const fetchHeaders: Record<string, string> = endpoints.isAnthropic
+        ? {
+            'Content-Type': 'application/json',
+            ...(cfg.virtualKey ? { 'x-api-key': cfg.virtualKey } : {}),
+            'anthropic-version': '2023-06-01',
+            'anthropic-dangerous-direct-browser-access': 'true',
+          }
+        : {
+            'Content-Type': 'application/json',
+            ...(cfg.virtualKey ? { Authorization: `Bearer ${cfg.virtualKey}` } : {}),
+          };
       const res = await fetch(endpoints.chatCompletionsUrl, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(cfg.virtualKey ? { Authorization: `Bearer ${cfg.virtualKey}` } : {}),
-        },
+        headers: fetchHeaders,
         body: JSON.stringify(payload),
       });
       statusCode = res.status;
@@ -735,6 +945,7 @@ export async function callMasterGatewayCompletion(params: {
     } catch {
       return {
         ok: false,
+        errorCategory: 'system',
         error: `Gateway (${endpoints.chatCompletionsUrl}) trả về dữ liệu không phải JSON (HTTP ${statusCode}): ${rawBody.slice(
           0,
           250
@@ -749,9 +960,10 @@ export async function callMasterGatewayCompletion(params: {
       const affordMatch = /can only afford\s+(\d+)/i.exec(String(errMsg));
       if (affordMatch && !params._retried402) {
         const affordTokens = parseInt(affordMatch[1], 10);
+        const baseMax = explicitMaxTokens ?? ANTHROPIC_UNBOUNDED_MAX_TOKENS;
         if (affordTokens >= 96) {
-          const adjustedMax = Math.max(64, Math.min(effectiveMaxTokens, affordTokens - 64));
-          if (adjustedMax < effectiveMaxTokens) {
+          const adjustedMax = Math.max(64, Math.min(baseMax, affordTokens - 64));
+          if (adjustedMax < baseMax) {
             return callMasterGatewayCompletion({
               ...params,
               maxTokens: adjustedMax,
@@ -759,6 +971,38 @@ export async function callMasterGatewayCompletion(params: {
             });
           }
         }
+      }
+
+      if (
+        detail.status === 400 &&
+        endpoints.isAnthropic &&
+        !params._retriedMaxTokensLimit &&
+        /max_tokens/i.test(String(errMsg))
+      ) {
+        const limitMatch =
+          /\b(4096|8192|16384|32768)\b/.exec(String(errMsg)) ??
+          /(?:maximum|max|exceeds?)[^0-9]*(\d{3,5})/i.exec(String(errMsg));
+        const parsedLimit = limitMatch ? parseInt(limitMatch[1], 10) : ANTHROPIC_FALLBACK_MAX_TOKENS;
+        const fallbackMax =
+          parsedLimit >= 1024 && parsedLimit < (explicitMaxTokens ?? ANTHROPIC_UNBOUNDED_MAX_TOKENS)
+            ? parsedLimit
+            : ANTHROPIC_FALLBACK_MAX_TOKENS;
+        return callMasterGatewayCompletion({
+          ...params,
+          maxTokens: fallbackMax,
+          _retriedMaxTokensLimit: true,
+        });
+      }
+
+      if (
+        detail.status === 400 &&
+        !params._omitThinkingParam &&
+        /(thinking|budget_tokens)/i.test(String(errMsg))
+      ) {
+        return callMasterGatewayCompletion({
+          ...params,
+          _omitThinkingParam: true,
+        });
       }
 
       if (
@@ -775,25 +1019,59 @@ export async function callMasterGatewayCompletion(params: {
         ok: false,
         status: detail.status,
         errorType: detail.errorType,
+        errorCategory: classifyGatewayError(detail.status, detail.errorType, errMsg),
         error: `Lỗi từ Gateway (${endpoints.chatCompletionsUrl}, HTTP ${detail.status}): ${errMsg}`,
       };
     }
 
-    const content =
-      parsed?.choices?.[0]?.message?.content ??
-      parsed?.choices?.[0]?.text ??
-      parsed?.content;
-    if (typeof content === 'string' && content.trim()) {
+    const extracted = extractTextFromGatewayResponse(parsed);
+    if (extracted.text) {
       return {
         ok: true,
-        content: content.trim(),
+        content: extracted.text,
         upstreamModel: parsed?.model || parsed?.upstream_model || cfg.model,
       };
     }
-    return { ok: false, error: 'Gateway phản hồi nhưng không có nội dung văn bản.' };
+
+    const hitLengthCap = ['length', 'max_tokens', 'MAX_TOKENS'].includes(
+      String(extracted.finishReason || '')
+    );
+    const protocol = endpoints.isAnthropic
+      ? 'anthropic'
+      : endpoints.isLncLocal
+      ? 'lnc_local'
+      : 'openai';
+    const topKeys =
+      parsed && typeof parsed === 'object' ? Object.keys(parsed).slice(0, 6).join(', ') : '';
+    const diagParts = [
+      `protocol: ${protocol}`,
+      extracted.finishReason ? `finish_reason: ${extracted.finishReason}` : '',
+      typeof extracted.outputTokens === 'number' ? `output_tokens: ${extracted.outputTokens}` : '',
+      extracted.contentTypes?.length ? `content_types: ${extracted.contentTypes.join(', ')}` : '',
+      topKeys ? `keys: ${topKeys}` : '',
+    ].filter(Boolean);
+
+    if (hitLengthCap) {
+      return {
+        ok: false,
+        errorCategory: 'api_or_model',
+        error: `Model đã dùng hết giới hạn token cho bước suy luận nội bộ (max_tokens) nên chưa xuất được nội dung văn bản. Hãy hạ Cấp độ suy luận về LOW hoặc đổi model khác${
+          diagParts.length > 0 ? ` (${diagParts.join('; ')})` : ''
+        }.`,
+      };
+    }
+
+    return {
+      ok: false,
+      errorCategory: 'system',
+      error: `Gateway phản hồi nhưng không có nội dung văn bản${
+        diagParts.length > 0 ? ` (${diagParts.join('; ')})` : ''
+      }.`,
+    };
   } catch (err) {
     return {
       ok: false,
+      errorCategory: 'system',
       error: err instanceof Error ? err.message : String(err),
     };
   }
@@ -802,7 +1080,15 @@ export async function callMasterGatewayCompletion(params: {
 /** Gọi AI kèm tự động dò & chuyển model khi lỗi 429/503/hết hạn mức */
 export async function callWithAutoFailover(params: {
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
-}): Promise<{ ok: boolean; content?: string; error?: string; switchedFrom?: string; switchedTo?: string }> {
+}): Promise<{
+  ok: boolean;
+  content?: string;
+  error?: string;
+  status?: number;
+  errorCategory?: GatewayErrorCategory;
+  switchedFrom?: string;
+  switchedTo?: string;
+}> {
   const cfg = getAiGatewayConfig();
   const first = await callMasterGatewayCompletion({ messages: params.messages, cfg });
   if (first.ok && first.content) return first;
