@@ -25,8 +25,12 @@ The isolated private workspace and personal record store scoped strictly to one 
 _Avoid_: Family space, Shared vault, Local database
 
 **Khóa Dữ Liệu Bọc (Wrapped DEK)**:
-A protected recovery copy of an owner's personal encryption key derived from their account credentials so **Két Cá Nhân** opens seamlessly across their Windows and mobile devices.
-_Avoid_: Raw password, API secret, Session token
+A protected copy of an owner's personal encryption key unlocked by their account password and re-wrapped through **Mã Xác Thực OTP** verification so **Két Cá Nhân** preserves all private records across password resets.
+_Avoid_: Raw password, API secret, Session token, Manual recovery phrase
+
+**Mã Xác Thực OTP**:
+A time-limited six-digit verification code sent to the owner's email to confirm new account registration and authorize password-reset key recovery inside **Cổng Xác Thực Ngữ Cảnh (Progressive Auth Gate)**.
+_Avoid_: Recovery link, Magic link, SMS verification code
 
 **Tâm Điểm Ngày Mới**:
 The daily observatory digest highlighting today's Lunar-Solar date, solar term, auspicious hours, local weather, and—when signed in—personalized fortune cues and upcoming milestones for **Bản Mệnh**.
