@@ -60,7 +60,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
 }) => {
   const [currentDate, setCurrentDate] = useState<Date>(initialDate);
 
-  // Đồng bộ ngày khi người dùng thay đổi từ TopWorkspaceBar hoặc Command Palette
+  // Đồng bộ ngày khi người dùng thay đổi từ TopWorkspaceBar
   useEffect(() => {
     setCurrentDate(initialDate);
   }, [initialDate]);
