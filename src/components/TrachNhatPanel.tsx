@@ -9,6 +9,8 @@ import {
   RotateCcw,
   Star,
   Info,
+  Heart,
+  Trash2,
 } from 'lucide-react';
 import {
   CATEGORY_GROUPS,
@@ -16,26 +18,32 @@ import {
   DO_MANH_COLOR,
   DO_MANH_LABEL,
   bestDayPerCategory,
+  buildTuoiInfoFromSolarDate,
   findGoodDays,
   QUAN_HE_TUOI_LABEL,
-  TUOI_INFO,
   TUOI_LOC_LABEL,
 } from '../core/trach_nhat_engine';
 import type {
   DoManh,
   NgayTotResult,
+  PartnerTempInput,
   TuoiLoc,
   ViecCategory,
 } from '../core/trach_nhat_engine';
-import type { PersonId } from '../core/types';
-import { soloPerson } from '../core/people';
+import {
+  UNKNOWN_BIRTH_TIME_INDEX,
+  isValidBirthTimeIndex,
+  validateSolarBirthDate,
+} from '../core/auth';
+import type { PersonProfile } from '../core/types';
 import { formatDMY } from '../core/calendar_engine';
+import BirthProfileFields from './shared/BirthProfileFields';
 
-interface TrachNhatPanelProps {
+export interface TrachNhatPanelProps {
   /** Ngày đang xem — dùng làm mốc bắt đầu mặc định. */
   selectedDate: Date;
-  /** Người đang chọn ở Sidebar (để khởi tạo bộ lọc tuổi tương ứng). */
-  selectedPeople?: PersonId[];
+  /** Hồ sơ cá nhân của chủ tài khoản đang đăng nhập. */
+  userProfile: PersonProfile | null;
   onClose: () => void;
   /** Người dùng chọn một ngày trong kết quả. */
   onDateSelect: (date: Date) => void;
@@ -60,7 +68,7 @@ const CATEGORY_SHORT: Record<ViecCategory, string> = {
   khac: 'Khác',
 };
 
-const TUOI_OPTIONS: TuoiLoc[] = ['none', 'T', 'L', 'ca2'];
+const TUOI_OPTIONS: TuoiLoc[] = ['self', 'none'];
 
 const TUOI_BADGE_CLASS: Record<string, string> = {
   lucHop: 'badge-emerald',
@@ -122,19 +130,21 @@ const DayCard: React.FC<DayCardProps> = ({ r, rank, expanded, onToggle, onPick, 
       <div className="p-3">
         <div className="flex items-start gap-3">
           <div className="w-14 shrink-0 rounded-lg bg-slate-800/70 border border-slate-700/50 py-1.5 text-center">
-            <div className={`text-2xl font-bold leading-none ${color}`}>{r.solarDay}</div>
-            <div className="text-[10px] text-slate-500 mt-1">T{r.solarMonth}</div>
+            <div className={`text-2xl font-bold leading-none num-tabular ${color}`}>
+              {r.solarDay}
+            </div>
+            <div className="text-[10px] text-slate-500 mt-1 num-tabular">T{r.solarMonth}</div>
           </div>
 
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
               {rank !== undefined && (
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 num-tabular">
                   #{rank}
                 </span>
               )}
               <span className="text-sm font-semibold text-white">{WEEKDAY[r.dowIndex]}</span>
-              <span className="text-xs text-slate-500">{formatDMY(toDate(r))}</span>
+              <span className="text-xs text-slate-500 num-tabular">{formatDMY(toDate(r))}</span>
               <span className={`text-xs font-semibold ${color}`}>{r.nhan}</span>
             </div>
             <p className="text-sm text-amber-300/90 mt-0.5 truncate">
@@ -152,16 +162,19 @@ const DayCard: React.FC<DayCardProps> = ({ r, rank, expanded, onToggle, onPick, 
                 </span>
               )}
               {r.info.lunarDay === 15 && <span className="badge-slate">Rằm</span>}
-              {r.quanHeTuoi?.map((x) => (
-                <span key={x.id} className={TUOI_BADGE_CLASS[x.quanHe] ?? 'badge-slate'}>
-                  {x.id} · {QUAN_HE_TUOI_LABEL[x.quanHe]}
+              {r.quanHeTuoi?.map((x, idx) => (
+                <span
+                  key={`${x.label}-${x.chi}-${idx}`}
+                  className={TUOI_BADGE_CLASS[x.quanHe] ?? 'badge-slate'}
+                >
+                  {x.label} ({x.chi}) · {QUAN_HE_TUOI_LABEL[x.quanHe]}
                 </span>
               ))}
             </div>
           </div>
 
           <div className="shrink-0 text-right">
-            <div className={`text-2xl font-bold leading-none ${color}`}>{r.diem}</div>
+            <div className={`text-2xl font-bold leading-none num-tabular ${color}`}>{r.diem}</div>
             <div className="text-[10px] text-slate-500 mt-1">/100</div>
             <div className="text-[11px] text-slate-400 mt-1 whitespace-nowrap">
               {DO_MANH_LABEL[r.doManh]}
@@ -210,7 +223,11 @@ const DayCard: React.FC<DayCardProps> = ({ r, rank, expanded, onToggle, onPick, 
             <ul className="space-y-0.5">
               {r.lyDo.map((l, i) => (
                 <li key={i} className="text-xs leading-relaxed text-slate-400">
-                  <span className={l.huong === 'cong' ? 'text-emerald-400' : 'text-rose-400'}>
+                  <span
+                    className={`num-tabular ${
+                      l.huong === 'cong' ? 'text-emerald-400' : 'text-rose-400'
+                    }`}
+                  >
                     {l.diem > 0 ? '+' : ''}
                     {l.diem}
                   </span>{' '}
@@ -266,12 +283,17 @@ const DayCard: React.FC<DayCardProps> = ({ r, rank, expanded, onToggle, onPick, 
 // ---------------------------------------------------------------------------
 const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
   selectedDate,
-  selectedPeople,
+  userProfile,
   onClose,
   onDateSelect,
   onAddEvent,
 }) => {
-  const defaultTuoi: TuoiLoc = selectedPeople ? (soloPerson(selectedPeople) ?? 'ca2') : 'none';
+  const hasValidSelfBirth = Boolean(
+    userProfile?.solarBirthDate && validateSolarBirthDate(userProfile.solarBirthDate)
+  );
+  const defaultTuoi: TuoiLoc = hasValidSelfBirth ? 'self' : 'none';
+  const defaultPartnerGender: '男' | '女' = userProfile?.gender === '女' ? '男' : '女';
+
   const [cats, setCats] = useState<ViecCategory[]>(['honNhan']);
   const [startIso, setStartIso] = useState(() => toIso(selectedDate));
   const [rangeDays, setRangeDays] = useState(90);
@@ -280,6 +302,13 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
   const [onlyWeekend, setOnlyWeekend] = useState(false);
   const [onlyRam, setOnlyRam] = useState(false);
   const [tuoiLoc, setTuoiLoc] = useState<TuoiLoc>(defaultTuoi);
+
+  // Thông tin đối phương tạm thời (chỉ phục vụ mục Hôn nhân, tự động huỷ khi đóng panel)
+  const [partnerBirthDate, setPartnerBirthDate] = useState('');
+  const [partnerGender, setPartnerGender] = useState<'男' | '女'>(defaultPartnerGender);
+  const [partnerBirthTimeIndex, setPartnerBirthTimeIndex] = useState<number>(
+    UNKNOWN_BIRTH_TIME_INDEX
+  );
 
   const [results, setResults] = useState<NgayTotResult[] | null>(null);
   const [rangeUsed, setRangeUsed] = useState<{ from: Date; to: Date } | null>(null);
@@ -296,8 +325,40 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
   const startDate = useMemo(() => parseIso(startIso), [startIso]);
   const endDate = useMemo(
     () => (startDate ? addDays(startDate, Math.max(1, rangeDays) - 1) : null),
-    [startDate, rangeDays],
+    [startDate, rangeDays]
   );
+
+  const selfTuoiInfo = useMemo(
+    () =>
+      userProfile?.solarBirthDate
+        ? buildTuoiInfoFromSolarDate(userProfile.solarBirthDate, userProfile.name)
+        : null,
+    [userProfile?.solarBirthDate, userProfile?.name]
+  );
+
+  const hasHonNhan = cats.includes('honNhan');
+  const partnerTrimmed = partnerBirthDate.trim();
+  const isPartnerDateValid = partnerTrimmed !== '' && validateSolarBirthDate(partnerTrimmed);
+
+  const partnerTuoiInfo = useMemo(
+    () => (isPartnerDateValid ? buildTuoiInfoFromSolarDate(partnerTrimmed, 'Đối phương') : null),
+    [isPartnerDateValid, partnerTrimmed]
+  );
+
+  const activePartnerTemp = useMemo<PartnerTempInput | null>(() => {
+    if (!hasHonNhan || !isPartnerDateValid) return null;
+    return {
+      solarBirthDate: partnerTrimmed,
+      gender: partnerGender,
+      birthTimeIndex: partnerBirthTimeIndex,
+    };
+  }, [hasHonNhan, isPartnerDateValid, partnerTrimmed, partnerGender, partnerBirthTimeIndex]);
+
+  const clearPartnerTemp = useCallback(() => {
+    setPartnerBirthDate('');
+    setPartnerGender(defaultPartnerGender);
+    setPartnerBirthTimeIndex(UNKNOWN_BIRTH_TIME_INDEX);
+  }, [defaultPartnerGender]);
 
   const toggleCat = (cat: ViecCategory) => {
     setCats((prev) => (prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]));
@@ -312,6 +373,12 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
       setError('Ngày bắt đầu không hợp lệ.');
       return;
     }
+    if (hasHonNhan && partnerTrimmed !== '' && !isPartnerDateValid) {
+      setError(
+        'Ngày sinh đối phương chưa đúng định dạng dd/mm/yyyy (hoặc bấm Xoá nhanh nếu chưa dùng).'
+      );
+      return;
+    }
 
     setError('');
     try {
@@ -323,6 +390,8 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
         chiCuoiTuan: onlyWeekend,
         chiNgayRam: onlyRam,
         tuoiLoc,
+        userProfile,
+        partnerTemp: activePartnerTemp,
         tuNgay: startDate,
         denNgay: to,
       });
@@ -337,7 +406,21 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
       setError('Có lỗi khi tính toán. Vui lòng thử lại.');
       setResults([]);
     }
-  }, [cats, startDate, rangeDays, minLevel, onlyHuangDao, onlyWeekend, onlyRam, tuoiLoc]);
+  }, [
+    cats,
+    startDate,
+    hasHonNhan,
+    partnerTrimmed,
+    isPartnerDateValid,
+    rangeDays,
+    minLevel,
+    onlyHuangDao,
+    onlyWeekend,
+    onlyRam,
+    tuoiLoc,
+    userProfile,
+    activePartnerTemp,
+  ]);
 
   // Tự tìm một lần khi mở panel.
   useEffect(() => {
@@ -364,6 +447,7 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
     setOnlyWeekend(false);
     setOnlyRam(false);
     setTuoiLoc(defaultTuoi);
+    clearPartnerTemp();
     setResults(null);
     setRangeUsed(null);
     setBest(null);
@@ -378,7 +462,18 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
   useEffect(() => {
     setBest(null);
     setBestOpen(false);
-  }, [cats, startIso, rangeDays, minLevel, onlyHuangDao, onlyWeekend, onlyRam, tuoiLoc]);
+  }, [
+    cats,
+    startIso,
+    rangeDays,
+    minLevel,
+    onlyHuangDao,
+    onlyWeekend,
+    onlyRam,
+    tuoiLoc,
+    userProfile,
+    activePartnerTemp,
+  ]);
 
   const toggleBest = () => {
     if (best) {
@@ -393,6 +488,8 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
         chiCuoiTuan: onlyWeekend,
         chiNgayRam: onlyRam,
         tuoiLoc,
+        userProfile,
+        partnerTemp: activePartnerTemp,
       });
       setBest(list);
       setBestOpen(true);
@@ -414,12 +511,10 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
   }, [results, visibleCount, sortMode]);
 
   const grouped = useMemo(() => {
-    // Xếp hạng: một danh sách phẳng để thứ hạng #1, #2… đúng toàn cục.
     if (sortMode === 'score') {
       return ordered.length > 0 ? [{ key: 'rank', label: '', days: ordered }] : [];
     }
 
-    // Theo tháng: Map giữ thứ tự chèn nên tháng nào xuất hiện trước đứng trước.
     const map = new Map<string, NgayTotResult[]>();
     for (const r of ordered) {
       const key = `${r.solarYear}-${pad2(r.solarMonth)}`;
@@ -456,11 +551,14 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
                 <Sparkles className="w-5 h-5 text-amber-400" />
               </div>
               <div className="min-w-0">
-                <h2 id="trach-nhat-title" className="text-lg sm:text-xl font-bold text-white leading-tight">
-                  Trạch Nhật
+                <h2
+                  id="trach-nhat-title"
+                  className="text-lg sm:text-xl font-bold text-white leading-tight"
+                >
+                  Trạch Nhật Cá Nhân
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-400 mt-0.5 leading-relaxed">
-                  Tìm ngày đẹp theo việc cần làm — Nghi/Kỵ, Hoàng Đạo, Trực, 28 Sao, tuổi T/L
+                  Tìm ngày đẹp theo việc cần làm — Nghi/Kỵ, Hoàng Đạo, Trực, 28 Sao, tuổi bản mệnh
                 </p>
               </div>
             </div>
@@ -474,7 +572,7 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 lg:grid-cols-[340px_minmax(0,1fr)]">
             {/* Bộ lọc */}
             <aside className="p-4 sm:p-5 border-b lg:border-b-0 lg:border-r border-slate-800 space-y-5 lg:sticky lg:top-[81px] lg:self-start">
               <div>
@@ -521,7 +619,7 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
                 <input
                   id="trach-nhat-start"
                   type="date"
-                  className="input-field"
+                  className="input-field num-tabular"
                   value={startIso}
                   onChange={(e) => setStartIso(e.target.value)}
                 />
@@ -543,7 +641,7 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
                   ))}
                 </div>
                 {endDate && (
-                  <p className="text-[11px] text-slate-500 mt-1.5">
+                  <p className="text-[11px] text-slate-500 mt-1.5 num-tabular">
                     Tìm đến hết {formatDMY(endDate)}
                   </p>
                 )}
@@ -628,13 +726,79 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
                     </button>
                   ))}
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
-                  T · {TUOI_INFO.T.canChi} · L · {TUOI_INFO.L.canChi}
-                </p>
+                {selfTuoiInfo ? (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <span className="badge-gold">
+                      {userProfile?.avatar ? `${userProfile.avatar} ` : ''}
+                      {selfTuoiInfo.label} · Tuổi {selfTuoiInfo.canChi}
+                    </span>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
+                    Chưa có ngày sinh trong hồ sơ để đối chiếu tuổi bản mệnh.
+                  </p>
+                )}
                 <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
                   Ngày Lục Xung với tuổi đã chọn sẽ bị loại; Lục Hợp +6, Tam Hợp +4, Lục Hại −9.
                 </p>
               </div>
+
+              {/* Khung nhập tạm tuổi đối phương riêng cho danh mục Hôn nhân */}
+              {hasHonNhan && (
+                <div className="rounded-xl border border-rose-500/30 bg-rose-950/15 p-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Heart className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                      <span className="text-xs font-semibold text-rose-200 leading-snug">
+                        Tuổi đối phương (tạm thời cho mục Hôn nhân)
+                      </span>
+                    </div>
+                    {(partnerBirthDate !== '' ||
+                      partnerBirthTimeIndex !== UNKNOWN_BIRTH_TIME_INDEX) && (
+                      <button
+                        type="button"
+                        onClick={clearPartnerTemp}
+                        className="text-[11px] text-slate-400 hover:text-rose-300 inline-flex items-center gap-1 shrink-0 transition-colors"
+                        title="Xoá nhanh thông tin đối phương tạm thời"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Xoá nhanh</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <BirthProfileFields
+                    birthDate={partnerBirthDate}
+                    onBirthDateChange={setPartnerBirthDate}
+                    birthTimeIndex={partnerBirthTimeIndex}
+                    onBirthTimeIndexChange={setPartnerBirthTimeIndex}
+                    gender={partnerGender}
+                    onGenderChange={setPartnerGender}
+                    birthDateLabel="Ngày sinh đối phương"
+                    birthDatePlaceholder="dd/mm/yyyy"
+                    allowUnknownBirthTime={true}
+                    unknownBirthTimeLabel="Chưa rõ giờ sinh (chỉ xét xung/hợp tuổi năm)"
+                    femaleFirst={defaultPartnerGender === '女'}
+                    layout="stacked"
+                  />
+
+                  {partnerTuoiInfo && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <span className="badge-rose">
+                        💍 Đối phương · Tuổi {partnerTuoiInfo.canChi}
+                      </span>
+                      {isValidBirthTimeIndex(partnerBirthTimeIndex) && (
+                        <span className="badge-sky">+ Lưu Nhật Mệnh &amp; Phu Thê</span>
+                      )}
+                    </div>
+                  )}
+
+                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                    Chỉ dùng tạm để đối chiếu ngày cưới hỏi, tự động xoá khi đóng bảng (không lưu
+                    vào hồ sơ).
+                  </p>
+                </div>
+              )}
 
               {error && (
                 <p className="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-2.5 py-2 leading-relaxed">
@@ -668,14 +832,17 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
                 </summary>
                 <ul className="mt-1.5 space-y-1 pl-1">
                   <li>• Nền 50 điểm; cộng theo việc Nghi, trừ theo việc Kỵ của nhóm đã chọn.</li>
-                  <li>• Hoàng Đạo +15, Hắc Đạo −6; Trực tốt +5, Trực xấu −6; Sao Cát +4, Sao Hung −4.</li>
                   <li>
-                    • Việc trọng yếu (cưới hỏi, an táng, nhập trạch, động thổ, khai trương…)
-                    nằm trong Kỵ sẽ bị chặn tối đa 30 điểm (Cần tránh).
+                    • Hoàng Đạo +15, Hắc Đạo −6; Trực tốt +5, Trực xấu −6; Sao Cát +4, Sao Hung −4.
                   </li>
                   <li>
-                    • Tuổi T/L: Lục Hợp +6, Tam Hợp +4, Lục Hại −9; ngày Lục Xung với tuổi
-                    đã chọn bị loại khỏi kết quả.
+                    • Việc trọng yếu (cưới hỏi, an táng, nhập trạch, động thổ, khai trương…) nằm
+                    trong Kỵ sẽ bị chặn tối đa 30 điểm (Cần tránh).
+                  </li>
+                  <li>
+                    • Tuổi bản mệnh (và tuổi đối phương mục Hôn nhân): Lục Hợp +6, Tam Hợp +4, Lục
+                    Hại −9; ngày Lục Xung bị loại khỏi kết quả. Khi nhập thêm giờ sinh đối phương,
+                    hệ thống đối chiếu thêm sao Lưu Nhật tại cung Mệnh &amp; Phu Thê.
                   </li>
                   <li>• Kết quả chỉ mang tính tham khảo, không thay thế thầy xem ngày.</li>
                 </ul>
@@ -692,7 +859,7 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
                       ? `${results.length} ngày phù hợp`
                       : 'Chưa tìm — bấm “Tìm ngày đẹp” để bắt đầu'}
                     {rangeUsed && (
-                      <span className="hidden sm:inline">
+                      <span className="hidden sm:inline num-tabular">
                         {' '}
                         · {formatDMY(rangeUsed.from)} – {formatDMY(rangeUsed.to)}
                       </span>
@@ -765,10 +932,12 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
                             onClick={() => onDateSelect(toDate(b))}
                             className="w-full text-left mt-0.5 group"
                           >
-                            <span className="text-sm font-semibold text-slate-200 group-hover:text-amber-300 transition-colors">
+                            <span className="text-sm font-semibold text-slate-200 group-hover:text-amber-300 transition-colors num-tabular">
                               {formatDMY(toDate(b))}
                             </span>
-                            <span className={`ml-1.5 text-xs font-semibold ${DO_MANH_COLOR[b.doManh]}`}>
+                            <span
+                              className={`ml-1.5 text-xs font-semibold num-tabular ${DO_MANH_COLOR[b.doManh]}`}
+                            >
                               {b.diem}đ
                             </span>
                             <span className="block text-[11px] text-slate-500">
@@ -847,16 +1016,16 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
               )}
 
               <p className="mt-4 text-[11px] text-slate-600 leading-relaxed">
-                Điểm cao hơn nghĩa là nhiều tiêu chí thuận hơn — không phải bảo đảm tuyệt đối.
-                Nên đối chiếu thêm với tuổi, phương hướng và phong tục gia đình.
+                Điểm cao hơn nghĩa là nhiều tiêu chí thuận hơn — không phải bảo đảm tuyệt đối. Nên
+                đối chiếu thêm với tuổi, phương hướng và phong tục địa phương.
               </p>
             </section>
           </div>
 
-          {/* Footer mobile */}
+          {/* Footer */}
           <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 border-t border-slate-800 bg-slate-950">
             <p className="text-[11px] text-slate-500 leading-relaxed">
-              Trạch Nhật · Lưu Nhật Các
+              Trạch Nhật Cá Nhân · Lưu Nhật Các
             </p>
             <button type="button" onClick={onClose} className="btn-secondary">
               Đóng

@@ -1,35 +1,49 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { ChevronLeft, ChevronRight, BookOpen, Sparkles, AlertTriangle, Plus } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  BookOpen,
+  Sparkles,
+  AlertTriangle,
+  Plus,
+  RefreshCw,
+  MessageSquare,
+} from 'lucide-react';
+import { hasFullNatalProfile } from '../core/auth';
 import type {
   LunarDateInfo,
   DailyHoroscope,
-  CoupleDayScore,
+  DayScore,
   JournalEntry,
   CalendarEvent,
-  PersonId,
+  NatalChart,
+  PersonProfile,
+  ProfileRequirementLevel,
 } from '../core/types';
-import {
-  isBoth,
-  soloPerson,
-  pickDayScore,
-  filterByPeople,
-  defaultEntryPerson,
-} from '../core/people';
 import { getLunarDateInfo } from '../core/calendar_engine';
 import { formatDMY, formatIsoDate } from '../core/date_utils';
-import { getDailyHoroscope } from '../core/tuvi_engine';
-import { scoreDayForCouple } from '../core/trach_cat_engine';
-import { getEventsByDate, getJournalsByDate, addJournal } from '../data/db';
-import { buildDailyAiReading } from '../data/natal_ai_readings';
-import profiles from '../data/profiles.json';
+import { getDailyHoroscope, getNatalChart } from '../core/tuvi_engine';
+import { scoreDayForPerson } from '../core/trach_cat_engine';
+import { getEventsByDate, getJournalsByDate } from '../data/db';
+import {
+  buildDailyAiReading,
+  fetchMasterDailyAiReading,
+  type DailyAiReadingResult,
+} from '../data/natal_ai_readings';
+import { getActiveProfile, getProfileFingerprint } from '../data/profile_store';
 import JournalModal from '../components/JournalModal';
+import MasterTuViChatModal from '../components/MasterTuViChatModal';
 
-interface Tab1Props {
+export interface Tab1Props {
   selectedDate: Date;
   onDateChange?: (date: Date) => void;
-  selectedPeople: PersonId[];
+  profile: PersonProfile | null;
+  onRequireProfile?: (
+    featureName: string,
+    level: ProfileRequirementLevel,
+    onReady: () => void
+  ) => void;
   embedded?: boolean;
-  isSoloAccount?: boolean;
 }
 
 const formatDateVN = (d: Date): string => {
@@ -51,33 +65,67 @@ const categoryBadgeClass: Record<string, string> = {
   caution: 'badge-red',
 };
 
+/** Trích các sao Lưu Nhật tiêu biểu tại cung Mệnh lưu của đương số */
+const getKeySummary = (horoscope: DailyHoroscope | null): string[] => {
+  if (!horoscope) return ['Chưa có dữ liệu sao lưu cho ngày này.'];
+  const summaries: string[] = [];
+  try {
+    const daily = horoscope.daily;
+    if (daily.palaceOverlays.length > 0) {
+      const menhOverlay = daily.palaceOverlays.find(
+        (o) => o.palaceIndex === daily.soulPalaceIndex
+      );
+      if (menhOverlay && menhOverlay.stars.length > 0) {
+        summaries.push(`Mệnh lưu: ${menhOverlay.stars.map((s) => s.name).join(', ')}`);
+      }
+      if (menhOverlay && menhOverlay.mutagens.length > 0) {
+        summaries.push(`Tứ Hóa lưu: ${menhOverlay.mutagens.join(', ')}`);
+      }
+    }
+  } catch {
+    summaries.push('Dữ liệu sao lưu đang được chuẩn bị...');
+  }
+  if (summaries.length === 0) {
+    summaries.push('Khí vận Lưu Nhật vận chuyển ổn định, không có sao biến động mạnh.');
+  }
+  return summaries;
+};
+
 const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
   selectedDate: initialDate,
   onDateChange,
-  selectedPeople,
+  profile: propProfile,
+  onRequireProfile,
   embedded = false,
-  isSoloAccount = false,
 }) => {
+  const activeProfile = propProfile ?? getActiveProfile();
+  const profileFp = getProfileFingerprint(activeProfile);
+  const canRenderNatal = hasFullNatalProfile(activeProfile);
+
   const [currentDate, setCurrentDate] = useState<Date>(initialDate);
+  const [lunarInfo, setLunarInfo] = useState<LunarDateInfo | null>(null);
+  const [horoscope, setHoroscope] = useState<DailyHoroscope | null>(null);
+  const [dayScore, setDayScore] = useState<DayScore | null>(null);
+  const [journals, setJournals] = useState<JournalEntry[]>([]);
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+
+  // Kết quả nâng cấp qua AI Gateway (nếu người dùng bấm "Luận sâu AI")
+  const [upgradedAi, setUpgradedAi] = useState<{
+    key: string;
+    data: DailyAiReadingResult;
+  } | null>(null);
+  const [upgradingAi, setUpgradingAi] = useState(false);
 
   // Đồng bộ ngày khi người dùng thay đổi từ TopWorkspaceBar
   useEffect(() => {
     setCurrentDate(initialDate);
   }, [initialDate]);
-  const [lunarInfo, setLunarInfo] = useState<LunarDateInfo | null>(null);
-  const [horoscopeT, setHoroscopeT] = useState<DailyHoroscope | null>(null);
-  const [horoscopeL, setHoroscopeL] = useState<DailyHoroscope | null>(null);
-  const [coupleScore, setCoupleScore] = useState<CoupleDayScore | null>(null);
-  const [journals, setJournals] = useState<JournalEntry[]>([]);
-  const [events, setEvents] = useState<CalendarEvent[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [modalOpen, setModalOpen] = useState(false);
 
   const dateStr = formatIsoDate(currentDate);
-  const showT = isSoloAccount || selectedPeople.includes('T');
-  const showL = !isSoloAccount && selectedPeople.includes('L');
-  const both = !isSoloAccount && isBoth(selectedPeople);
-  const solo = isSoloAccount ? 'T' : soloPerson(selectedPeople);
+  const aiScopeKey = `${dateStr}:${profileFp}`;
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -86,22 +134,20 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
       const m = currentDate.getMonth() + 1;
       const d = currentDate.getDate();
       const dateIztro = `${y}-${m}-${d}`;
-      const profileT = profiles.T as any;
-      const profileL = profiles.L as any;
 
-      const [lunar, hT, hL, score, evts, jnls] = await Promise.allSettled([
+      const [lunar, horo, score, evts, jnls] = await Promise.allSettled([
         Promise.resolve(getLunarDateInfo(y, m, d)),
-        Promise.resolve(getDailyHoroscope(profileT, dateIztro)),
-        Promise.resolve(getDailyHoroscope(profileL, dateIztro)),
-        Promise.resolve(scoreDayForCouple(y, m, d)),
+        Promise.resolve(
+          activeProfile && canRenderNatal ? getDailyHoroscope(activeProfile, dateIztro) : null
+        ),
+        Promise.resolve(scoreDayForPerson(y, m, d, activeProfile)),
         getEventsByDate(dateStr),
         getJournalsByDate(dateStr),
       ]);
 
       setLunarInfo(lunar.status === 'fulfilled' ? lunar.value : null);
-      setHoroscopeT(hT.status === 'fulfilled' ? hT.value : null);
-      setHoroscopeL(hL.status === 'fulfilled' ? hL.value : null);
-      setCoupleScore(score.status === 'fulfilled' ? score.value : null);
+      setHoroscope(horo.status === 'fulfilled' ? horo.value : null);
+      setDayScore(score.status === 'fulfilled' ? score.value : null);
       setEvents(evts.status === 'fulfilled' ? evts.value : []);
       setJournals(jnls.status === 'fulfilled' ? jnls.value : []);
     } catch (err) {
@@ -109,11 +155,58 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
     } finally {
       setLoading(false);
     }
-  }, [currentDate, dateStr]);
+  }, [currentDate, dateStr, activeProfile, canRenderNatal]);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [loadData]);
+
+  const natalChart = useMemo<NatalChart | null>(() => {
+    if (!activeProfile || !canRenderNatal) return null;
+    try {
+      return getNatalChart(activeProfile);
+    } catch {
+      return null;
+    }
+  }, [activeProfile, canRenderNatal]);
+
+  const baseDailyAi = useMemo<DailyAiReadingResult | null>(() => {
+    if (!activeProfile) return null;
+    try {
+      return buildDailyAiReading(currentDate, activeProfile);
+    } catch (err) {
+      console.error('[Tab1] buildDailyAiReading error:', err);
+      return null;
+    }
+  }, [currentDate, activeProfile]);
+
+  const dailyAi =
+    upgradedAi && upgradedAi.key === aiScopeKey ? upgradedAi.data : baseDailyAi;
+
+  const handleUpgradeDailyAi = async () => {
+    if (!activeProfile || upgradingAi) return;
+    if (!canRenderNatal && onRequireProfile) {
+      onRequireProfile('Chi tiết Nhật Vận', 'full_chart', () => {});
+      return;
+    }
+    setUpgradingAi(true);
+    try {
+      const res = await fetchMasterDailyAiReading(currentDate, activeProfile);
+      setUpgradedAi({ key: aiScopeKey, data: res });
+    } catch (err) {
+      console.error('[Tab1] fetchMasterDailyAiReading error:', err);
+    } finally {
+      setUpgradingAi(false);
+    }
+  };
+
+  const handleOpenMasterChat = () => {
+    if (onRequireProfile) {
+      onRequireProfile('Hỏi Đại Sư Tử Vi AI', 'full_chart', () => setChatOpen(true));
+    } else if (canRenderNatal) {
+      setChatOpen(true);
+    }
+  };
 
   const goDay = (delta: number) => {
     const next = new Date(currentDate);
@@ -130,53 +223,20 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
 
   const isViewingToday = formatIsoDate(currentDate) === formatIsoDate(new Date());
 
-  const handleJournalSave = async (data: Partial<JournalEntry>): Promise<void> => {
-    try {
-      await addJournal(data as JournalEntry);
-    } catch (err) {
-      console.error('Save journal error:', err);
-      throw err; // để modal giữ mở và báo lỗi
-    }
+  const handleJournalSaved = async () => {
     setJournals(await getJournalsByDate(dateStr));
   };
 
-  /** Extract key stars from horoscope for Mệnh/Tài/Quan cung */
-  const getKeySummary = (horoscope: DailyHoroscope | null, _personId: PersonId): string[] => {
-    if (!horoscope) return ['Đang tính toán...'];
-    const summaries: string[] = [];
-    try {
-      const daily = horoscope.daily;
-      if (daily.palaceOverlays.length > 0) {
-        const menhOverlay = daily.palaceOverlays.find(
-          (o) => o.palaceIndex === daily.soulPalaceIndex
-        );
-        if (menhOverlay && menhOverlay.stars.length > 0) {
-          summaries.push(`Mệnh: ${menhOverlay.stars.map((s) => s.name).join(', ')}`);
-        }
-      }
-    } catch {
-      summaries.push('Dữ liệu đang được chuẩn bị...');
-    }
-    if (summaries.length === 0) {
-      summaries.push('Không có sao lưu đặc biệt');
-    }
-    return summaries;
-  };
-
-  const activeDayScore = coupleScore ? pickDayScore(coupleScore, selectedPeople) : null;
-  const scoreHeading = both
-    ? 'Điểm ngày cho cặp đôi'
-    : `Điểm ngày của ${solo === 'T' ? profiles.T.name : profiles.L.name}`;
-  const visibleEvents = filterByPeople(events, selectedPeople);
-  const visibleJournals = filterByPeople(journals, selectedPeople);
-  const dailyAi = useMemo(() => buildDailyAiReading(currentDate), [currentDate]);
+  const scoreHeading = activeProfile?.name
+    ? `Điểm ngày của ${activeProfile.name}`
+    : 'Điểm ngày cá nhân';
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
+      <div className="flex items-center justify-center h-full py-16">
         <div className="text-center">
           <div className="animate-spin w-6 h-6 border-2 border-amber-400 border-t-transparent rounded-full mx-auto mb-3" />
-          <p className="text-slate-400 text-sm">Đang tải dữ liệu...</p>
+          <p className="text-slate-400 text-sm">Đang tải dữ liệu Nhật Vận...</p>
         </div>
       </div>
     );
@@ -202,7 +262,9 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
 
           <div className="text-center min-w-0">
             <div className="flex items-center justify-center gap-2 flex-wrap">
-              <h2 className="text-lg font-bold text-white num-tabular">{formatDateVN(currentDate)}</h2>
+              <h2 className="text-lg font-bold text-white num-tabular">
+                {formatDateVN(currentDate)}
+              </h2>
               {!isViewingToday && (
                 <button
                   type="button"
@@ -240,11 +302,11 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
         </div>
       </div>
 
-      {/* 2-column layout */}
+      {/* Bố cục 2 cột */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 min-w-0">
-        {/* Left Column (60%) */}
+        {/* Cột trái (60%) */}
         <div className="lg:col-span-3 space-y-4 min-w-0">
-          {/* Day Quality */}
+          {/* Thông tin & Điểm ngày */}
           {lunarInfo && (
             <div className="card">
               <h3 className="text-base font-bold text-white mb-3 flex items-center gap-2">
@@ -254,46 +316,50 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
               <div className="flex flex-wrap gap-2 mb-3">
                 <span className="badge-gold">Trực: {lunarInfo.zhi}</span>
                 <span className="badge-sky">Sao: {lunarInfo.xiu}</span>
-                <span
-                  className={
-                    lunarInfo.isHuangDao ? 'badge-emerald' : 'badge-red'
-                  }
-                >
+                <span className={lunarInfo.isHuangDao ? 'badge-emerald' : 'badge-red'}>
                   {lunarInfo.isHuangDao ? '✦ Hoàng Đạo' : '✧ Hắc Đạo'}
                 </span>
-                {activeDayScore && (
-                  <span className={`${categoryBadgeClass[activeDayScore.category]} num-tabular`}>
-                    {categoryLabel[activeDayScore.category]} — {activeDayScore.overall}đ
+                {dayScore && (
+                  <span className={`${categoryBadgeClass[dayScore.category]} num-tabular`}>
+                    {categoryLabel[dayScore.category]} — {dayScore.overall}đ
                   </span>
                 )}
               </div>
 
-              {/* Score visual */}
-              {activeDayScore && (
-                <div className="mb-3">
+              {dayScore && (
+                <div className="mb-1">
                   <div className="flex items-center justify-between text-sm mb-1">
                     <span className="text-slate-400">{scoreHeading}</span>
                     <span className="text-white font-bold num-tabular">
-                      {activeDayScore.overall}/100
+                      {dayScore.overall}/100
                     </span>
                   </div>
                   <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-500 ${
-                        activeDayScore.category === 'excellent'
+                        dayScore.category === 'excellent'
                           ? 'bg-emerald-400'
-                          : activeDayScore.category === 'good'
+                          : dayScore.category === 'good'
                           ? 'bg-sky-400'
-                          : activeDayScore.category === 'neutral'
+                          : dayScore.category === 'neutral'
                           ? 'bg-slate-400'
                           : 'bg-red-400'
                       }`}
-                      style={{ width: `${activeDayScore.overall}%` }}
+                      style={{ width: `${dayScore.overall}%` }}
                     />
                   </div>
-                  <p className="text-sm text-slate-400 mt-1 leading-relaxed">
-                    {activeDayScore.summary}
+                  <p className="text-sm text-slate-400 mt-1.5 leading-relaxed">
+                    {dayScore.summary}
                   </p>
+                  {dayScore.details.length > 0 && (
+                    <ul className="mt-1.5 space-y-0.5">
+                      {dayScore.details.map((detail, idx) => (
+                        <li key={idx} className="text-xs text-slate-500 leading-relaxed">
+                          • {detail}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               )}
             </div>
@@ -302,7 +368,6 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
           {/* Nghi / Kỵ */}
           {lunarInfo && (
             <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-4">
-              {/* Nghi */}
               <div className="card">
                 <h4 className="text-sm font-bold text-emerald-400 mb-2 flex items-center gap-1.5">
                   <BookOpen className="w-3.5 h-3.5" /> Nghi
@@ -320,7 +385,6 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
                 </div>
               </div>
 
-              {/* Kỵ */}
               <div className="card">
                 <h4 className="text-sm font-bold text-red-400 mb-2 flex items-center gap-1.5">
                   <AlertTriangle className="w-3.5 h-3.5" /> Kỵ
@@ -341,62 +405,60 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
           )}
         </div>
 
-        {/* Right Column (40%) */}
+        {/* Cột phải (40%) */}
         <div className="lg:col-span-2 space-y-4 min-w-0">
-          {/* T's Card */}
-          {showT && (
-            <div className="card border-amber-500/20 glow-gold">
-              <h4 className="text-sm font-bold text-amber-400 mb-2">
-                {profiles.T.avatar} Lưu Nhật của {profiles.T.name}
-              </h4>
-              <div className="space-y-1">
-                {getKeySummary(horoscopeT, 'T').map((s, i) => (
-                  <p key={i} className="text-sm text-slate-300 leading-relaxed">
-                    • {s}
-                  </p>
-                ))}
-              </div>
-              {coupleScore && (
-                <div className="mt-2 pt-2 border-t border-slate-700/30">
-                  <span className={`text-xs num-tabular ${categoryBadgeClass[coupleScore.scoreT.category]}`}>
-                    {coupleScore.scoreT.overall}đ — {categoryLabel[coupleScore.scoreT.category]}
+          {/* Thẻ Lưu Nhật cá nhân */}
+          {activeProfile && (
+            <div className="card border-amber-500/25 glow-gold">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <h4 className="text-sm font-bold text-amber-400 truncate">
+                  {activeProfile.avatar} Lưu Nhật của {activeProfile.name}
+                </h4>
+                {dayScore && (
+                  <span className={`text-xs num-tabular ${categoryBadgeClass[dayScore.category]}`}>
+                    {dayScore.overall}đ — {categoryLabel[dayScore.category]}
                   </span>
+                )}
+              </div>
+
+              {canRenderNatal ? (
+                <div className="space-y-1">
+                  {getKeySummary(horoscope).map((s, i) => (
+                    <p key={i} className="text-sm text-slate-300 leading-relaxed">
+                      • {s}
+                    </p>
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Nhập đầy đủ ngày sinh và giờ sinh Âm lịch để cá nhân hoá sao Lưu Nhật theo lá
+                    số Tử Vi của bạn.
+                  </p>
+                  {onRequireProfile && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onRequireProfile('Chi tiết Nhật Vận', 'full_chart', () => {})
+                      }
+                      className="btn-primary text-xs py-1.5 px-3"
+                    >
+                      Hoàn thiện hồ sơ ngày giờ sinh
+                    </button>
+                  )}
                 </div>
               )}
             </div>
           )}
 
-          {/* L's Card */}
-          {showL && (
-            <div className="card border-rose-500/20 glow-rose">
-              <h4 className="text-sm font-bold text-rose-400 mb-2">
-                {profiles.L.avatar} Lưu Nhật của {profiles.L.name}
-              </h4>
-              <div className="space-y-1">
-                {getKeySummary(horoscopeL, 'L').map((s, i) => (
-                  <p key={i} className="text-sm text-slate-300 leading-relaxed">
-                    • {s}
-                  </p>
-                ))}
-              </div>
-              {coupleScore && (
-                <div className="mt-2 pt-2 border-t border-slate-700/30">
-                  <span className={`text-xs num-tabular ${categoryBadgeClass[coupleScore.scoreL.category]}`}>
-                    {coupleScore.scoreL.overall}đ — {categoryLabel[coupleScore.scoreL.category]}
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Events */}
-          {visibleEvents.length > 0 && (
+          {/* Sự kiện trong ngày */}
+          {events.length > 0 && (
             <div className="card">
-              <h4 className="text-sm font-bold text-white mb-2">📌 Sự kiện hôm nay</h4>
+              <h4 className="text-sm font-bold text-white mb-2">📌 Sự kiện trong ngày</h4>
               <div className="space-y-2">
-                {visibleEvents.map((evt, i) => (
+                {events.map((evt, i) => (
                   <div
-                    key={i}
+                    key={evt.id ?? i}
                     className="text-sm leading-relaxed bg-slate-800/50 rounded-lg px-3 py-2.5 border border-slate-700/30 min-w-0 break-words"
                   >
                     <p className="text-slate-200 font-medium">{evt.title}</p>
@@ -409,22 +471,23 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
             </div>
           )}
 
-          {/* Quick Journal */}
+          {/* Ghi chú / Nhật ký nhanh */}
           <div className="card">
             <div className="flex items-center justify-between mb-2">
-              <h4 className="text-sm font-bold text-white">📝 Ghi chú nhanh</h4>
+              <h4 className="text-sm font-bold text-white">📝 Ghi chú nghiệm lý</h4>
               <button
+                type="button"
                 onClick={() => setModalOpen(true)}
                 className="btn-primary text-xs py-1 px-2 flex items-center gap-1"
               >
                 <Plus className="w-3 h-3" /> Thêm
               </button>
             </div>
-            {visibleJournals.length > 0 ? (
+            {journals.length > 0 ? (
               <div className="space-y-2">
-                {visibleJournals.map((j, i) => (
+                {journals.map((j, i) => (
                   <div
-                    key={i}
+                    key={j.id ?? i}
                     className="text-sm leading-relaxed bg-slate-800/50 rounded-lg px-3 py-2.5 border border-slate-700/30 min-w-0 break-words"
                   >
                     {j.mood && <span className="mr-1">{j.mood}</span>}
@@ -433,100 +496,89 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-slate-500">Chưa có ghi chú nào.</p>
+              <p className="text-sm text-slate-500">Chưa có ghi chú nào cho ngày này.</p>
             )}
           </div>
         </div>
       </div>
 
-      {/* Panel rộng phía dưới: Luận Giải Nhật Vận AI cho ngày đang chọn */}
-      <div className="card border-amber-500/30 glow-gold space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-700/50">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-amber-400" />
-            <h3 className="text-base font-bold text-amber-300">
-              Luận Giải Nhật Vận AI — {formatDateVN(currentDate)}
-            </h3>
+      {/* Panel rộng phía dưới: Luận Giải Nhật Vận AI cá nhân */}
+      {dailyAi && (
+        <div className="card border-amber-500/30 glow-gold space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-700/50">
+            <div className="flex items-center gap-2 min-w-0">
+              <Sparkles className="w-5 h-5 text-amber-400 shrink-0" />
+              <h3 className="text-base font-bold text-amber-300">
+                Luận Giải Nhật Vận AI — {formatDateVN(currentDate)}
+              </h3>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="badge-gold">Ngày {dailyAi.dayCanChi}</span>
+              <button
+                type="button"
+                onClick={() => void handleUpgradeDailyAi()}
+                disabled={upgradingAi}
+                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 hover:text-amber-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 focus-ring"
+                title="Bấm độn sâu qua AI Gateway cho ngày đang xem"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${upgradingAi ? 'animate-spin' : ''}`} />
+                <span>{upgradingAi ? 'Đang bấm độn...' : 'Luận sâu AI'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenMasterChat}
+                className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors focus-ring"
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span>Hỏi Đại Sư Tử Vi AI</span>
+              </button>
+            </div>
           </div>
-          <span className="badge-gold">Ngày {dailyAi.dayCanChi}</span>
-        </div>
 
-        {/* Khí vận chung của ngày */}
-        <div className="card-subtle">
-          <p className="text-sm text-slate-200 leading-relaxed">
-            🔮 <strong className="text-amber-300">Tổng quan khí vận:</strong> {dailyAi.overallEnergy}
-          </p>
-        </div>
-
-        {/* Bố cục 2 cột (khi chọn cả 2) hoặc 1 cột mở rộng (khi chọn 1 người) */}
-        <div
-          className={`grid grid-cols-1 ${
-            both ? 'lg:grid-cols-2' : ''
-          } gap-4`}
-        >
-          {showT && (
-            <div className="card-subtle border-amber-500/30 space-y-2">
-              <div className="flex items-center justify-between">
-                <h4 className="text-sm font-bold text-amber-400 flex items-center gap-1.5">
-                  <span>{dailyAi.readingT.avatar}</span>
-                  <span>Nhật vận AI của {dailyAi.readingT.name}</span>
-                </h4>
-                <span className="badge-gold num-tabular">{dailyAi.readingT.score}/100đ</span>
-              </div>
-              <p className="text-xs text-amber-200/90 font-medium">
-                • {dailyAi.readingT.menhSummary}
-              </p>
-              <p className="text-sm text-slate-200 leading-relaxed">
-                💼 <strong className="text-slate-100">Công việc &amp; Tài chính:</strong>{' '}
-                {dailyAi.readingT.workFinance}
-              </p>
-              <p className="text-sm text-slate-300 leading-relaxed">
-                🌿 <strong className="text-slate-100">Cảm xúc &amp; Sức khỏe:</strong>{' '}
-                {dailyAi.readingT.emotionHealth}
-              </p>
-              <p className="text-xs text-amber-300/90 pt-1 border-t border-slate-800">
-                💡 {dailyAi.readingT.actionTip}
-              </p>
-            </div>
-          )}
-
-          {showL && (
-            <div className="card-subtle border-rose-500/30 space-y-2">
-              <div className="flex items-center justify-between">
-                <h4 className="text-sm font-bold text-rose-400 flex items-center gap-1.5">
-                  <span>{dailyAi.readingL.avatar}</span>
-                  <span>Nhật vận AI của {dailyAi.readingL.name}</span>
-                </h4>
-                <span className="badge-rose num-tabular">{dailyAi.readingL.score}/100đ</span>
-              </div>
-              <p className="text-xs text-rose-200/90 font-medium">
-                • {dailyAi.readingL.menhSummary}
-              </p>
-              <p className="text-sm text-slate-200 leading-relaxed">
-                💼 <strong className="text-slate-100">Công việc &amp; Tài chính:</strong>{' '}
-                {dailyAi.readingL.workFinance}
-              </p>
-              <p className="text-sm text-slate-300 leading-relaxed">
-                🌿 <strong className="text-slate-100">Cảm xúc &amp; Sức khỏe:</strong>{' '}
-                {dailyAi.readingL.emotionHealth}
-              </p>
-              <p className="text-xs text-rose-300/90 pt-1 border-t border-slate-800">
-                💡 {dailyAi.readingL.actionTip}
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* Lời khuyên tương tác đôi lứa (khi chọn cả T và L) */}
-        {both && (
-          <div className="p-3.5 rounded-xl bg-gradient-to-r from-amber-950/40 via-slate-900 to-rose-950/40 border border-rose-400/30">
-            <p className="text-sm text-rose-100 leading-relaxed">
-              💖 <strong className="text-amber-300">Lời khuyên đôi lứa trong ngày:</strong>{' '}
-              {dailyAi.coupleAdvice}
+          {/* Khí vận chung của ngày */}
+          <div className="card-subtle">
+            <p className="text-sm text-slate-200 leading-relaxed">
+              🔮 <strong className="text-amber-300">Tổng quan khí vận:</strong>{' '}
+              {dailyAi.overallEnergy}
             </p>
           </div>
-        )}
-      </div>
+
+          {/* Thẻ Nhật Vận cá nhân 1 người */}
+          <div className="card-subtle border-amber-500/30 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-sm font-bold text-amber-400 flex items-center gap-1.5">
+                <span>{dailyAi.reading.avatar}</span>
+                <span>Nhật vận của {dailyAi.reading.name}</span>
+              </h4>
+              <span className="badge-gold num-tabular">{dailyAi.reading.score}/100đ</span>
+            </div>
+            <p className="text-xs text-amber-200/90 font-medium">
+              • {dailyAi.reading.menhSummary}
+            </p>
+            <p className="text-sm text-slate-200 leading-relaxed">
+              💼 <strong className="text-slate-100">Công việc &amp; Tài chính:</strong>{' '}
+              {dailyAi.reading.workFinance}
+            </p>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              🌿 <strong className="text-slate-100">Cảm xúc &amp; Sức khỏe:</strong>{' '}
+              {dailyAi.reading.emotionHealth}
+            </p>
+            <p className="text-xs text-amber-300/90 pt-1.5 border-t border-slate-800">
+              💡 {dailyAi.reading.actionTip}
+            </p>
+          </div>
+
+          {/* Lời khuyên cá nhân trong ngày */}
+          {dailyAi.personalAdvice && (
+            <div className="p-3.5 rounded-xl bg-gradient-to-r from-amber-950/40 via-slate-900 to-amber-950/25 border border-amber-500/30">
+              <p className="text-sm text-amber-100 leading-relaxed">
+                🧭 <strong className="text-amber-300">Lời khuyên hành động trong ngày:</strong>{' '}
+                {dailyAi.personalAdvice}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Journal Modal */}
       <JournalModal
@@ -534,9 +586,20 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
         onClose={() => setModalOpen(false)}
         mode="journal"
         date={dateStr}
-        defaultPersonId={defaultEntryPerson(selectedPeople)}
-        onSave={handleJournalSave}
+        onSaved={handleJournalSaved}
       />
+
+      {/* Hỏi Đại Sư Tử Vi AI Modal */}
+      {activeProfile && natalChart && (
+        <MasterTuViChatModal
+          isOpen={chatOpen}
+          onClose={() => setChatOpen(false)}
+          profile={activeProfile}
+          chart={natalChart}
+          horoscope={horoscope}
+          selectedDate={currentDate}
+        />
+      )}
     </div>
   );
 };

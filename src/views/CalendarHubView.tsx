@@ -1,37 +1,45 @@
 import React from 'react';
 import { ArrowLeft } from 'lucide-react';
-import type { CalendarSubView, PersonId } from '../core/types';
+import { meetsProfileRequirement } from '../core/auth';
+import type { CalendarSubView, PersonProfile, ProfileRequirementLevel } from '../core/types';
+import { getActiveProfile } from '../data/profile_store';
 import Tab3_FengShuiCalendar from './Tab3_FengShuiCalendar';
 import Tab1_DailyDashboard from './Tab1_DailyDashboard';
 
-interface CalendarHubViewProps {
+export interface CalendarHubViewProps {
   subView: CalendarSubView;
   onSubViewChange: (sub: CalendarSubView) => void;
   selectedDate: Date;
   onDateChange: (date: Date) => void;
-  selectedPeople: PersonId[];
-  isSoloAccount: boolean;
-  hasBirthProfile: boolean;
-  onRequireBirthProfile: (featureName: string, onReady: () => void) => void;
+  profile: PersonProfile | null;
+  onRequireProfile: (
+    featureName: string,
+    level: ProfileRequirementLevel,
+    onReady: () => void
+  ) => void;
 }
 
 /**
- * Phân hệ gộp Lịch Trạch Cát (Tổng quan tháng) -> Trạch Nhật (Chi tiết ngày).
- * Mặc định mở Lịch Trạch Cát; bấm đúp ô ngày hoặc chọn "Xem Trạch Nhật chi tiết" để đi sâu.
+ * Phân hệ Lịch Trạch Cát (Tổng quan tháng) -> Chi tiết Nhật Vận (Theo ngày).
+ * Mặc định mở Lịch Trạch Cát; bấm đúp ô ngày hoặc chọn "Xem Chi tiết Nhật Vận" để đi sâu.
  */
 const CalendarHubView: React.FC<CalendarHubViewProps> = ({
   subView,
   onSubViewChange,
   selectedDate,
   onDateChange,
-  selectedPeople,
-  isSoloAccount,
-  hasBirthProfile,
-  onRequireBirthProfile,
+  profile,
+  onRequireProfile,
 }) => {
   const handleOpenDailyForDate = (date: Date) => {
     onDateChange(date);
-    onRequireBirthProfile('Trạch Nhật chi tiết', () => {
+    // Đối chiếu cả store đồng bộ để mở ngay sau khi người dùng vừa lưu trên Popup hồ sơ
+    const latestProfile = getActiveProfile() ?? profile;
+    if (meetsProfileRequirement(latestProfile, 'full_chart')) {
+      onSubViewChange('daily');
+      return;
+    }
+    onRequireProfile('Chi tiết Nhật Vận', 'full_chart', () => {
       onDateChange(date);
       onSubViewChange('daily');
     });
@@ -43,10 +51,8 @@ const CalendarHubView: React.FC<CalendarHubViewProps> = ({
         selectedDate={selectedDate}
         onDateSelect={onDateChange}
         onOpenDailyDetail={handleOpenDailyForDate}
-        selectedPeople={selectedPeople}
-        isSoloAccount={isSoloAccount}
-        hasBirthProfile={hasBirthProfile}
-        onRequireBirthProfile={onRequireBirthProfile}
+        profile={profile}
+        onRequireProfile={onRequireProfile}
       />
     );
   }
@@ -67,8 +73,8 @@ const CalendarHubView: React.FC<CalendarHubViewProps> = ({
       <Tab1_DailyDashboard
         selectedDate={selectedDate}
         onDateChange={onDateChange}
-        selectedPeople={selectedPeople}
-        isSoloAccount={isSoloAccount}
+        profile={profile}
+        onRequireProfile={onRequireProfile}
         embedded
       />
     </div>

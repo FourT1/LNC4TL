@@ -17,11 +17,18 @@ const categoryColor: Record<DayCategory, string> = {
   caution: 'bg-red-400',
 };
 
-interface CalendarDayDetailSidebarProps {
+const eventTypeLabel: Record<CalendarEvent['type'], string> = {
+  anniversary: 'Kỷ niệm',
+  birthday: 'Sinh nhật',
+  event: 'Sự kiện',
+  note: 'Ghi chú',
+};
+
+export interface CalendarDayDetailSidebarProps {
   selectedDay: Date;
   selectedDayDetail: LunarDateInfo | null;
   selectedDayHoliday: string | null;
-  activeSelectedScore: DayScore | null;
+  dayScore: DayScore | null;
   scoreLabel: string;
   selectedDayEvents: CalendarEvent[];
   upcomingSpecialEvents: UpcomingSpecialEvent[];
@@ -34,13 +41,13 @@ interface CalendarDayDetailSidebarProps {
 }
 
 /**
- * Cột phải màn hình Lịch: Chi tiết ngày, Sự kiện đặc biệt và Ngày lễ Việt Nam sắp tới.
+ * Cột phải màn hình Lịch cá nhân: Chi tiết ngày, Sự kiện đặc biệt và Ngày lễ Việt Nam sắp tới.
  */
 const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
   selectedDay,
   selectedDayDetail,
   selectedDayHoliday,
-  activeSelectedScore,
+  dayScore,
   scoreLabel,
   selectedDayEvents,
   upcomingSpecialEvents,
@@ -90,26 +97,26 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
               </div>
             </div>
 
-            {activeSelectedScore && (
+            {dayScore && (
               <div className="pt-2 border-t border-slate-700/30">
                 <div className="flex items-center justify-between text-sm mb-1">
                   <span className="text-slate-400">{scoreLabel}</span>
                   <span className="text-white font-bold num-tabular">
-                    {activeSelectedScore.overall}/100
+                    {dayScore.overall}/100
                   </span>
                 </div>
                 <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
                   <div
-                    className={`h-full rounded-full ${categoryColor[activeSelectedScore.category]}`}
-                    style={{ width: `${activeSelectedScore.overall}%` }}
+                    className={`h-full rounded-full ${categoryColor[dayScore.category]}`}
+                    style={{ width: `${dayScore.overall}%` }}
                   />
                 </div>
                 <p className="text-sm text-slate-400 mt-1 leading-relaxed">
-                  {activeSelectedScore.summary}
+                  {dayScore.summary}
                 </p>
-                {activeSelectedScore.details.length > 0 && (
+                {dayScore.details.length > 0 && (
                   <ul className="mt-1 space-y-0.5">
-                    {activeSelectedScore.details.slice(0, 4).map((d, i) => (
+                    {dayScore.details.slice(0, 4).map((d, i) => (
                       <li key={i} className="text-xs text-slate-500 leading-relaxed">
                         • {d}
                       </li>
@@ -125,7 +132,7 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
                 onClick={() => onOpenDailyDetail(selectedDay)}
                 className="w-full mt-2 px-3 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all focus-ring"
               >
-                <span>Xem Trạch Nhật chi tiết</span>
+                <span>Xem Chi tiết Nhật Vận</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             )}
@@ -141,13 +148,13 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
           <div className="flex items-center justify-between mb-3">
             <h4 className="text-base font-bold text-rose-200 flex items-center gap-1.5">
               <span>✨</span>
-              <span>Sự kiện đặc biệt</span>
+              <span>Sự kiện cá nhân</span>
             </h4>
             <div className="flex gap-1">
               <button
                 onClick={() => onOpenModal('event')}
                 className="btn-primary text-xs py-1 px-2 flex items-center gap-1"
-                title="Thêm sự kiện đặc biệt"
+                title="Thêm sự kiện cá nhân"
               >
                 <Plus className="w-3 h-3" />
               </button>
@@ -199,7 +206,7 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
                       <p className="text-rose-200/80 text-xs mt-0.5">{evt.description}</p>
                     )}
                     <div className="flex flex-wrap gap-1 mt-1.5">
-                      <span className="badge-rose">{evt.type}</span>
+                      <span className="badge-rose">{eventTypeLabel[evt.type] ?? evt.type}</span>
                       {evt.isRecurring && <span className="badge-gold">🔁 Hằng năm</span>}
                     </div>
                   </div>

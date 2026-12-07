@@ -2,25 +2,32 @@ import React from 'react';
 import { Compass } from 'lucide-react';
 import type {
   ChartSubView,
-  PersonId,
+  PersonProfile,
+  ProfileRequirementLevel,
 } from '../core/types';
 import Tab4_FullChart from './Tab4_FullChart';
 
-interface DestinyHubViewProps {
+export interface DestinyHubViewProps {
   subView: ChartSubView;
   onSubViewChange: (sub: ChartSubView) => void;
-  selectedPeople: PersonId[];
   selectedDate: Date;
+  profile: PersonProfile;
+  onRequireProfile?: (
+    featureName: string,
+    level: ProfileRequirementLevel,
+    onReady: () => void
+  ) => void;
 }
 
 /**
- * Phân hệ Tinh Bàn 12 Cung (Tổng thể lá số).
+ * Phân hệ Tinh Bàn 12 Cung & Luận Giải Lá Số Tử Vi cá nhân.
  */
 const DestinyHubView: React.FC<DestinyHubViewProps> = ({
   subView,
   onSubViewChange,
-  selectedPeople,
   selectedDate,
+  profile,
+  onRequireProfile,
 }) => {
   return (
     <div className="w-full min-w-0">
@@ -49,8 +56,9 @@ const DestinyHubView: React.FC<DestinyHubViewProps> = ({
       </div>
 
       <Tab4_FullChart
-        selectedPeople={selectedPeople}
+        profile={profile}
         selectedDate={selectedDate}
+        onRequireProfile={onRequireProfile}
         embedded
       />
     </div>
