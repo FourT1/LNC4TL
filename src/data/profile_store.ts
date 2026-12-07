@@ -69,7 +69,7 @@ function notifyListeners(): void {
 /**
  * Cập nhật đồng bộ đối tượng `rawProfiles.T` và `rawProfiles.L` trong bộ nhớ
  * để toàn bộ các Engine (`tuvi_engine`, `synastry_engine`, `trach_cat_engine`,
- * `trach_nhat_engine`, `expense_engine`) tự động nhận đúng hồ sơ của thành viên đang chọn.
+ * `trach_nhat_engine`) tự động nhận đúng hồ sơ của thành viên đang chọn.
  */
 function syncRawProfilesObject(): void {
   const memberT =

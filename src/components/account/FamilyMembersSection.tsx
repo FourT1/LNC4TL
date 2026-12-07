@@ -154,7 +154,7 @@ const FamilyMembersSection: React.FC<FamilyMembersSectionProps> = ({
           ) : (
             <>
               Mỗi gia đình được phép thêm tối đa{' '}
-              <strong className="text-amber-300">{MAX_FAMILY_MEMBERS} thành viên</strong> để xem Lá Số Tử Vi, Trạch Nhật và Quản Lý Chi Tiêu.
+              <strong className="text-amber-300">{MAX_FAMILY_MEMBERS} thành viên</strong> để xem Lá Số Tử Vi và Trạch Nhật.
             </>
           )}
         </p>

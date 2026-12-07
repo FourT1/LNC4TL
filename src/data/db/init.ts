@@ -2,17 +2,73 @@
 // db/init.ts — Khởi tạo bảng SQLite, migration an toàn & seed dữ liệu gốc
 // ============================================================================
 
+import type Database from '@tauri-apps/plugin-sql';
 import type { PersonId } from '../../core/types';
 import { buildNatalMonthlyReading } from '../natal_ai_readings';
 import { getDb } from './connection';
+import { createLocalBackupBeforeMigration } from './backup_service';
 import { seedDefaultFamilyAndAccounts } from './auth_repo';
 
+const DROP_FINANCE_MIGRATION_ID = 'drop_finance_tables_v1';
+
 /**
- * Khởi tạo database: tạo kết nối, tạo bảng, bổ sung cột cũ và seed dữ liệu ban đầu.
+ * Migration chạy 1 lần: sao lưu file SQLite cục bộ rồi xoá 2 bảng tài chính cũ
+ * (`transactions`, `gold_vault`) sau khi gỡ bỏ tính năng Chi Tiêu & Giá Vàng.
+ * Idempotent nhờ cờ trong bảng `schema_migrations`; nếu sao lưu lỗi thì giữ nguyên bảng.
+ */
+async function migrateDropFinanceTablesOnce(database: Database): Promise<void> {
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      id TEXT PRIMARY KEY,
+      backup_file TEXT DEFAULT '',
+      applied_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
+
+  const applied = await database.select<{ id: string }[]>(
+    'SELECT id FROM schema_migrations WHERE id = ? LIMIT 1',
+    [DROP_FINANCE_MIGRATION_ID]
+  );
+  if (applied.length > 0) return;
+
+  const legacyTables = await database.select<{ name: string }[]>(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('transactions', 'gold_vault')"
+  );
+
+  let backupFile = '';
+  if (legacyTables.length > 0) {
+    try {
+      backupFile = await createLocalBackupBeforeMigration('drop_finance_v1', database);
+      console.log(`[DB Migration] Đã sao lưu SQLite trước khi xoá bảng tài chính: ${backupFile}`);
+    } catch (err) {
+      // Không DROP nếu sao lưu thất bại để bảo toàn dữ liệu; sẽ tự thử lại lần khởi động sau
+      console.error(
+        '[DB Migration] Sao lưu SQLite thất bại — bỏ qua DROP bảng transactions/gold_vault:',
+        err
+      );
+      return;
+    }
+  }
+
+  // Xoá 2 bảng tài chính thừa (các index thuộc bảng được SQLite tự động gỡ theo)
+  await database.execute('DROP TABLE IF EXISTS transactions');
+  await database.execute('DROP TABLE IF EXISTS gold_vault');
+
+  await database.execute(
+    'INSERT OR IGNORE INTO schema_migrations (id, backup_file) VALUES (?, ?)',
+    [DROP_FINANCE_MIGRATION_ID, backupFile]
+  );
+}
+
+/**
+ * Khởi tạo database: tạo kết nối, chạy migration 1 lần, tạo bảng, bổ sung cột cũ và seed dữ liệu ban đầu.
  */
 export async function initDatabase(): Promise<void> {
   try {
     const database = await getDb();
+
+    // Chạy trước khi seed/cập nhật bảng khác để bản sao lưu giữ đúng trạng thái DB cũ
+    await migrateDropFinanceTablesOnce(database);
 
     await database.execute(`
       CREATE TABLE IF NOT EXISTS events (
@@ -54,57 +110,16 @@ export async function initDatabase(): Promise<void> {
       );
     `);
 
-    await database.execute(`
-      CREATE TABLE IF NOT EXISTS transactions (
-        id TEXT PRIMARY KEY,
-        solar_date TEXT NOT NULL,
-        person_id TEXT NOT NULL,
-        type TEXT NOT NULL DEFAULT 'expense',
-        category_id TEXT NOT NULL,
-        amount INTEGER NOT NULL DEFAULT 0,
-        gold_chi REAL NOT NULL DEFAULT 0,
-        note TEXT DEFAULT '',
-        created_at TEXT DEFAULT (datetime('now')),
-        updated_at TEXT DEFAULT (datetime('now'))
-      );
-    `);
-
-    await database
-      .execute("ALTER TABLE transactions ADD COLUMN type TEXT DEFAULT 'expense'")
-      .catch(() => {});
     await database
       .execute("ALTER TABLE events ADD COLUMN family_id TEXT NOT NULL DEFAULT 'family_default'")
       .catch(() => {});
     await database
       .execute("ALTER TABLE journals ADD COLUMN family_id TEXT NOT NULL DEFAULT 'family_default'")
       .catch(() => {});
-    await database
-      .execute("ALTER TABLE transactions ADD COLUMN family_id TEXT NOT NULL DEFAULT 'family_default'")
-      .catch(() => {});
-    await database
-      .execute("ALTER TABLE gold_vault ADD COLUMN family_id TEXT NOT NULL DEFAULT 'family_default'")
-      .catch(() => {});
-
-    await database.execute(`
-      CREATE TABLE IF NOT EXISTS gold_vault (
-        id TEXT PRIMARY KEY,
-        family_id TEXT NOT NULL DEFAULT 'family_default',
-        solar_date TEXT NOT NULL,
-        action TEXT NOT NULL DEFAULT 'buy',
-        gold_chi REAL NOT NULL DEFAULT 0,
-        brand TEXT DEFAULT '',
-        note TEXT DEFAULT '',
-        created_at TEXT DEFAULT (datetime('now'))
-      );
-    `);
 
     await database.execute('CREATE INDEX IF NOT EXISTS idx_events_date ON events(solar_date)');
     await database.execute('CREATE INDEX IF NOT EXISTS idx_events_fam_date ON events(family_id, solar_date)');
     await database.execute('CREATE INDEX IF NOT EXISTS idx_journals_fam_date ON journals(family_id, solar_date)');
-    await database.execute('CREATE INDEX IF NOT EXISTS idx_tx_date ON transactions(solar_date)');
-    await database.execute('CREATE INDEX IF NOT EXISTS idx_tx_fam_date ON transactions(family_id, solar_date)');
-    await database.execute('CREATE INDEX IF NOT EXISTS idx_gv_date ON gold_vault(solar_date)');
-    await database.execute('CREATE INDEX IF NOT EXISTS idx_gv_fam_date ON gold_vault(family_id, solar_date)');
 
     await database.execute(`
       CREATE TABLE IF NOT EXISTS families (
@@ -202,15 +217,6 @@ export async function initDatabase(): Promise<void> {
     `);
 
     await seedDefaultFamilyAndAccounts();
-
-    await database
-      .execute(`
-        INSERT OR IGNORE INTO gold_vault (id, family_id, solar_date, action, gold_chi, brand, note, created_at)
-        SELECT 'gv_' || id, family_id, solar_date, 'buy', gold_chi, 'Vàng Nhẫn 9999', note, created_at
-        FROM transactions
-        WHERE gold_chi > 0
-      `)
-      .catch(() => {});
 
     const now = new Date();
     const curYear = now.getFullYear();

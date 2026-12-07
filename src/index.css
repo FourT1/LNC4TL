@@ -72,7 +72,7 @@
     @apply card transition-all duration-150 hover:border-amber-500/35 hover:shadow-lg hover:shadow-amber-500/5;
   }
 
-  /* Số liệu thẳng hàng theo cột cho tiền, giá vàng, điểm số và ngày lịch */
+  /* Số liệu thẳng hàng theo cột cho điểm số và ngày lịch */
   .num-tabular {
     font-variant-numeric: tabular-nums;
   }

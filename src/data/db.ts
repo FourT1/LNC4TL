@@ -56,19 +56,7 @@ export {
   pickCloudSyncFolder,
   isAppsScriptUrl,
   isGoogleDriveFolderWebUrl,
-  syncExpensesWithCloud,
-  autoSyncExpensesOnMorningCycle,
 } from './db/cloud_sync_service';
-
-export {
-  getDeviceOwner,
-  getAllTransactions,
-  getTransactionsByMonth,
-  upsertTransaction,
-  getGoldVaultLogs,
-  addGoldVaultLog,
-  deleteTransaction,
-} from './db/expenses_gold_repo';
 
 export {
   getRememberedAccounts,
