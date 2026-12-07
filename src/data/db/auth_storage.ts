@@ -1,52 +1,31 @@
 // ============================================================================
-// db/auth_storage.ts — Hằng số lưu trữ cục bộ, mapper & danh sách "Nhớ tui"
+// db/auth_storage.ts — Hằng số lưu trữ cục bộ, mapper & danh sách "Nhớ tài khoản"
 // ============================================================================
 
-import type {
-  FamilyMember,
-  FamilyMemberRole,
-  RememberedAccount,
-} from '../../core/types';
-import { normalizeUsername } from '../../core/auth';
+import {
+  UNKNOWN_BIRTH_TIME_INDEX,
+  isValidBirthTimeIndex,
+  normalizeUsername,
+} from '../../core/auth';
+import type { AuthAccount, RememberedAccount } from '../../core/types';
 
-export const AUTH_SESSION_STORAGE_KEY = 'lnc4tl:auth_session_v1';
-export const AUTH_SESSION_TEMP_KEY = 'lnc4tl:auth_session_temp_v1';
-export const REMEMBERED_ACCOUNTS_KEY = 'lnc4tl:remembered_accounts_v1';
-export const LOCAL_FAMILIES_FALLBACK_KEY = 'lnc4tl:families_fallback_v1';
-export const LOCAL_MEMBERS_FALLBACK_KEY = 'lnc4tl:family_members_fallback_v1';
-export const LOCAL_ACCOUNTS_FALLBACK_KEY = 'lnc4tl:auth_accounts_fallback_v1';
+export const AUTH_SESSION_STORAGE_KEY = 'lnc4tl:auth_session_v2';
+export const AUTH_SESSION_TEMP_KEY = 'lnc4tl:auth_session_temp_v2';
+export const REMEMBERED_ACCOUNTS_KEY = 'lnc4tl:remembered_accounts_v2';
+export const LOCAL_ACCOUNTS_FALLBACK_KEY = 'lnc4tl:accounts_fallback_v2';
 
-export interface FamilyRow {
-  id: string;
-  name: string;
-  invite_code: string;
-  sync_url: string;
-  created_at: string;
-  updated_at?: string;
-}
-
-export interface FamilyMemberRow {
-  id: string;
-  family_id: string;
-  slot_key: string;
-  name: string;
-  gender: string;
-  solar_birth_date: string;
-  birth_time_index: number;
-  avatar: string;
-  role: string;
-  created_at: string;
-}
-
-export interface AuthAccountRow {
+export interface AccountRow {
   id: string;
   username_norm: string;
   username: string;
   password_hash: string;
   display_name: string;
-  family_id: string;
-  member_id: string;
+  gender: string;
+  solar_birth_date: string;
+  birth_time_index: number;
+  avatar: string;
   created_at: string;
+  updated_at: string;
 }
 
 export interface AuthSessionRow {
@@ -54,71 +33,62 @@ export interface AuthSessionRow {
   account_id: string;
   username: string;
   display_name: string;
-  family_id: string;
-  family_name: string;
-  invite_code: string;
-  member_id: string;
-  mapped_person_id: string;
+  avatar: string;
   remember_me: number;
   logged_in_at: string;
 }
 
-export function mapRowToFamilyMember(row: FamilyMemberRow): FamilyMember {
+export function mapRowToAuthAccount(row: AccountRow): AuthAccount & { passwordHash: string } {
+  const rawIdx = Number(row.birth_time_index);
   return {
     id: row.id,
-    familyId: row.family_id,
-    slotKey: row.slot_key || 'T',
-    name: row.name,
+    username: row.username,
+    passwordHash: row.password_hash,
+    displayName: row.display_name || row.username,
     gender: row.gender === '女' ? '女' : '男',
-    solarBirthDate: row.solar_birth_date,
-    birthTimeIndex: Number(row.birth_time_index || 0),
+    solarBirthDate: row.solar_birth_date || '',
+    birthTimeIndex: isValidBirthTimeIndex(rawIdx) ? rawIdx : UNKNOWN_BIRTH_TIME_INDEX,
     avatar: row.avatar || '🐉',
-    role: (row.role as FamilyMemberRole) || 'member',
     createdAt: row.created_at,
+    updatedAt: row.updated_at,
   };
 }
 
-/** Đọc danh sách tài khoản đã lưu ("Nhớ tui") — tự động xóa sạch mọi trường password dạng rõ cũ nếu từng tồn tại */
+/** Đọc danh sách tài khoản đã lưu ("Nhớ tài khoản") — tuyệt đối KHÔNG lưu mật khẩu dạng rõ */
 export function getRememberedAccounts(): RememberedAccount[] {
   try {
     const raw = localStorage.getItem(REMEMBERED_ACCOUNTS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    let hadLegacyPassword = false;
-    const cleaned: RememberedAccount[] = parsed.map((item: any) => {
-      if (item && 'password' in item) hadLegacyPassword = true;
-      return {
-        username: String(item?.username || ''),
-        displayName: String(item?.displayName || ''),
-        avatar: String(item?.avatar || '🐉'),
-        familyName: String(item?.familyName || ''),
-        memberId: String(item?.memberId || 'T'),
-        lastUsedAt: String(item?.lastUsedAt || ''),
-      };
-    });
-    if (hadLegacyPassword) {
-      localStorage.setItem(REMEMBERED_ACCOUNTS_KEY, JSON.stringify(cleaned));
-    }
-    return cleaned;
+    return parsed
+      .filter((item: any) => item && typeof item.username === 'string' && item.username.trim())
+      .map((item: any) => ({
+        accountId: String(item.accountId || ''),
+        username: String(item.username || '').trim(),
+        displayName: String(item.displayName || item.username || '').trim(),
+        avatar: String(item.avatar || '🐉'),
+        lastLoginAt: String(item.lastLoginAt || ''),
+      }));
   } catch {
     return [];
   }
 }
 
-/** Lưu hoặc cập nhật một tài khoản vào danh sách "Nhớ tui" (tuyệt đối KHÔNG lưu mật khẩu dạng rõ) */
+/** Lưu hoặc cập nhật một tài khoản vào danh sách "Nhớ tài khoản" */
 export function saveRememberedAccount(acc: RememberedAccount): void {
   try {
     const sanitized: RememberedAccount = {
-      username: acc.username,
-      displayName: acc.displayName,
-      avatar: acc.avatar,
-      familyName: acc.familyName,
-      memberId: acc.memberId,
-      lastUsedAt: acc.lastUsedAt,
+      accountId: acc.accountId,
+      username: acc.username.trim(),
+      displayName: (acc.displayName || acc.username).trim(),
+      avatar: acc.avatar || '🐉',
+      lastLoginAt: acc.lastLoginAt || new Date().toISOString(),
     };
+    const norm = normalizeUsername(sanitized.username);
     const list = getRememberedAccounts().filter(
-      (item) => normalizeUsername(item.username) !== normalizeUsername(sanitized.username)
+      (item) =>
+        item.accountId !== sanitized.accountId && normalizeUsername(item.username) !== norm
     );
     list.unshift(sanitized);
     localStorage.setItem(REMEMBERED_ACCOUNTS_KEY, JSON.stringify(list.slice(0, 8)));
@@ -127,11 +97,14 @@ export function saveRememberedAccount(acc: RememberedAccount): void {
   }
 }
 
-/** Xoá một tài khoản khỏi danh sách "Nhớ tui" */
-export function removeRememberedAccount(username: string): void {
+/** Xoá một tài khoản khỏi danh sách "Nhớ tài khoản" theo username hoặc accountId */
+export function removeRememberedAccount(usernameOrAccountId: string): void {
   try {
+    const target = (usernameOrAccountId || '').trim();
+    if (!target) return;
+    const norm = normalizeUsername(target);
     const list = getRememberedAccounts().filter(
-      (item) => normalizeUsername(item.username) !== normalizeUsername(username)
+      (item) => item.accountId !== target && normalizeUsername(item.username) !== norm
     );
     localStorage.setItem(REMEMBERED_ACCOUNTS_KEY, JSON.stringify(list));
   } catch {

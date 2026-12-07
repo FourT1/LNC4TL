@@ -1,28 +1,20 @@
 // ============================================================================
-// auth.ts — Engine thuần TypeScript xử lý Xác thực Đăng nhập, Mã hóa Mật khẩu,
-// Quản lý Không gian Cặp đôi / Gia đình (tối đa 5 thành viên) & Supabase Adapter.
+// auth.ts — Engine thuần TypeScript xử lý Xác thực Cá nhân 1–1, Mã hóa Mật khẩu,
+// Kiểm tra Hồ sơ Sinh (Trạch Nhật / Lá Số Tử Vi) & Đồng bộ Supabase `lnc_accounts`.
 // Không import React.
 // ============================================================================
 
-import type {
-  PersonId,
-  AccountSpaceMode,
-  FamilySpace,
-  FamilyMember,
-  FamilyMemberRole,
-  AuthAccount,
-  SupabaseAuthConfig,
+import {
+  UNKNOWN_BIRTH_TIME_INDEX,
+  type AuthAccount,
+  type PersonProfile,
+  type ProfileRequirementLevel,
+  type SupabaseAuthConfig,
 } from './types';
 
-/** Giới hạn tối đa số lượng thành viên trong một gia đình theo thiết kế */
-export const MAX_FAMILY_MEMBERS = 5;
+export { UNKNOWN_BIRTH_TIME_INDEX };
 
-/** Thông tin Không gian Gia đình mặc định của T và L */
-export const DEFAULT_FAMILY_ID = 'family_default';
-export const DEFAULT_FAMILY_NAME = 'Gia Đình T ♥ L';
-export const DEFAULT_FAMILY_INVITE_CODE = 'TL2000';
-
-/** Danh sách 12 khung giờ sinh Âm lịch dùng trong form đăng ký / thêm thành viên */
+/** Danh sách 13 khung giờ sinh Âm lịch (0..12) dùng trong form hồ sơ cá nhân */
 export const BIRTH_HOUR_OPTIONS: { index: number; label: string }[] = [
   { index: 0, label: 'Giờ Tý Sớm (00:00 – 01:00)' },
   { index: 1, label: 'Giờ Sửu (01:00 – 03:00)' },
@@ -39,7 +31,7 @@ export const BIRTH_HOUR_OPTIONS: { index: number; label: string }[] = [
   { index: 12, label: 'Giờ Tý Muộn (23:00 – 24:00)' },
 ];
 
-/** Danh sách emoji đại diện gợi ý cho các thành viên gia đình */
+/** Danh sách emoji đại diện gợi ý cho hồ sơ cá nhân */
 export const SUGGESTED_AVATARS: string[] = [
   '🐉',
   '🦋',
@@ -53,40 +45,6 @@ export const SUGGESTED_AVATARS: string[] = [
   '🌙',
   '👑',
   '🍀',
-];
-
-/**
- * Tài khoản khởi tạo sẵn (seed) cho T (Four) và L (Nyra) — chỉ lưu mã băm PBKDF2-SHA256,
- * KHÔNG lưu mật khẩu dạng rõ trong mã nguồn.
- */
-export interface SeededAccountSpec {
-  id: string;
-  username: string;
-  defaultPasswordHash: string;
-  displayName: string;
-  memberId: PersonId;
-  familyId: string;
-}
-
-export const SEEDED_ACCOUNTS: SeededAccountSpec[] = [
-  {
-    id: 'acc_t_four',
-    username: 'Four',
-    defaultPasswordHash:
-      'pbkdf2_sha256:100000:b37cd731a07eb1a15dd7c1905e92eeda:8815e4afffcd1c582c081c5dd1bc2907110f36beec9195e9895cfc9b39bd6f98',
-    displayName: 'T (Four)',
-    memberId: 'T',
-    familyId: DEFAULT_FAMILY_ID,
-  },
-  {
-    id: 'acc_l_nyra',
-    username: 'Nyra',
-    defaultPasswordHash:
-      'pbkdf2_sha256:100000:6e1cb5c1600069a3b6483f8e7dc0f213:afc87f2937348bf65dde43673dc50973a5fe586084de8d4c41270e0d3678e117',
-    displayName: 'L (Nyra)',
-    memberId: 'L',
-    familyId: DEFAULT_FAMILY_ID,
-  },
 ];
 
 /** Chuẩn hóa username để so sánh không phân biệt chữ hoa/thường */
@@ -121,7 +79,7 @@ function constantTimeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-/** Băm mật khẩu chuẩn cũ (SHA-256 1 vòng) — chỉ dùng để xác minh & tự động nâng cấp tài khoản cũ */
+/** Băm mật khẩu dự phòng khi môi trường thiếu WebCrypto PBKDF2 */
 async function hashPasswordLegacy(password: string, salt: string): Promise<string> {
   const raw = `lnc4tl_v1:${normalizeUsername(salt)}:${password}`;
   if (typeof crypto !== 'undefined' && crypto.subtle) {
@@ -206,20 +164,29 @@ export async function verifyPassword(
     };
   }
 
-  // Tương thích ngược với tài khoản băm SHA-256 1 vòng trước đây
   const legacyCandidate = await hashPasswordLegacy(password, username);
   const valid = constantTimeEqual(legacyCandidate, hashStr);
   return { valid, needsRehash: valid };
 }
 
-/** Tạo mã mời Gia đình ngẫu nhiên (VD: LNC-8392) */
-export function generateInviteCode(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code = 'LNC-';
-  for (let i = 0; i < 4; i++) {
-    code += chars.charAt(Math.floor(Math.random() * chars.length));
+/** Kiểm tra tính hợp lệ của tên đăng nhập (>= 3 ký tự, chỉ chữ/số/_/.) */
+export function validateUsername(username: string): string | null {
+  const trimmed = (username || '').trim();
+  if (trimmed.length < 3) {
+    return 'Tên đăng nhập phải có ít nhất 3 ký tự.';
   }
-  return code;
+  if (!/^[a-zA-Z0-9_.]+$/.test(trimmed)) {
+    return 'Tên đăng nhập chỉ được gồm chữ cái không dấu, số, dấu gạch dưới (_) hoặc dấu chấm (.).';
+  }
+  return null;
+}
+
+/** Kiểm tra tính hợp lệ của mật khẩu (>= 6 ký tự) */
+export function validatePassword(password: string): string | null {
+  if (!password || password.length < 6) {
+    return 'Mật khẩu phải có ít nhất 6 ký tự.';
+  }
+  return null;
 }
 
 /** Kiểm tra chuỗi ngày sinh dương lịch định dạng dd/mm/yyyy hợp lệ */
@@ -244,69 +211,69 @@ export function normalizeSolarBirthDate(dmy: string): string {
   return `${match[1].padStart(2, '0')}/${match[2].padStart(2, '0')}/${match[3]}`;
 }
 
-/** Kiểm tra tính hợp lệ của tên đăng nhập (>= 3 ký tự, chỉ chữ/số/_/.) */
-export function validateUsername(username: string): string | null {
-  const trimmed = (username || '').trim();
-  if (trimmed.length < 3) {
-    return 'Tên đăng nhập phải có ít nhất 3 ký tự.';
-  }
-  if (!/^[a-zA-Z0-9_.]+$/.test(trimmed)) {
-    return 'Tên đăng nhập chỉ được gồm chữ cái không dấu, số, dấu gạch dưới (_) hoặc dấu chấm (.).';
-  }
-  return null;
+// ---------------------------------------------------------------------------
+// Kiểm tra mức độ hoàn thiện Hồ sơ Sinh Cá nhân
+// ---------------------------------------------------------------------------
+
+/** Kiểm tra chỉ số giờ sinh hợp lệ (0..12 tương ứng 13 khung giờ Âm lịch) */
+export function isValidBirthTimeIndex(idx: unknown): idx is number {
+  return typeof idx === 'number' && Number.isInteger(idx) && idx >= 0 && idx <= 12;
 }
 
-/** Kiểm tra thành viên đã nhập ngày sinh hợp lệ để dựng hồ sơ lá số hay chưa */
-export function hasCompleteBirthProfile(
-  member?: { solarBirthDate?: string } | null
+/** Lấy nhãn hiển thị cho chỉ số giờ sinh (trả về 'Chưa rõ giờ sinh' nếu = -1) */
+export function getBirthHourLabel(birthTimeIndex: number): string {
+  if (!isValidBirthTimeIndex(birthTimeIndex)) return 'Chưa rõ giờ sinh';
+  return BIRTH_HOUR_OPTIONS.find((h) => h.index === birthTimeIndex)?.label || `Giờ #${birthTimeIndex}`;
+}
+
+/** Đã có ngày sinh Dương lịch hợp lệ — đủ để dùng Trạch Nhật */
+export function hasBirthDateProfile(
+  p: Pick<PersonProfile, 'solarBirthDate'> | null | undefined
 ): boolean {
-  if (!member || !member.solarBirthDate) return false;
-  return validateSolarBirthDate(member.solarBirthDate);
+  return Boolean(p && validateSolarBirthDate(p.solarBirthDate));
 }
 
-/**
- * Phân loại chế độ không gian tài khoản:
- * - 'family': có từ 2 thành viên thật trở lên trong cùng gia đình.
- * - 'solo': mặc định khi tài khoản chưa thuộc gia đình nào (chỉ 1 thành viên thật).
- */
-export function resolveAccountSpaceMode(
-  members: FamilyMember[],
-  defaultLBirthDate?: string
-): AccountSpaceMode {
-  const list = Array.isArray(members) ? members : [];
-  const realMembers = list.filter((m) => {
-    if (m.familyId !== DEFAULT_FAMILY_ID && m.role === 'partner') {
-      const normName = (m.name || '').trim().toLowerCase();
-      if (
-        normName === 'bạn đời' &&
-        (!defaultLBirthDate || m.solarBirthDate === defaultLBirthDate)
-      ) {
-        return false;
-      }
-    }
-    return true;
-  });
-  return realMembers.length >= 2 ? 'family' : 'solo';
+/** Đã có đủ cả ngày sinh Dương lịch và giờ sinh Âm lịch (0..12) — đủ cho Tinh Bàn, Nhật Vận, Đại Sư AI */
+export function hasFullNatalProfile(
+  p: Pick<PersonProfile, 'solarBirthDate' | 'birthTimeIndex'> | null | undefined
+): boolean {
+  return Boolean(
+    p && validateSolarBirthDate(p.solarBirthDate) && isValidBirthTimeIndex(p.birthTimeIndex)
+  );
 }
 
-/**
- * Ánh xạ một thành viên bất kỳ trong gia đình (tối đa 5 người) về slot 'T' hoặc 'L'
- * để tương thích 100% với các engine tính điểm cặp đôi hiện có.
- */
-export function resolveMemberPersonSlot(
-  memberId: string,
-  role?: FamilyMemberRole,
-  slotKey?: string
-): PersonId {
-  if (memberId === 'L' || slotKey === 'L' || role === 'partner') return 'L';
-  return 'T';
+/** Kiểm tra hồ sơ có đáp ứng cấp độ yêu cầu của tính năng hay không */
+export function meetsProfileRequirement(
+  p: PersonProfile | null | undefined,
+  level: ProfileRequirementLevel
+): boolean {
+  return level === 'full_chart' ? hasFullNatalProfile(p) : hasBirthDateProfile(p);
+}
+
+/** Chuyển đổi thông tin tài khoản cá nhân sang đối tượng PersonProfile dùng cho các Engine */
+export function accountToPersonProfile(
+  acc: Pick<
+    AuthAccount,
+    'id' | 'displayName' | 'gender' | 'solarBirthDate' | 'birthTimeIndex' | 'avatar'
+  >
+): PersonProfile {
+  return {
+    id: acc.id,
+    name: (acc.displayName || '').trim() || 'Tôi',
+    gender: acc.gender === '女' ? '女' : '男',
+    solarBirthDate: (acc.solarBirthDate || '').trim(),
+    birthTimeIndex: isValidBirthTimeIndex(acc.birthTimeIndex)
+      ? acc.birthTimeIndex
+      : UNKNOWN_BIRTH_TIME_INDEX,
+    avatar: acc.avatar || '🐉',
+  };
 }
 
 // ---------------------------------------------------------------------------
-// Supabase Auth & Postgres Cloud Adapter (Phương án A)
+// Supabase Auth & Postgres Cloud Adapter (Cá nhân 1–1 trên bảng `lnc_accounts`)
 // ---------------------------------------------------------------------------
 
-const SUPABASE_CFG_KEY = 'lnc4tl:supabase_auth_config_v1';
+export const SUPABASE_CFG_KEY = 'lnc4tl:supabase_auth_config_v1';
 
 /** Đọc cấu hình Supabase từ localStorage hoặc biến môi trường Vite */
 export function getSupabaseConfig(): SupabaseAuthConfig {
@@ -353,56 +320,27 @@ export function saveSupabaseConfig(cfg: SupabaseAuthConfig): SupabaseAuthConfig 
 }
 
 /**
- * SQL Script chuẩn để tạo bảng trên Supabase (PostgreSQL) cho Phương án A.
- * Người dùng có thể copy vào Supabase SQL Editor để kích hoạt đồng bộ đa gia đình.
+ * SQL Script chuẩn để tạo bảng `lnc_accounts` cá nhân 1–1 trên Supabase (PostgreSQL).
  */
-export const SUPABASE_SCHEMA_SQL = `-- Schema Lưu Nhật Các (LNC4TL) trên Supabase PostgreSQL
-CREATE TABLE IF NOT EXISTS public.lnc_families (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  invite_code TEXT UNIQUE NOT NULL,
-  sync_url TEXT DEFAULT '',
-  created_at TIMESTAMPTZ DEFAULT now(),
-  updated_at TIMESTAMPTZ DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS public.lnc_family_members (
-  id TEXT NOT NULL,
-  family_id TEXT NOT NULL REFERENCES public.lnc_families(id) ON DELETE CASCADE,
-  slot_key TEXT NOT NULL DEFAULT 'T',
-  name TEXT NOT NULL,
-  gender TEXT NOT NULL DEFAULT '男',
-  solar_birth_date TEXT NOT NULL,
-  birth_time_index INTEGER NOT NULL DEFAULT 0,
-  avatar TEXT NOT NULL DEFAULT '🐉',
-  role TEXT NOT NULL DEFAULT 'member',
-  created_at TIMESTAMPTZ DEFAULT now(),
-  PRIMARY KEY (family_id, id)
-);
-
+export const SUPABASE_SCHEMA_SQL = `-- Schema Lưu Nhật Các (Cá nhân 1–1) trên Supabase PostgreSQL
 CREATE TABLE IF NOT EXISTS public.lnc_accounts (
   id TEXT PRIMARY KEY,
   username_norm TEXT UNIQUE NOT NULL,
   username TEXT NOT NULL,
   password_hash TEXT NOT NULL,
   display_name TEXT NOT NULL,
-  family_id TEXT NOT NULL REFERENCES public.lnc_families(id) ON DELETE CASCADE,
-  member_id TEXT NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT now()
+  gender TEXT NOT NULL DEFAULT '男',
+  solar_birth_date TEXT NOT NULL DEFAULT '',
+  birth_time_index INTEGER NOT NULL DEFAULT -1,
+  avatar TEXT NOT NULL DEFAULT '🐉',
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now()
 );
 
-ALTER TABLE public.lnc_families ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.lnc_family_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.lnc_accounts ENABLE ROW LEVEL SECURITY;
 
--- LƯU Ý BẢO MẬT QUAN TRỌNG:
--- Mặc định RLS đang khóa toàn bộ truy cập anon (deny-all) để tránh lộ mật khẩu băm (password_hash) và dữ liệu gia đình khác.
--- Khi triển khai sản phẩm thực tế, hãy dùng Supabase Auth (auth.uid()) hoặc RPC/Edge Function xác thực thay vì mở policy USING (true) cho role anon!
--- Ví dụ chính sách tối thiểu chỉ cho phép người dùng đã đăng nhập Supabase Auth:
-CREATE POLICY "Authenticated read own family" ON public.lnc_families FOR SELECT TO authenticated USING (true);
-CREATE POLICY "Authenticated write own family" ON public.lnc_families FOR INSERT TO authenticated WITH CHECK (true);
-CREATE POLICY "Authenticated update own family" ON public.lnc_families FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
-CREATE POLICY "Authenticated access lnc_family_members" ON public.lnc_family_members FOR ALL TO authenticated USING (true) WITH CHECK (true);
+-- LƯU Ý BẢO MẬT:
+-- Mặc định RLS khóa truy cập anon. Khi triển khai thực tế, hãy cấu hình Supabase Auth hoặc RPC xác thực phù hợp:
 CREATE POLICY "Authenticated access lnc_accounts" ON public.lnc_accounts FOR ALL TO authenticated USING (true) WITH CHECK (true);`;
 
 function buildSupabaseHeaders(cfg: SupabaseAuthConfig, prefer?: string): Record<string, string> {
@@ -415,95 +353,78 @@ function buildSupabaseHeaders(cfg: SupabaseAuthConfig, prefer?: string): Record<
   return headers;
 }
 
-/** Đẩy thông tin Gia đình, Thành viên và Tài khoản lên Supabase Postgres (kiểm tra rõ response.ok) */
-export async function syncAuthBundleToSupabase(params: {
-  family: FamilySpace;
-  members: FamilyMember[];
-  account?: AuthAccount & { passwordHash: string };
-}): Promise<boolean> {
+/** Kiểm tra kết nối tới bảng `lnc_accounts` trên Supabase */
+export async function testSupabaseConnection(
+  customCfg?: SupabaseAuthConfig
+): Promise<{ ok: boolean; error?: string }> {
+  const cfg = customCfg ?? getSupabaseConfig();
+  const url = (cfg.url || '').trim().replace(/\/+$/, '');
+  const anonKey = (cfg.anonKey || '').trim();
+  if (!url || !anonKey) {
+    return { ok: false, error: 'Chưa cấu hình URL hoặc Anon Key của Supabase.' };
+  }
+
+  try {
+    const res = await fetch(`${url}/rest/v1/lnc_accounts?select=id&limit=1`, {
+      headers: buildSupabaseHeaders({ ...cfg, url, anonKey }),
+    });
+    if (!res.ok) {
+      return { ok: false, error: `Supabase phản hồi mã HTTP ${res.status}.` };
+    }
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+/** Đồng bộ tài khoản & hồ sơ cá nhân lên bảng `lnc_accounts` của Supabase */
+export async function syncAccountToSupabase(
+  account: AuthAccount & { passwordHash: string }
+): Promise<boolean> {
   const cfg = getSupabaseConfig();
   if (!cfg.enabled || !cfg.url || !cfg.anonKey) return false;
 
+  const nowIso = new Date().toISOString();
   try {
-    // 1. Upsert family
-    const famRes = await fetch(`${cfg.url}/rest/v1/lnc_families?on_conflict=id`, {
+    const accRes = await fetch(`${cfg.url}/rest/v1/lnc_accounts?on_conflict=username_norm`, {
       method: 'POST',
       headers: buildSupabaseHeaders(cfg, 'resolution=merge-duplicates,return=minimal'),
       body: JSON.stringify({
-        id: params.family.id,
-        name: params.family.name,
-        invite_code: params.family.inviteCode,
-        sync_url: params.family.syncUrl || '',
-        created_at: params.family.createdAt,
-        updated_at: new Date().toISOString(),
+        id: account.id,
+        username_norm: normalizeUsername(account.username),
+        username: account.username,
+        password_hash: account.passwordHash,
+        display_name: account.displayName,
+        gender: account.gender === '女' ? '女' : '男',
+        solar_birth_date: account.solarBirthDate || '',
+        birth_time_index: isValidBirthTimeIndex(account.birthTimeIndex)
+          ? account.birthTimeIndex
+          : UNKNOWN_BIRTH_TIME_INDEX,
+        avatar: account.avatar || '🐉',
+        created_at: account.createdAt || nowIso,
+        updated_at: account.updatedAt || nowIso,
       }),
     });
-    if (!famRes.ok) {
-      console.warn('[Supabase] Upsert family failed:', famRes.status);
+    if (!accRes.ok) {
+      console.warn('[Supabase] Upsert lnc_accounts failed:', accRes.status);
       return false;
     }
 
-    // 2. Upsert family members (tối đa 5 người)
-    if (params.members.length > 0) {
-      const memRes = await fetch(`${cfg.url}/rest/v1/lnc_family_members?on_conflict=family_id,id`, {
-        method: 'POST',
-        headers: buildSupabaseHeaders(cfg, 'resolution=merge-duplicates,return=minimal'),
-        body: JSON.stringify(
-          params.members.slice(0, MAX_FAMILY_MEMBERS).map((m) => ({
-            id: m.id,
-            family_id: m.familyId,
-            slot_key: m.slotKey,
-            name: m.name,
-            gender: m.gender,
-            solar_birth_date: m.solarBirthDate,
-            birth_time_index: m.birthTimeIndex,
-            avatar: m.avatar,
-            role: m.role,
-          }))
-        ),
-      });
-      if (!memRes.ok) {
-        console.warn('[Supabase] Upsert family members failed:', memRes.status);
-        return false;
-      }
-    }
-
-    // 3. Upsert account nếu có
-    if (params.account) {
-      const accRes = await fetch(`${cfg.url}/rest/v1/lnc_accounts?on_conflict=username_norm`, {
-        method: 'POST',
-        headers: buildSupabaseHeaders(cfg, 'resolution=merge-duplicates,return=minimal'),
-        body: JSON.stringify({
-          id: params.account.id,
-          username_norm: normalizeUsername(params.account.username),
-          username: params.account.username,
-          password_hash: params.account.passwordHash,
-          display_name: params.account.displayName,
-          family_id: params.account.familyId,
-          member_id: params.account.memberId,
-          created_at: params.account.createdAt,
-        }),
-      });
-      if (!accRes.ok) {
-        console.warn('[Supabase] Upsert account failed:', accRes.status);
-        return false;
-      }
-    }
-
-    saveSupabaseConfig({ ...cfg, lastSyncedAt: new Date().toISOString() });
+    saveSupabaseConfig({ ...cfg, lastSyncedAt: nowIso });
     return true;
   } catch (err) {
-    console.warn('[Supabase] Sync bundle warning:', err);
+    console.warn('[Supabase] Sync account warning:', err);
     return false;
   }
 }
 
-/** Tìm tài khoản và gia đình từ Supabase khi đăng nhập trên thiết bị mới (PC / Android / iOS) */
-export async function fetchAccountFromSupabase(username: string): Promise<{
-  account: AuthAccount & { passwordHash: string };
-  family: FamilySpace;
-  members: FamilyMember[];
-} | null> {
+/** Tải tài khoản & hồ sơ cá nhân từ bảng `lnc_accounts` của Supabase khi đăng nhập trên máy mới */
+export async function fetchAccountFromSupabase(
+  username: string
+): Promise<(AuthAccount & { passwordHash: string }) | null> {
   const cfg = getSupabaseConfig();
   if (!cfg.enabled || !cfg.url || !cfg.anonKey) return null;
 
@@ -516,108 +437,23 @@ export async function fetchAccountFromSupabase(username: string): Promise<{
     if (!accRes.ok) return null;
     const accRows = (await accRes.json()) as any[];
     if (!Array.isArray(accRows) || accRows.length === 0) return null;
-    const accRow = accRows[0];
+    const row = accRows[0];
+    const rawTimeIdx = Number(row.birth_time_index);
 
-    const famId = encodeURIComponent(accRow.family_id);
-    const [famRes, memRes] = await Promise.all([
-      fetch(`${cfg.url}/rest/v1/lnc_families?id=eq.${famId}&select=*&limit=1`, {
-        headers: buildSupabaseHeaders(cfg),
-      }),
-      fetch(`${cfg.url}/rest/v1/lnc_family_members?family_id=eq.${famId}&select=*`, {
-        headers: buildSupabaseHeaders(cfg),
-      }),
-    ]);
-
-    if (!famRes.ok || !memRes.ok) return null;
-    const famRows = (await famRes.json()) as any[];
-    const memRows = (await memRes.json()) as any[];
-    if (!famRows.length) return null;
-
-    const famRow = famRows[0];
     return {
-      account: {
-        id: accRow.id,
-        username: accRow.username,
-        passwordHash: accRow.password_hash,
-        displayName: accRow.display_name,
-        familyId: accRow.family_id,
-        memberId: accRow.member_id,
-        createdAt: accRow.created_at,
-      },
-      family: {
-        id: famRow.id,
-        name: famRow.name,
-        inviteCode: famRow.invite_code,
-        syncUrl: famRow.sync_url || '',
-        createdAt: famRow.created_at,
-      },
-      members: memRows.map((m: any) => ({
-        id: m.id,
-        familyId: m.family_id,
-        slotKey: m.slot_key || 'T',
-        name: m.name,
-        gender: m.gender === '女' ? '女' : '男',
-        solarBirthDate: m.solar_birth_date,
-        birthTimeIndex: Number(m.birth_time_index || 0),
-        avatar: m.avatar || '🐉',
-        role: m.role || 'member',
-        createdAt: m.created_at,
-      })),
+      id: String(row.id),
+      username: String(row.username),
+      passwordHash: String(row.password_hash),
+      displayName: String(row.display_name || row.username),
+      gender: row.gender === '女' ? '女' : '男',
+      solarBirthDate: typeof row.solar_birth_date === 'string' ? row.solar_birth_date : '',
+      birthTimeIndex: isValidBirthTimeIndex(rawTimeIdx) ? rawTimeIdx : UNKNOWN_BIRTH_TIME_INDEX,
+      avatar: String(row.avatar || '🐉'),
+      createdAt: row.created_at ? String(row.created_at) : undefined,
+      updatedAt: row.updated_at ? String(row.updated_at) : undefined,
     };
   } catch (err) {
     console.warn('[Supabase] Fetch account warning:', err);
-    return null;
-  }
-}
-
-/** Tìm Gia đình từ Supabase bằng Mã mời (Invite Code) khi người thân tham gia từ máy khác */
-export async function fetchFamilyByInviteCodeFromSupabase(inviteCode: string): Promise<{
-  family: FamilySpace;
-  members: FamilyMember[];
-} | null> {
-  const cfg = getSupabaseConfig();
-  if (!cfg.enabled || !cfg.url || !cfg.anonKey) return null;
-
-  try {
-    const code = encodeURIComponent(inviteCode.trim().toUpperCase());
-    const famRes = await fetch(
-      `${cfg.url}/rest/v1/lnc_families?invite_code=eq.${code}&select=*&limit=1`,
-      { headers: buildSupabaseHeaders(cfg) }
-    );
-    if (!famRes.ok) return null;
-    const famRows = (await famRes.json()) as any[];
-    if (!famRows.length) return null;
-
-    const famRow = famRows[0];
-    const famId = encodeURIComponent(famRow.id);
-    const memRes = await fetch(
-      `${cfg.url}/rest/v1/lnc_family_members?family_id=eq.${famId}&select=*`,
-      { headers: buildSupabaseHeaders(cfg) }
-    );
-    const memRows = memRes.ok ? ((await memRes.json()) as any[]) : [];
-
-    return {
-      family: {
-        id: famRow.id,
-        name: famRow.name,
-        inviteCode: famRow.invite_code,
-        syncUrl: famRow.sync_url || '',
-        createdAt: famRow.created_at,
-      },
-      members: memRows.map((m: any) => ({
-        id: m.id,
-        familyId: m.family_id,
-        slotKey: m.slot_key || 'T',
-        name: m.name,
-        gender: m.gender === '女' ? '女' : '男',
-        solarBirthDate: m.solar_birth_date,
-        birthTimeIndex: Number(m.birth_time_index || 0),
-        avatar: m.avatar || '🐉',
-        role: m.role || 'member',
-        createdAt: m.created_at,
-      })),
-    };
-  } catch {
     return null;
   }
 }

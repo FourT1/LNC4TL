@@ -1,22 +1,25 @@
 // ============================================================================
-// types.ts — Toàn bộ TypeScript Interfaces/Types cho LNC4TL
+// types.ts — Toàn bộ TypeScript Interfaces/Types cho Lưu Nhật Các (Cá nhân 1–1)
 // ============================================================================
 
 // ---------------------------------------------------------------------------
-// Person & Profile
+// Personal Profile (1 Tài khoản = 1 Hồ sơ cá nhân)
 // ---------------------------------------------------------------------------
 
-/** Người dùng cố định: T hoặc L */
-export type PersonId = 'T' | 'L';
+/** Giá trị đánh dấu chưa rõ hoặc chưa nhập giờ sinh Âm lịch (0..12 là 13 khung giờ hợp lệ) */
+export const UNKNOWN_BIRTH_TIME_INDEX = -1;
 
-/** Thông tin ngày giờ sinh cố định */
+/** Cấp độ yêu cầu thông tin hồ sơ sinh cho từng tính năng */
+export type ProfileRequirementLevel = 'birth_date' | 'full_chart';
+
+/** Hồ sơ cá nhân gắn 1–1 với tài khoản đang đăng nhập (`id` chính là `accountId`) */
 export interface PersonProfile {
-  id: PersonId;
+  id: string;
   name: string;
   gender: '男' | '女';
-  /** Ngày sinh dương lịch dạng 'dd/mm/yyyy' (engine tự chuyển sang 'YYYY-M-D' cho iztro) */
+  /** Ngày sinh dương lịch dạng 'dd/mm/yyyy' ('' khi chưa nhập) */
   solarBirthDate: string;
-  /** Chỉ số giờ sinh (0-12): 0=Tý(23-1h), 1=Sửu(1-3h), ... 12=early Tý */
+  /** Chỉ số giờ sinh: -1 = chưa rõ/chưa nhập, 0..12 = 13 khung giờ Âm lịch */
   birthTimeIndex: number;
   /** Giờ/phút gốc dạng 'HH:mm' (tùy chọn, dùng khi cần quy đổi múi giờ) */
   birthTimeExact?: string;
@@ -26,11 +29,6 @@ export interface PersonProfile {
   birthTimeAccuracy?: 'exact' | 'approximate' | 'unknown';
   /** Emoji avatar */
   avatar: string;
-}
-
-export interface ProfilesData {
-  T: PersonProfile;
-  L: PersonProfile;
 }
 
 // ---------------------------------------------------------------------------
@@ -135,7 +133,7 @@ export interface ChartInterpretation {
 
 /** Lá số tiên thiên đầy đủ */
 export interface NatalChart {
-  personId: PersonId;
+  profileId: string;
   /** Thông tin ngày sinh */
   solarDate: string;
   lunarDate: string;
@@ -167,7 +165,7 @@ export interface HoroscopeOverlay {
 
 /** Dữ liệu horoscope đầy đủ cho 1 ngày */
 export interface DailyHoroscope {
-  personId: PersonId;
+  profileId: string;
   date: string;
   /** Đại vận (10 năm) */
   decadal?: HoroscopeOverlay;
@@ -186,7 +184,7 @@ export interface DailyHoroscope {
 /** Màu phân loại ngày */
 export type DayCategory = 'excellent' | 'good' | 'neutral' | 'caution';
 
-/** Điểm đánh giá 1 ngày cho 1 người hoặc cặp đôi */
+/** Điểm đánh giá 1 ngày cho cá nhân (hoặc thiên khí chung khi chưa nhập hồ sơ sinh) */
 export interface DayScore {
   overall: number; // 0-100
   category: DayCategory;
@@ -196,39 +194,31 @@ export interface DayScore {
   details: string[];
 }
 
-/** Điểm tổng hợp ngày cho cặp đôi */
-export interface CoupleDayScore {
-  date: string;
-  scoreT: DayScore;
-  scoreL: DayScore;
-  combined: DayScore;
-}
-
 // ---------------------------------------------------------------------------
 // Database: Events & Journals
 // ---------------------------------------------------------------------------
 
-/** Sự kiện kỷ niệm */
+/** Sự kiện kỷ niệm cá nhân */
 export interface CalendarEvent {
   id?: number;
+  accountId: string;
   title: string;
   description: string;
   solarDate: string; // 'YYYY-MM-DD'
   type: 'anniversary' | 'birthday' | 'event' | 'note';
   isRecurring: boolean; // Lặp hằng năm
-  personId: PersonId | 'both';
   createdAt?: string;
 }
 
-/** Nhật ký nghiệm lý */
+/** Nhật ký nghiệm lý cá nhân */
 export interface JournalEntry {
   id?: number;
+  accountId: string;
   solarDate: string; // 'YYYY-MM-DD'
   content: string;
   /** Tâm trạng */
   mood: string;
   tags: string;
-  personId: PersonId | 'both';
   createdAt?: string;
   updatedAt?: string;
 }
@@ -244,7 +234,6 @@ export type ChartSubView = 'natal';
 export interface AppState {
   activeTab: TabId;
   selectedDate: Date;
-  selectedPeople: PersonId[];
 }
 
 // ---------------------------------------------------------------------------
@@ -272,81 +261,42 @@ export interface WuxingRelation {
 }
 
 // ---------------------------------------------------------------------------
-// Authentication, Family Space & Multi-Member Types (Tối đa 5 thành viên)
+// Personal Authentication (1 Tài khoản = 1 Hồ sơ cá nhân)
 // ---------------------------------------------------------------------------
 
-/** Chế độ không gian tài khoản: 'solo' (chưa có gia đình/người yêu) hoặc 'family' (có gia đình/người yêu) */
-export type AccountSpaceMode = 'solo' | 'family';
-
-/** Vai trò thành viên trong cặp đôi / gia đình */
-export type FamilyMemberRole = 'owner' | 'partner' | 'member';
-
-/** Không gian Cặp đôi / Gia đình (tối đa 5 thành viên) */
-export interface FamilySpace {
-  id: string;
-  name: string;
-  inviteCode: string;
-  syncUrl?: string;
-  createdAt: string;
-  updatedAt?: string;
-}
-
-/** Hồ sơ một thành viên trong gia đình (kế thừa cấu trúc PersonProfile) */
-export interface FamilyMember {
-  /** Mã thành viên: 'T', 'L', hoặc 'M3', 'M4', 'M5'... */
-  id: string;
-  familyId: string;
-  /** Slot ánh xạ cho bộ tính cặp đôi ('T' | 'L') hoặc mã riêng */
-  slotKey: string;
-  name: string;
-  gender: '男' | '女';
-  /** Ngày sinh dương lịch 'dd/mm/yyyy' */
-  solarBirthDate: string;
-  /** Chỉ số giờ sinh (0-12) */
-  birthTimeIndex: number;
-  /** Emoji đại diện */
-  avatar: string;
-  role: FamilyMemberRole;
-  createdAt?: string;
-}
-
-/** Tài khoản đăng nhập gắn với một thành viên trong gia đình */
+/** Tài khoản cá nhân kèm thông tin hồ sơ sinh */
 export interface AuthAccount {
   id: string;
   username: string;
   displayName: string;
-  familyId: string;
-  memberId: string;
-  createdAt: string;
+  gender: '男' | '女';
+  solarBirthDate: string;
+  birthTimeIndex: number;
+  avatar: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
-/** Phiên đăng nhập hiện tại trên thiết bị (thay thế cơ chế MAC address) */
+/** Phiên đăng nhập cá nhân hiện tại trên thiết bị */
 export interface AuthSession {
   accountId: string;
   username: string;
   displayName: string;
-  familyId: string;
-  familyName: string;
-  inviteCode: string;
-  /** Mã thành viên đang đăng nhập ('T' | 'L' | 'M3'...) */
-  memberId: string;
-  /** Slot đại diện chính trên engine ('T' | 'L') */
-  mappedPersonId: PersonId;
+  avatar: string;
   rememberMe: boolean;
   loggedInAt: string;
 }
 
-/** Thông tin tài khoản đã lưu khi tích chọn "Nhớ tui" (tuyệt đối KHÔNG lưu mật khẩu dạng rõ) */
+/** Thông tin tài khoản đã lưu khi tích chọn "Nhớ tài khoản" (KHÔNG lưu mật khẩu dạng rõ) */
 export interface RememberedAccount {
+  accountId: string;
   username: string;
   displayName: string;
   avatar: string;
-  familyName: string;
-  memberId: string;
-  lastUsedAt: string;
+  lastLoginAt: string;
 }
 
-/** Cấu hình kết nối Supabase Auth & Postgres (Phương án A) */
+/** Cấu hình kết nối Supabase Cloud đồng bộ tài khoản cá nhân */
 export interface SupabaseAuthConfig {
   url: string;
   anonKey: string;
@@ -395,8 +345,7 @@ export interface AiGatewayConfig {
 /** Một tin nhắn trong lịch sử luận giải & trò chuyện với Chuyên Gia Tử Vi AI */
 export interface AiChatMessage {
   id: number;
-  familyId: string;
-  memberId: string;
+  accountId: string;
   sessionId?: string;
   role: 'user' | 'assistant';
   content: string;
@@ -406,8 +355,7 @@ export interface AiChatMessage {
 /** Một phiên hội thoại với Đại Sư Tử Vi AI (tối đa 5 phiên gần nhất trong 7 ngày) */
 export interface AiChatSession {
   id: string;
-  familyId: string;
-  memberId: string;
+  accountId: string;
   title: string;
   summary: string;
   createdAt: string;

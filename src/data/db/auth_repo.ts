@@ -1,170 +1,175 @@
 // ============================================================================
-// db/auth_repo.ts — Xác thực, Phiên đăng nhập & Đăng ký / Gia nhập Gia đình
+// db/auth_repo.ts — Xác thực Cá nhân 1–1, Phiên đăng nhập & Cập nhật Hồ sơ Sinh
 // ============================================================================
 
-import type {
-  AuthAccount,
-  AuthSession,
-  FamilyMember,
-  FamilyMemberRole,
-  FamilySpace,
-  PersonId,
-} from '../../core/types';
 import {
-  DEFAULT_FAMILY_ID,
-  DEFAULT_FAMILY_INVITE_CODE,
-  DEFAULT_FAMILY_NAME,
-  MAX_FAMILY_MEMBERS,
-  SEEDED_ACCOUNTS,
+  UNKNOWN_BIRTH_TIME_INDEX,
+  accountToPersonProfile,
   fetchAccountFromSupabase,
-  fetchFamilyByInviteCodeFromSupabase,
-  generateInviteCode,
   hashPassword,
+  isValidBirthTimeIndex,
   normalizeSolarBirthDate,
   normalizeUsername,
-  resolveMemberPersonSlot,
-  syncAuthBundleToSupabase,
+  syncAccountToSupabase,
+  validatePassword,
   validateSolarBirthDate,
   validateUsername,
   verifyPassword,
 } from '../../core/auth';
+import type {
+  AuthAccount,
+  AuthSession,
+  PersonProfile,
+  ProfileRequirementLevel,
+} from '../../core/types';
+import { getActiveProfile, setActiveProfile } from '../profile_store';
 import {
-  DEFAULT_PROFILES,
-  getDefaultFamilyMembers,
-  setActiveFamilyMembers,
-} from '../profile_store';
+  AUTH_SESSION_STORAGE_KEY,
+  AUTH_SESSION_TEMP_KEY,
+  LOCAL_ACCOUNTS_FALLBACK_KEY,
+  getRememberedAccounts,
+  mapRowToAuthAccount,
+  removeRememberedAccount,
+  saveRememberedAccount,
+  type AccountRow,
+  type AuthSessionRow,
+} from './auth_storage';
 import {
   getActiveAuthSessionSync,
   getDb,
   isTauriRuntime,
   setCachedAuthSession,
 } from './connection';
-import {
-  AUTH_SESSION_STORAGE_KEY,
-  AUTH_SESSION_TEMP_KEY,
-  LOCAL_ACCOUNTS_FALLBACK_KEY,
-  LOCAL_FAMILIES_FALLBACK_KEY,
-  LOCAL_MEMBERS_FALLBACK_KEY,
-  removeRememberedAccount,
-  saveRememberedAccount,
-  type AuthAccountRow,
-  type AuthSessionRow,
-  type FamilyRow,
-} from './auth_storage';
-import {
-  getFamilyById,
-  getFamilyMembersByFamilyId,
-  persistFamilyAndAccountLocally,
-} from './family_repo';
 
-/**
- * Khởi tạo sẵn (seed) Không gian Gia đình mặc định (T & L) và 2 tài khoản bằng mã băm PBKDF2-SHA256.
- */
-export async function seedDefaultFamilyAndAccounts(): Promise<void> {
-  const nowIso = new Date().toISOString();
-  const defaultMembers = getDefaultFamilyMembers(DEFAULT_FAMILY_ID);
+type StoredAccount = AuthAccount & { passwordHash: string };
 
-  if (!isTauriRuntime()) {
-    try {
-      const famsRaw = localStorage.getItem(LOCAL_FAMILIES_FALLBACK_KEY);
-      const fams: FamilySpace[] = famsRaw ? JSON.parse(famsRaw) : [];
-      if (!fams.some((f) => f.id === DEFAULT_FAMILY_ID)) {
-        fams.push({
-          id: DEFAULT_FAMILY_ID,
-          name: DEFAULT_FAMILY_NAME,
-          inviteCode: DEFAULT_FAMILY_INVITE_CODE,
-          syncUrl: '',
-          createdAt: nowIso,
-        });
-        localStorage.setItem(LOCAL_FAMILIES_FALLBACK_KEY, JSON.stringify(fams));
-      }
-
-      const memsRaw = localStorage.getItem(LOCAL_MEMBERS_FALLBACK_KEY);
-      const mems: FamilyMember[] = memsRaw ? JSON.parse(memsRaw) : [];
-      for (const dm of defaultMembers) {
-        if (!mems.some((m) => m.familyId === DEFAULT_FAMILY_ID && m.id === dm.id)) {
-          mems.push({ ...dm, createdAt: nowIso });
-        }
-      }
-      localStorage.setItem(LOCAL_MEMBERS_FALLBACK_KEY, JSON.stringify(mems));
-
-      const accsRaw = localStorage.getItem(LOCAL_ACCOUNTS_FALLBACK_KEY);
-      const accs: Array<AuthAccount & { usernameNorm: string; passwordHash: string }> = accsRaw
-        ? JSON.parse(accsRaw)
-        : [];
-      for (const spec of SEEDED_ACCOUNTS) {
-        const norm = normalizeUsername(spec.username);
-        if (!accs.some((a) => a.usernameNorm === norm)) {
-          accs.push({
-            id: spec.id,
-            usernameNorm: norm,
-            username: spec.username,
-            passwordHash: spec.defaultPasswordHash,
-            displayName: spec.displayName,
-            familyId: spec.familyId,
-            memberId: spec.memberId,
-            createdAt: nowIso,
-          });
-        }
-      }
-      localStorage.setItem(LOCAL_ACCOUNTS_FALLBACK_KEY, JSON.stringify(accs));
-    } catch (err) {
-      console.warn('[Auth] Browser seed warning:', err);
-    }
-    return;
-  }
-
-  const database = await getDb();
-
-  await database.execute(
-    `INSERT OR IGNORE INTO families (id, name, invite_code, sync_url, created_at, updated_at)
-     VALUES (?, ?, ?, ?, datetime('now'), datetime('now'))`,
-    [DEFAULT_FAMILY_ID, DEFAULT_FAMILY_NAME, DEFAULT_FAMILY_INVITE_CODE, '']
-  );
-
-  for (const dm of defaultMembers) {
-    await database.execute(
-      `INSERT OR IGNORE INTO family_members
-       (id, family_id, slot_key, name, gender, solar_birth_date, birth_time_index, avatar, role, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`,
-      [
-        dm.id,
-        DEFAULT_FAMILY_ID,
-        dm.slotKey,
-        dm.name,
-        dm.gender,
-        dm.solarBirthDate,
-        dm.birthTimeIndex,
-        dm.avatar,
-        dm.role,
-      ]
-    );
-  }
-
-  for (const spec of SEEDED_ACCOUNTS) {
-    const norm = normalizeUsername(spec.username);
-    await database.execute(
-      `INSERT OR IGNORE INTO auth_accounts
-       (id, username_norm, username, password_hash, display_name, family_id, member_id, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))`,
-      [
-        spec.id,
-        norm,
-        spec.username,
-        spec.defaultPasswordHash,
-        spec.displayName,
-        spec.familyId,
-        spec.memberId,
-      ]
-    );
+function readBrowserAccounts(): StoredAccount[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_ACCOUNTS_FALLBACK_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
   }
 }
 
-/** Lưu phiên đăng nhập và nạp danh sách thành viên gia đình vào ProfileStore */
-async function activateAuthSession(session: AuthSession): Promise<AuthSession> {
+function writeBrowserAccounts(list: StoredAccount[]): void {
+  try {
+    localStorage.setItem(LOCAL_ACCOUNTS_FALLBACK_KEY, JSON.stringify(list));
+  } catch {
+    // ignore
+  }
+}
+
+async function findLocalAccountByUsername(username: string): Promise<StoredAccount | null> {
+  const norm = normalizeUsername(username);
+  if (!norm) return null;
+
+  if (isTauriRuntime()) {
+    const database = await getDb();
+    const rows = await database.select<AccountRow[]>(
+      'SELECT * FROM accounts WHERE username_norm = ? LIMIT 1',
+      [norm]
+    );
+    return rows.length > 0 ? mapRowToAuthAccount(rows[0]) : null;
+  }
+
+  const found = readBrowserAccounts().find((a) => normalizeUsername(a.username) === norm);
+  return found || null;
+}
+
+async function findLocalAccountById(accountId: string): Promise<StoredAccount | null> {
+  if (!accountId) return null;
+
+  if (isTauriRuntime()) {
+    const database = await getDb();
+    const rows = await database.select<AccountRow[]>(
+      'SELECT * FROM accounts WHERE id = ? LIMIT 1',
+      [accountId]
+    );
+    return rows.length > 0 ? mapRowToAuthAccount(rows[0]) : null;
+  }
+
+  const found = readBrowserAccounts().find((a) => a.id === accountId);
+  return found || null;
+}
+
+async function upsertLocalAccount(account: StoredAccount): Promise<void> {
+  const nowIso = new Date().toISOString();
+  const createdAt = account.createdAt || nowIso;
+  const updatedAt = account.updatedAt || nowIso;
+  const birthTimeIndex = isValidBirthTimeIndex(account.birthTimeIndex)
+    ? account.birthTimeIndex
+    : UNKNOWN_BIRTH_TIME_INDEX;
+  const gender = account.gender === '女' ? '女' : '男';
+  const avatar = account.avatar || '🐉';
+  const displayName = (account.displayName || account.username).trim();
+  const solarBirthDate = (account.solarBirthDate || '').trim();
+
+  if (isTauriRuntime()) {
+    const database = await getDb();
+    await database.execute(
+      `INSERT INTO accounts
+       (id, username_norm, username, password_hash, display_name, gender, solar_birth_date, birth_time_index, avatar, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(username_norm) DO UPDATE SET
+         username = excluded.username,
+         password_hash = excluded.password_hash,
+         display_name = excluded.display_name,
+         gender = excluded.gender,
+         solar_birth_date = excluded.solar_birth_date,
+         birth_time_index = excluded.birth_time_index,
+         avatar = excluded.avatar,
+         updated_at = excluded.updated_at`,
+      [
+        account.id,
+        normalizeUsername(account.username),
+        account.username,
+        account.passwordHash,
+        displayName,
+        gender,
+        solarBirthDate,
+        birthTimeIndex,
+        avatar,
+        createdAt,
+        updatedAt,
+      ]
+    );
+    return;
+  }
+
+  const list = readBrowserAccounts();
+  const norm = normalizeUsername(account.username);
+  const nextItem: StoredAccount = {
+    id: account.id,
+    username: account.username,
+    passwordHash: account.passwordHash,
+    displayName,
+    gender,
+    solarBirthDate,
+    birthTimeIndex,
+    avatar,
+    createdAt,
+    updatedAt,
+  };
+  const idx = list.findIndex(
+    (a) => a.id === account.id || normalizeUsername(a.username) === norm
+  );
+  if (idx >= 0) {
+    list[idx] = nextItem;
+  } else {
+    list.push(nextItem);
+  }
+  writeBrowserAccounts(list);
+}
+
+async function persistAndActivateSession(
+  session: AuthSession,
+  profile: PersonProfile
+): Promise<AuthSession> {
   setCachedAuthSession(session);
-  const members = await getFamilyMembersByFamilyId(session.familyId);
-  setActiveFamilyMembers(members);
+  setActiveProfile(profile);
 
   try {
     sessionStorage.setItem(AUTH_SESSION_TEMP_KEY, JSON.stringify(session));
@@ -183,28 +188,20 @@ async function activateAuthSession(session: AuthSession): Promise<AuthSession> {
       if (session.rememberMe) {
         await database.execute(
           `INSERT INTO auth_session
-           (id, account_id, username, display_name, family_id, family_name, invite_code, member_id, mapped_person_id, remember_me, logged_in_at)
-           VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+           (id, account_id, username, display_name, avatar, remember_me, logged_in_at)
+           VALUES (1, ?, ?, ?, ?, 1, ?)
            ON CONFLICT(id) DO UPDATE SET
              account_id = excluded.account_id,
              username = excluded.username,
              display_name = excluded.display_name,
-             family_id = excluded.family_id,
-             family_name = excluded.family_name,
-             invite_code = excluded.invite_code,
-             member_id = excluded.member_id,
-             mapped_person_id = excluded.mapped_person_id,
+             avatar = excluded.avatar,
              remember_me = excluded.remember_me,
              logged_in_at = excluded.logged_in_at`,
           [
             session.accountId,
             session.username,
             session.displayName,
-            session.familyId,
-            session.familyName,
-            session.inviteCode,
-            session.memberId,
-            session.mappedPersonId,
+            session.avatar,
             session.loggedInAt,
           ]
         );
@@ -220,29 +217,219 @@ async function activateAuthSession(session: AuthSession): Promise<AuthSession> {
 }
 
 /**
- * Đọc phiên đăng nhập hiện tại khi mở phần mềm.
- * Tự động nạp lại danh sách thành viên gia đình vào ProfileStore nếu đã đăng nhập.
+ * Đăng ký tài khoản cá nhân tối giản chỉ với `username` và `password`.
+ * Ngày giờ sinh chưa bắt buộc lúc đăng ký (`solarBirthDate = ''`, `birthTimeIndex = -1`) và tạo phiên ngay.
+ */
+export async function registerPersonalAccount(params: {
+  username: string;
+  password: string;
+  rememberMe?: boolean;
+}): Promise<AuthSession> {
+  const username = (params.username || '').trim();
+  const usernameErr = validateUsername(username);
+  if (usernameErr) throw new Error(usernameErr);
+
+  const passwordErr = validatePassword(params.password);
+  if (passwordErr) throw new Error(passwordErr);
+
+  const existing = await findLocalAccountByUsername(username);
+  if (existing) {
+    throw new Error(`Tên đăng nhập "${username}" đã được sử dụng.`);
+  }
+
+  const nowIso = new Date().toISOString();
+  const passwordHash = await hashPassword(params.password, username);
+  const account: StoredAccount = {
+    id: `acc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    username,
+    passwordHash,
+    displayName: username,
+    gender: '男',
+    solarBirthDate: '',
+    birthTimeIndex: UNKNOWN_BIRTH_TIME_INDEX,
+    avatar: '🐉',
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+
+  await upsertLocalAccount(account);
+
+  const rememberMe = params.rememberMe ?? true;
+  const session: AuthSession = {
+    accountId: account.id,
+    username: account.username,
+    displayName: account.displayName,
+    avatar: account.avatar,
+    rememberMe,
+    loggedInAt: nowIso,
+  };
+
+  if (rememberMe) {
+    saveRememberedAccount({
+      accountId: account.id,
+      username: account.username,
+      displayName: account.displayName,
+      avatar: account.avatar,
+      lastLoginAt: nowIso,
+    });
+  } else {
+    removeRememberedAccount(account.username);
+  }
+
+  const profile = accountToPersonProfile(account);
+  await persistAndActivateSession(session, profile);
+  void syncAccountToSupabase(account);
+
+  return session;
+}
+
+/**
+ * Đăng nhập tài khoản cá nhân bằng Tên đăng nhập & Mật khẩu (ưu tiên SQLite cục bộ, fallback Supabase Cloud).
+ */
+export async function loginWithPassword(params: {
+  username: string;
+  password: string;
+  rememberMe?: boolean;
+}): Promise<AuthSession> {
+  const usernameTrimmed = (params.username || '').trim();
+  const norm = normalizeUsername(usernameTrimmed);
+  const rememberMe = params.rememberMe ?? true;
+
+  if (!norm || !params.password) {
+    throw new Error('Vui lòng nhập đầy đủ Tên đăng nhập và Mật khẩu.');
+  }
+
+  let account = await findLocalAccountByUsername(usernameTrimmed);
+  let verifiedFromRemote = false;
+
+  if (!account) {
+    const remote = await fetchAccountFromSupabase(usernameTrimmed);
+    if (remote) {
+      const checkRemote = await verifyPassword(
+        params.password,
+        remote.username,
+        remote.passwordHash
+      );
+      if (!checkRemote.valid) {
+        throw new Error('Mật khẩu không chính xác.');
+      }
+      const upgradedHash = checkRemote.needsRehash
+        ? await hashPassword(params.password, remote.username)
+        : remote.passwordHash;
+      account = {
+        ...remote,
+        passwordHash: upgradedHash,
+        updatedAt: new Date().toISOString(),
+      };
+      await upsertLocalAccount(account);
+      verifiedFromRemote = true;
+    }
+  }
+
+  if (!account) {
+    throw new Error(
+      'Tài khoản không tồn tại. Vui lòng kiểm tra lại tên đăng nhập hoặc tạo tài khoản mới.'
+    );
+  }
+
+  if (!verifiedFromRemote) {
+    const checkLocal = await verifyPassword(
+      params.password,
+      account.username,
+      account.passwordHash
+    );
+    if (!checkLocal.valid) {
+      throw new Error('Mật khẩu không chính xác.');
+    }
+    if (checkLocal.needsRehash) {
+      account = {
+        ...account,
+        passwordHash: await hashPassword(params.password, account.username),
+        updatedAt: new Date().toISOString(),
+      };
+      await upsertLocalAccount(account);
+    }
+  }
+
+  const nowIso = new Date().toISOString();
+  const session: AuthSession = {
+    accountId: account.id,
+    username: account.username,
+    displayName: account.displayName,
+    avatar: account.avatar,
+    rememberMe,
+    loggedInAt: nowIso,
+  };
+
+  if (rememberMe) {
+    saveRememberedAccount({
+      accountId: account.id,
+      username: account.username,
+      displayName: account.displayName,
+      avatar: account.avatar,
+      lastLoginAt: nowIso,
+    });
+  } else {
+    removeRememberedAccount(account.username);
+  }
+
+  const profile = accountToPersonProfile(account);
+  await persistAndActivateSession(session, profile);
+  void syncAccountToSupabase(account);
+
+  return session;
+}
+
+/** Bí danh đăng nhập theo 3 tham số rời để tiện tương thích ngược */
+export async function loginWithCredentials(
+  username: string,
+  password: string,
+  rememberMe = true
+): Promise<AuthSession> {
+  return loginWithPassword({ username, password, rememberMe });
+}
+
+/**
+ * Khôi phục phiên đăng nhập hiện tại khi mở phần mềm & nạp `PersonProfile` vào `ProfileStore`.
+ * Nếu chưa đăng nhập thì trả về `null` và đặt `setActiveProfile(null)`.
  */
 export async function getCurrentAuthSession(): Promise<AuthSession | null> {
   const cached = getActiveAuthSessionSync();
-  if (cached) return cached;
+  if (cached) {
+    const active = getActiveProfile();
+    if (!active || active.id !== cached.accountId) {
+      const acc = await findLocalAccountById(cached.accountId);
+      if (!acc) {
+        await logoutAuthSession();
+        return null;
+      }
+      setActiveProfile(accountToPersonProfile(acc));
+    }
+    return cached;
+  }
+
+  let candidate: AuthSession | null = null;
 
   try {
     const tempRaw = sessionStorage.getItem(AUTH_SESSION_TEMP_KEY);
     if (tempRaw) {
-      const parsed = JSON.parse(tempRaw) as AuthSession;
-      if (parsed && parsed.accountId) {
-        setCachedAuthSession(parsed);
-        const members = await getFamilyMembersByFamilyId(parsed.familyId);
-        setActiveFamilyMembers(members);
-        return parsed;
+      const parsed = JSON.parse(tempRaw) as Partial<AuthSession>;
+      if (parsed && typeof parsed.accountId === 'string' && parsed.accountId) {
+        candidate = {
+          accountId: parsed.accountId,
+          username: String(parsed.username || ''),
+          displayName: String(parsed.displayName || parsed.username || ''),
+          avatar: String(parsed.avatar || '🐉'),
+          rememberMe: Boolean(parsed.rememberMe),
+          loggedInAt: String(parsed.loggedInAt || new Date().toISOString()),
+        };
       }
     }
   } catch {
     // ignore
   }
 
-  if (isTauriRuntime()) {
+  if (!candidate && isTauriRuntime()) {
     try {
       const database = await getDb();
       const rows = await database.select<AuthSessionRow[]>(
@@ -250,55 +437,241 @@ export async function getCurrentAuthSession(): Promise<AuthSession | null> {
       );
       if (rows.length > 0 && rows[0].remember_me === 1) {
         const r = rows[0];
-        const session: AuthSession = {
+        candidate = {
           accountId: r.account_id,
           username: r.username,
           displayName: r.display_name,
-          familyId: r.family_id,
-          familyName: r.family_name,
-          inviteCode: r.invite_code,
-          memberId: r.member_id,
-          mappedPersonId: (r.mapped_person_id === 'L' ? 'L' : 'T') as PersonId,
+          avatar: r.avatar || '🐉',
           rememberMe: true,
           loggedInAt: r.logged_in_at,
         };
-        setCachedAuthSession(session);
-        const members = await getFamilyMembersByFamilyId(session.familyId);
-        setActiveFamilyMembers(members);
-        return session;
       }
     } catch (err) {
       console.warn('[Auth] Read SQLite session warning:', err);
     }
   }
 
-  try {
-    const localRaw = localStorage.getItem(AUTH_SESSION_STORAGE_KEY);
-    if (localRaw) {
-      const parsed = JSON.parse(localRaw) as AuthSession;
-      if (parsed && parsed.accountId && parsed.rememberMe) {
-        setCachedAuthSession(parsed);
-        const members = await getFamilyMembersByFamilyId(parsed.familyId);
-        setActiveFamilyMembers(members);
-        return parsed;
+  if (!candidate) {
+    try {
+      const localRaw = localStorage.getItem(AUTH_SESSION_STORAGE_KEY);
+      if (localRaw) {
+        const parsed = JSON.parse(localRaw) as Partial<AuthSession>;
+        if (parsed && typeof parsed.accountId === 'string' && parsed.accountId && parsed.rememberMe) {
+          candidate = {
+            accountId: parsed.accountId,
+            username: String(parsed.username || ''),
+            displayName: String(parsed.displayName || parsed.username || ''),
+            avatar: String(parsed.avatar || '🐉'),
+            rememberMe: true,
+            loggedInAt: String(parsed.loggedInAt || new Date().toISOString()),
+          };
+        }
       }
+    } catch {
+      // ignore
     }
-  } catch {
-    // ignore
   }
 
-  return null;
+  if (!candidate) {
+    setCachedAuthSession(null);
+    setActiveProfile(null);
+    return null;
+  }
+
+  const account = await findLocalAccountById(candidate.accountId);
+  if (!account) {
+    await logoutAuthSession();
+    return null;
+  }
+
+  const hydratedSession: AuthSession = {
+    ...candidate,
+    username: account.username,
+    displayName: account.displayName,
+    avatar: account.avatar,
+  };
+  setCachedAuthSession(hydratedSession);
+  setActiveProfile(accountToPersonProfile(account));
+  return hydratedSession;
 }
 
-/** Đăng xuất khỏi phiên hiện tại */
+/** Lấy hồ sơ cá nhân hiện hành từ `ProfileStore` hoặc nạp từ bảng `accounts` */
+export async function getCurrentPersonalProfile(): Promise<PersonProfile | null> {
+  const active = getActiveProfile();
+  if (active) return { ...active };
+
+  const session = await getCurrentAuthSession();
+  if (!session) return null;
+
+  const loaded = getActiveProfile();
+  if (loaded) return { ...loaded };
+
+  const account = await findLocalAccountById(session.accountId);
+  if (!account) return null;
+
+  const profile = accountToPersonProfile(account);
+  setActiveProfile(profile);
+  return profile;
+}
+
+/**
+ * Cập nhật thông tin hồ sơ sinh cá nhân (`accounts` + `auth_session` + `RememberedAccount` + `ProfileStore` + Supabase).
+ * Kiểm tra ràng buộc theo `requireLevel`:
+ * - `'birth_date'`: bắt buộc ngày sinh Dương lịch hợp lệ, cho phép `birthTimeIndex === -1`.
+ * - `'full_chart'`: bắt buộc cả ngày sinh Dương lịch hợp lệ và `birthTimeIndex` trong `0..12`.
+ */
+export async function updatePersonalProfile(params: {
+  accountId?: string;
+  name: string;
+  gender: '男' | '女';
+  solarBirthDate: string;
+  birthTimeIndex: number;
+  avatar: string;
+  requireLevel?: ProfileRequirementLevel;
+}): Promise<{ profile: PersonProfile; session: AuthSession }> {
+  const currentSession = getActiveAuthSessionSync() || (await getCurrentAuthSession());
+  const targetAccountId =
+    params.accountId || currentSession?.accountId || getActiveProfile()?.id || '';
+  if (!targetAccountId) {
+    throw new Error('Bạn cần đăng nhập để cập nhật hồ sơ cá nhân.');
+  }
+
+  const existing = await findLocalAccountById(targetAccountId);
+  if (!existing) {
+    throw new Error('Không tìm thấy tài khoản cá nhân để cập nhật.');
+  }
+
+  const displayName = (params.name || '').trim() || existing.displayName || existing.username;
+  const rawBirth = (params.solarBirthDate || '').trim();
+
+  if (params.requireLevel === 'birth_date' || params.requireLevel === 'full_chart') {
+    if (!validateSolarBirthDate(rawBirth)) {
+      throw new Error(
+        'Vui lòng nhập ngày sinh Dương lịch hợp lệ (định dạng chuẩn: dd/mm/yyyy, VD: 15/08/1995).'
+      );
+    }
+  } else if (rawBirth && !validateSolarBirthDate(rawBirth)) {
+    throw new Error(
+      'Ngày sinh Dương lịch không hợp lệ (định dạng chuẩn: dd/mm/yyyy, VD: 15/08/1995).'
+    );
+  }
+
+  const normalizedBirthDate = rawBirth ? normalizeSolarBirthDate(rawBirth) : '';
+
+  if (params.requireLevel === 'full_chart') {
+    if (!isValidBirthTimeIndex(params.birthTimeIndex)) {
+      throw new Error('Vui lòng chọn giờ sinh Âm lịch cụ thể để lập Lá Số Tử Vi & Luận giải.');
+    }
+  } else if (
+    params.birthTimeIndex !== UNKNOWN_BIRTH_TIME_INDEX &&
+    !isValidBirthTimeIndex(params.birthTimeIndex)
+  ) {
+    throw new Error('Chỉ số giờ sinh Âm lịch không hợp lệ.');
+  }
+
+  const finalBirthTimeIndex = isValidBirthTimeIndex(params.birthTimeIndex)
+    ? params.birthTimeIndex
+    : UNKNOWN_BIRTH_TIME_INDEX;
+  const finalAvatar = (params.avatar || '').trim() || existing.avatar || '🐉';
+  const finalGender: '男' | '女' = params.gender === '女' ? '女' : '男';
+  const nowIso = new Date().toISOString();
+
+  const updatedAccount: StoredAccount = {
+    ...existing,
+    displayName,
+    gender: finalGender,
+    solarBirthDate: normalizedBirthDate,
+    birthTimeIndex: finalBirthTimeIndex,
+    avatar: finalAvatar,
+    updatedAt: nowIso,
+  };
+
+  await upsertLocalAccount(updatedAccount);
+
+  const profile = accountToPersonProfile(updatedAccount);
+  const nextSession: AuthSession = {
+    accountId: updatedAccount.id,
+    username: updatedAccount.username,
+    displayName: updatedAccount.displayName,
+    avatar: updatedAccount.avatar,
+    rememberMe: currentSession?.rememberMe ?? true,
+    loggedInAt: currentSession?.loggedInAt || nowIso,
+  };
+
+  if (currentSession && currentSession.accountId === updatedAccount.id) {
+    await persistAndActivateSession(nextSession, profile);
+  } else {
+    setActiveProfile(profile);
+  }
+
+  const remembered = getRememberedAccounts();
+  const isRemembered =
+    nextSession.rememberMe ||
+    remembered.some(
+      (item) =>
+        item.accountId === updatedAccount.id ||
+        normalizeUsername(item.username) === normalizeUsername(updatedAccount.username)
+    );
+  if (isRemembered) {
+    saveRememberedAccount({
+      accountId: updatedAccount.id,
+      username: updatedAccount.username,
+      displayName: updatedAccount.displayName,
+      avatar: updatedAccount.avatar,
+      lastLoginAt: nextSession.loggedInAt,
+    });
+  }
+
+  void syncAccountToSupabase(updatedAccount);
+
+  return { profile, session: nextSession };
+}
+
+/** Đổi mật khẩu của tài khoản cá nhân đang đăng nhập */
+export async function changeAccountPassword(
+  accountId: string,
+  oldPassword: string,
+  newPassword: string
+): Promise<void> {
+  const passwordErr = validatePassword(newPassword);
+  if (passwordErr) throw new Error(passwordErr);
+
+  const account = await findLocalAccountById(accountId);
+  if (!account) {
+    throw new Error('Không tìm thấy tài khoản.');
+  }
+
+  const checkOld = await verifyPassword(oldPassword, account.username, account.passwordHash);
+  if (!checkOld.valid) {
+    throw new Error('Mật khẩu hiện tại không đúng.');
+  }
+
+  const newHash = await hashPassword(newPassword, account.username);
+  const updatedAccount: StoredAccount = {
+    ...account,
+    passwordHash: newHash,
+    updatedAt: new Date().toISOString(),
+  };
+
+  await upsertLocalAccount(updatedAccount);
+  void syncAccountToSupabase(updatedAccount);
+}
+
+/** Bí danh giữ tương thích cho `AccountPasswordSection.tsx` */
+export const changeCurrentAccountPassword = changeAccountPassword;
+
+/** Đăng xuất khỏi phiên hiện tại và xóa hồ sơ trong `ProfileStore` */
 export async function logoutAuthSession(): Promise<void> {
   setCachedAuthSession(null);
+  setActiveProfile(null);
+
   try {
     sessionStorage.removeItem(AUTH_SESSION_TEMP_KEY);
     localStorage.removeItem(AUTH_SESSION_STORAGE_KEY);
   } catch {
     // ignore
   }
+
   if (isTauriRuntime()) {
     try {
       const database = await getDb();
@@ -306,465 +679,5 @@ export async function logoutAuthSession(): Promise<void> {
     } catch {
       // ignore
     }
-  }
-  setActiveFamilyMembers(getDefaultFamilyMembers(DEFAULT_FAMILY_ID));
-}
-
-/** Đăng nhập bằng Tên đăng nhập & Mật khẩu (hỗ trợ cả Local SQLite và Supabase Cloud). */
-export async function loginWithCredentials(
-  usernameInput: string,
-  passwordInput: string,
-  rememberMe: boolean
-): Promise<AuthSession> {
-  await seedDefaultFamilyAndAccounts();
-
-  const usernameTrimmed = (usernameInput || '').trim();
-  const norm = normalizeUsername(usernameTrimmed);
-  if (!norm || !passwordInput) {
-    throw new Error('Vui lòng nhập đầy đủ Tên đăng nhập và Mật khẩu.');
-  }
-
-  let accountRow: AuthAccountRow | null = null;
-
-  if (isTauriRuntime()) {
-    const database = await getDb();
-    const rows = await database.select<AuthAccountRow[]>(
-      'SELECT * FROM auth_accounts WHERE username_norm = ? LIMIT 1',
-      [norm]
-    );
-    if (rows.length > 0) {
-      accountRow = rows[0];
-    }
-  } else {
-    try {
-      const raw = localStorage.getItem(LOCAL_ACCOUNTS_FALLBACK_KEY);
-      const list: any[] = raw ? JSON.parse(raw) : [];
-      const found = list.find((a) => a.usernameNorm === norm);
-      if (found) {
-        accountRow = {
-          id: found.id,
-          username_norm: found.usernameNorm,
-          username: found.username,
-          password_hash: found.passwordHash,
-          display_name: found.displayName,
-          family_id: found.familyId,
-          member_id: found.memberId,
-          created_at: found.createdAt,
-        };
-      }
-    } catch {
-      // ignore
-    }
-  }
-
-  if (!accountRow) {
-    const remote = await fetchAccountFromSupabase(usernameTrimmed);
-    if (remote) {
-      const checkRemote = await verifyPassword(
-        passwordInput,
-        remote.account.username,
-        remote.account.passwordHash
-      );
-      if (!checkRemote.valid) {
-        throw new Error('Mật khẩu không chính xác.');
-      }
-      const upgradedHash = checkRemote.needsRehash
-        ? await hashPassword(passwordInput, remote.account.username)
-        : remote.account.passwordHash;
-      await persistFamilyAndAccountLocally(remote.family, remote.members, {
-        ...remote.account,
-        passwordHash: upgradedHash,
-      });
-      accountRow = {
-        id: remote.account.id,
-        username_norm: normalizeUsername(remote.account.username),
-        username: remote.account.username,
-        password_hash: upgradedHash,
-        display_name: remote.account.displayName,
-        family_id: remote.account.familyId,
-        member_id: remote.account.memberId,
-        created_at: remote.account.createdAt,
-      };
-    }
-  }
-
-  if (!accountRow) {
-    throw new Error('Tài khoản không tồn tại. Hãy kiểm tra lại tên đăng nhập (VD: Four hoặc Nyra).');
-  }
-
-  const checkLocal = await verifyPassword(
-    passwordInput,
-    accountRow.username,
-    accountRow.password_hash
-  );
-  if (!checkLocal.valid) {
-    throw new Error('Mật khẩu không chính xác.');
-  }
-
-  if (checkLocal.needsRehash) {
-    const upgradedHash = await hashPassword(passwordInput, accountRow.username);
-    accountRow.password_hash = upgradedHash;
-    if (isTauriRuntime()) {
-      const database = await getDb();
-      await database
-        .execute('UPDATE auth_accounts SET password_hash = ? WHERE id = ?', [
-          upgradedHash,
-          accountRow.id,
-        ])
-        .catch(() => {});
-    } else {
-      try {
-        const accsRaw = localStorage.getItem(LOCAL_ACCOUNTS_FALLBACK_KEY);
-        const accs: Array<AuthAccount & { usernameNorm: string; passwordHash: string }> = accsRaw
-          ? JSON.parse(accsRaw)
-          : [];
-        const idx = accs.findIndex((a) => a.id === accountRow!.id);
-        if (idx >= 0) {
-          accs[idx].passwordHash = upgradedHash;
-          localStorage.setItem(LOCAL_ACCOUNTS_FALLBACK_KEY, JSON.stringify(accs));
-        }
-      } catch {
-        // ignore
-      }
-    }
-  }
-
-  const family = await getFamilyById(accountRow.family_id);
-  const members = await getFamilyMembersByFamilyId(accountRow.family_id);
-  const member =
-    members.find((m) => m.id === accountRow!.member_id) ||
-    members[0] || {
-      ...DEFAULT_PROFILES.T,
-      familyId: family.id,
-      slotKey: 'T',
-      role: 'owner' as FamilyMemberRole,
-    };
-
-  const mappedPersonId = resolveMemberPersonSlot(member.id, member.role, member.slotKey);
-
-  const session: AuthSession = {
-    accountId: accountRow.id,
-    username: accountRow.username,
-    displayName: member.name || accountRow.display_name,
-    familyId: family.id,
-    familyName: family.name,
-    inviteCode: family.inviteCode,
-    memberId: member.id,
-    mappedPersonId,
-    rememberMe,
-    loggedInAt: new Date().toISOString(),
-  };
-
-  if (rememberMe) {
-    saveRememberedAccount({
-      username: accountRow.username,
-      displayName: member.name || accountRow.display_name,
-      avatar: member.avatar || '🐉',
-      familyName: family.name,
-      memberId: member.id,
-      lastUsedAt: session.loggedInAt,
-    });
-  } else {
-    removeRememberedAccount(accountRow.username);
-  }
-
-  void syncAuthBundleToSupabase({
-    family,
-    members,
-    account: {
-      id: accountRow.id,
-      username: accountRow.username,
-      displayName: accountRow.display_name,
-      familyId: accountRow.family_id,
-      memberId: accountRow.member_id,
-      createdAt: accountRow.created_at,
-      passwordHash: accountRow.password_hash,
-    },
-  });
-
-  return activateAuthSession(session);
-}
-
-/** Kiểm tra trùng tên đăng nhập trên cả SQLite và localStorage */
-async function ensureUsernameAvailable(username: string): Promise<void> {
-  const norm = normalizeUsername(username);
-  if (isTauriRuntime()) {
-    const database = await getDb();
-    const existing = await database.select<{ id: string }[]>(
-      'SELECT id FROM auth_accounts WHERE username_norm = ? LIMIT 1',
-      [norm]
-    );
-    if (existing.length > 0) {
-      throw new Error(`Tên đăng nhập "${username}" đã được sử dụng.`);
-    }
-    return;
-  }
-
-  try {
-    const accsRaw = localStorage.getItem(LOCAL_ACCOUNTS_FALLBACK_KEY);
-    const accs: Array<{ usernameNorm?: string; username?: string }> = accsRaw
-      ? JSON.parse(accsRaw)
-      : [];
-    if (accs.some((a) => normalizeUsername(a.usernameNorm || a.username || '') === norm)) {
-      throw new Error(`Tên đăng nhập "${username}" đã được sử dụng.`);
-    }
-  } catch (err) {
-    if (err instanceof Error && err.message.includes('đã được sử dụng')) throw err;
-  }
-}
-
-/** Tạo Không gian Cặp đôi / Gia đình mới (hoặc tài khoản cá nhân) kèm tài khoản đăng nhập. */
-export async function registerNewFamilyAndAccount(params: {
-  familyName?: string;
-  username: string;
-  password: string;
-  memberName: string;
-  gender: '男' | '女';
-  solarBirthDate?: string;
-  birthTimeIndex: number;
-  avatar: string;
-  partnerName?: string;
-  partnerGender?: '男' | '女';
-  partnerBirthDate?: string;
-  partnerBirthTimeIndex?: number;
-  partnerAvatar?: string;
-  rememberMe: boolean;
-}): Promise<AuthSession> {
-  await seedDefaultFamilyAndAccounts();
-
-  const username = params.username.trim();
-  const usernameErr = validateUsername(username);
-  if (usernameErr) throw new Error(usernameErr);
-  if (!params.password || params.password.length < 6) {
-    throw new Error('Mật khẩu phải có ít nhất 6 ký tự.');
-  }
-
-  const rawBirth = (params.solarBirthDate || '').trim();
-  if (rawBirth && !validateSolarBirthDate(rawBirth)) {
-    throw new Error('Ngày sinh Dương lịch không hợp lệ (định dạng chuẩn: dd/mm/yyyy, VD: 05/01/2000).');
-  }
-  const finalBirthDate = rawBirth ? normalizeSolarBirthDate(rawBirth) : '';
-
-  await ensureUsernameAvailable(username);
-
-  const hasPartnerInput = params.partnerName !== undefined;
-  const displayMemberName = params.memberName.trim() || username;
-  const nowIso = new Date().toISOString();
-  const familyId = `fam_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-  const inviteCode = generateInviteCode();
-  const family: FamilySpace = {
-    id: familyId,
-    name:
-      (params.familyName || '').trim() ||
-      (hasPartnerInput ? `Gia đình ${displayMemberName}` : `Không gian của ${displayMemberName}`),
-    inviteCode,
-    syncUrl: '',
-    createdAt: nowIso,
-  };
-
-  const memberT: FamilyMember = {
-    id: 'T',
-    familyId,
-    slotKey: 'T',
-    name: displayMemberName,
-    gender: params.gender,
-    solarBirthDate: finalBirthDate,
-    birthTimeIndex: params.birthTimeIndex,
-    avatar: params.avatar || '🐉',
-    role: 'owner',
-    createdAt: nowIso,
-  };
-
-  const initialMembers: FamilyMember[] = [memberT];
-  if (hasPartnerInput) {
-    if (!params.partnerName || !params.partnerName.trim()) {
-      throw new Error(
-        'Vui lòng nhập tên Người yêu / Vợ / Chồng (hoặc bỏ tích nếu chưa nhập thông tin bạn đời).'
-      );
-    }
-    const rawPartnerBirth = (params.partnerBirthDate || '').trim();
-    if (rawPartnerBirth && !validateSolarBirthDate(rawPartnerBirth)) {
-      throw new Error(
-        'Ngày sinh của Người yêu / Vợ / Chồng không hợp lệ (định dạng chuẩn: dd/mm/yyyy).'
-      );
-    }
-    initialMembers.push({
-      id: 'L',
-      familyId,
-      slotKey: 'L',
-      name: params.partnerName.trim(),
-      gender: params.partnerGender || (params.gender === '男' ? '女' : '男'),
-      solarBirthDate: rawPartnerBirth ? normalizeSolarBirthDate(rawPartnerBirth) : '',
-      birthTimeIndex:
-        typeof params.partnerBirthTimeIndex === 'number' ? params.partnerBirthTimeIndex : 6,
-      avatar: params.partnerAvatar || '🦋',
-      role: 'partner',
-      createdAt: nowIso,
-    });
-  }
-
-  const passwordHash = await hashPassword(params.password, username);
-  const account: AuthAccount & { passwordHash: string } = {
-    id: `acc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-    username,
-    passwordHash,
-    displayName: memberT.name,
-    familyId,
-    memberId: 'T',
-    createdAt: nowIso,
-  };
-
-  await persistFamilyAndAccountLocally(family, initialMembers, account);
-  void syncAuthBundleToSupabase({ family, members: initialMembers, account });
-
-  return loginWithCredentials(username, params.password, params.rememberMe);
-}
-
-/** Tham gia vào một Gia đình đã có bằng Mã Mời (Invite Code), kiểm tra giới hạn tối đa 5 thành viên. */
-export async function joinFamilyWithInviteCode(params: {
-  inviteCode: string;
-  username: string;
-  password: string;
-  memberName: string;
-  gender: '男' | '女';
-  solarBirthDate?: string;
-  birthTimeIndex: number;
-  avatar: string;
-  rememberMe: boolean;
-}): Promise<AuthSession> {
-  await seedDefaultFamilyAndAccounts();
-
-  const code = params.inviteCode.trim().toUpperCase();
-  const username = params.username.trim();
-  if (!code) throw new Error('Vui lòng nhập Mã Gia Đình (VD: TL2000).');
-  const usernameErr = validateUsername(username);
-  if (usernameErr) throw new Error(usernameErr);
-  if (!params.password || params.password.length < 6) {
-    throw new Error('Mật khẩu phải có ít nhất 6 ký tự.');
-  }
-
-  const rawBirth = (params.solarBirthDate || '').trim();
-  if (rawBirth && !validateSolarBirthDate(rawBirth)) {
-    throw new Error('Ngày sinh Dương lịch không hợp lệ (định dạng chuẩn: dd/mm/yyyy).');
-  }
-  const finalBirthDate = rawBirth ? normalizeSolarBirthDate(rawBirth) : '';
-
-  await ensureUsernameAvailable(username);
-
-  let targetFamily: FamilySpace | null = null;
-  let existingMembers: FamilyMember[] = [];
-
-  if (isTauriRuntime()) {
-    const database = await getDb();
-    const famRows = await database.select<FamilyRow[]>(
-      'SELECT * FROM families WHERE UPPER(invite_code) = ? LIMIT 1',
-      [code]
-    );
-    if (famRows.length > 0) {
-      targetFamily = {
-        id: famRows[0].id,
-        name: famRows[0].name,
-        inviteCode: famRows[0].invite_code,
-        syncUrl: famRows[0].sync_url,
-        createdAt: famRows[0].created_at,
-      };
-      existingMembers = await getFamilyMembersByFamilyId(targetFamily.id);
-    }
-  } else {
-    try {
-      const famsRaw = localStorage.getItem(LOCAL_FAMILIES_FALLBACK_KEY);
-      const fams: FamilySpace[] = famsRaw ? JSON.parse(famsRaw) : [];
-      const foundFam = fams.find((f) => (f.inviteCode || '').trim().toUpperCase() === code);
-      if (foundFam) {
-        targetFamily = foundFam;
-        existingMembers = await getFamilyMembersByFamilyId(foundFam.id);
-      }
-    } catch {
-      // ignore
-    }
-  }
-
-  if (!targetFamily) {
-    const remote = await fetchFamilyByInviteCodeFromSupabase(code);
-    if (remote) {
-      targetFamily = remote.family;
-      existingMembers = remote.members;
-    }
-  }
-
-  if (!targetFamily) {
-    throw new Error(`Không tìm thấy Gia đình có mã mời "${code}".`);
-  }
-
-  if (existingMembers.length >= MAX_FAMILY_MEMBERS) {
-    throw new Error(
-      `Gia đình "${targetFamily.name}" đã đủ tối đa ${MAX_FAMILY_MEMBERS} thành viên.`
-    );
-  }
-
-  const nextIndex = existingMembers.length + 1;
-  const newMemberId =
-    !existingMembers.some((m) => m.id === 'L')
-      ? 'L'
-      : `M${nextIndex}_${Math.random().toString(36).slice(2, 4).toUpperCase()}`;
-
-  const newMember: FamilyMember = {
-    id: newMemberId,
-    familyId: targetFamily.id,
-    slotKey: newMemberId === 'L' ? 'L' : nextIndex % 2 === 0 ? 'L' : 'T',
-    name: params.memberName.trim() || username,
-    gender: params.gender,
-    solarBirthDate: finalBirthDate,
-    birthTimeIndex: params.birthTimeIndex,
-    avatar: params.avatar || '🌟',
-    role: newMemberId === 'L' ? 'partner' : 'member',
-    createdAt: new Date().toISOString(),
-  };
-
-  const passwordHash = await hashPassword(params.password, username);
-  const account: AuthAccount & { passwordHash: string } = {
-    id: `acc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-    username,
-    passwordHash,
-    displayName: newMember.name,
-    familyId: targetFamily.id,
-    memberId: newMember.id,
-    createdAt: new Date().toISOString(),
-  };
-
-  const updatedMembers = [...existingMembers, newMember].slice(0, MAX_FAMILY_MEMBERS);
-  await persistFamilyAndAccountLocally(targetFamily, updatedMembers, account);
-  void syncAuthBundleToSupabase({ family: targetFamily, members: updatedMembers, account });
-
-  return loginWithCredentials(username, params.password, params.rememberMe);
-}
-
-/** Đổi mật khẩu của tài khoản đang đăng nhập */
-export async function changeCurrentAccountPassword(
-  accountId: string,
-  oldPassword: string,
-  newPassword: string
-): Promise<void> {
-  if (!newPassword || newPassword.length < 4) {
-    throw new Error('Mật khẩu mới phải có ít nhất 4 ký tự.');
-  }
-
-  if (isTauriRuntime()) {
-    const database = await getDb();
-    const rows = await database.select<AuthAccountRow[]>(
-      'SELECT * FROM auth_accounts WHERE id = ? LIMIT 1',
-      [accountId]
-    );
-    if (rows.length === 0) throw new Error('Không tìm thấy tài khoản.');
-    const acc = rows[0];
-    const checkOld = await verifyPassword(oldPassword, acc.username, acc.password_hash);
-    if (!checkOld.valid) {
-      throw new Error('Mật khẩu hiện tại không đúng.');
-    }
-    const newHash = await hashPassword(newPassword, acc.username);
-    await database.execute(
-      'UPDATE auth_accounts SET password_hash = ? WHERE id = ?',
-      [newHash, accountId]
-    );
   }
 }

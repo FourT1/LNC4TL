@@ -1,11 +1,10 @@
 // ============================================================================
-// db/connection.ts — Kết nối SQLite đơn thể, IPC Tauri và trạng thái phiên
+// db/connection.ts — Kết nối SQLite đơn thể, IPC Tauri và trạng thái phiên cá nhân
 // ============================================================================
 
 import Database from '@tauri-apps/plugin-sql';
 import { invoke } from '@tauri-apps/api/core';
 import type { AuthSession } from '../../core/types';
-import { DEFAULT_FAMILY_ID } from '../../core/auth';
 
 let dbPromise: Promise<Database> | null = null;
 let cachedAuthSession: AuthSession | null = null;
@@ -65,12 +64,15 @@ export function setCachedAuthSession(session: AuthSession | null): void {
   cachedAuthSession = session;
 }
 
-/** Lấy family_id của phiên đăng nhập hiện tại để cách ly dữ liệu giữa các gia đình */
-export function getCurrentFamilyId(): string {
-  return cachedAuthSession?.familyId || DEFAULT_FAMILY_ID;
+/** Lấy accountId của phiên đăng nhập hiện tại (`null` nếu chưa đăng nhập) */
+export function getCurrentAccountId(): string | null {
+  return cachedAuthSession?.accountId || null;
 }
 
-/** Sinh khóa localStorage cách ly theo gia đình (giữ nguyên khóa cũ cho gia đình mặc định để không mất dữ liệu) */
-export function familyScopedKey(baseKey: string, familyId: string = getCurrentFamilyId()): string {
-  return familyId === DEFAULT_FAMILY_ID ? baseKey : `${baseKey}:${familyId}`;
+/** Sinh khóa localStorage cách ly theo tài khoản cá nhân */
+export function accountScopedKey(
+  baseKey: string,
+  accountId: string | null = getCurrentAccountId()
+): string {
+  return accountId ? `${baseKey}:${accountId}` : baseKey;
 }

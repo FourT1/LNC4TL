@@ -1,7 +1,7 @@
 import React from 'react';
-import { BIRTH_HOUR_OPTIONS } from '../../core/auth';
+import { BIRTH_HOUR_OPTIONS, UNKNOWN_BIRTH_TIME_INDEX } from '../../core/auth';
 
-interface BirthProfileFieldsProps {
+export interface BirthProfileFieldsProps {
   birthDate: string;
   onBirthDateChange: (val: string) => void;
   birthTimeIndex: number;
@@ -12,6 +12,9 @@ interface BirthProfileFieldsProps {
   autoFocusBirthDate?: boolean;
   birthDateLabel?: string;
   birthDatePlaceholder?: string;
+  birthTimeLabel?: string;
+  allowUnknownBirthTime?: boolean;
+  unknownBirthTimeLabel?: string;
   femaleFirst?: boolean;
   layout?: 'grid3' | 'stacked';
 }
@@ -30,6 +33,9 @@ const BirthProfileFields: React.FC<BirthProfileFieldsProps> = ({
   autoFocusBirthDate = false,
   birthDateLabel = requiredBirthDate ? 'Ngày sinh Dương lịch *' : 'Ngày sinh Dương lịch',
   birthDatePlaceholder = requiredBirthDate ? 'dd/mm/yyyy' : 'dd/mm/yyyy (nhập sau được)',
+  birthTimeLabel = 'Giờ sinh Âm lịch',
+  allowUnknownBirthTime = false,
+  unknownBirthTimeLabel = 'Chưa rõ giờ sinh (nhập sau được)',
   femaleFirst = false,
   layout = 'grid3',
 }) => {
@@ -42,6 +48,23 @@ const BirthProfileFields: React.FC<BirthProfileFieldsProps> = ({
     <>
       <option value="男">Nam (男)</option>
       <option value="女">Nữ (女)</option>
+    </>
+  );
+
+  const birthHourOptions = (
+    <>
+      {allowUnknownBirthTime ? (
+        <option value={UNKNOWN_BIRTH_TIME_INDEX}>{unknownBirthTimeLabel}</option>
+      ) : birthTimeIndex === UNKNOWN_BIRTH_TIME_INDEX ? (
+        <option value={UNKNOWN_BIRTH_TIME_INDEX} disabled>
+          — Chọn giờ sinh Âm lịch —
+        </option>
+      ) : null}
+      {BIRTH_HOUR_OPTIONS.map((h) => (
+        <option key={h.index} value={h.index}>
+          {h.label}
+        </option>
+      ))}
     </>
   );
 
@@ -75,17 +98,13 @@ const BirthProfileFields: React.FC<BirthProfileFieldsProps> = ({
         </div>
 
         <div>
-          <label className="block text-xs text-slate-300 mb-1">Giờ sinh Âm lịch</label>
+          <label className="block text-xs text-slate-300 mb-1">{birthTimeLabel}</label>
           <select
             value={birthTimeIndex}
             onChange={(e) => onBirthTimeIndexChange(Number(e.target.value))}
             className="input-field text-xs py-2.5"
           >
-            {BIRTH_HOUR_OPTIONS.map((h) => (
-              <option key={h.index} value={h.index}>
-                {h.label}
-              </option>
-            ))}
+            {birthHourOptions}
           </select>
         </div>
       </>
@@ -108,17 +127,13 @@ const BirthProfileFields: React.FC<BirthProfileFieldsProps> = ({
       </div>
 
       <div>
-        <label className="block text-[11px] text-slate-400 mb-1">Giờ sinh Âm lịch</label>
+        <label className="block text-[11px] text-slate-400 mb-1">{birthTimeLabel}</label>
         <select
           value={birthTimeIndex}
           onChange={(e) => onBirthTimeIndexChange(Number(e.target.value))}
           className="input-field text-xs"
         >
-          {BIRTH_HOUR_OPTIONS.map((h) => (
-            <option key={h.index} value={h.index}>
-              {h.label}
-            </option>
-          ))}
+          {birthHourOptions}
         </select>
       </div>
 

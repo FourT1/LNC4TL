@@ -1,12 +1,13 @@
 // ============================================================================
-// db.ts — Barrel Facade giữ 100% tương thích đường dẫn import toàn ứng dụng
-// (Tách thành các module chuyên biệt trong src/data/db/*)
+// db.ts — Barrel Facade cho tầng cơ sở dữ liệu cá nhân 1–1 (src/data/db/*)
 // ============================================================================
 
 export {
   isTauriRuntime,
   openExternalUrl,
   getActiveAuthSessionSync,
+  getCurrentAccountId,
+  accountScopedKey,
 } from './db/connection';
 
 export { initDatabase } from './db/init';
@@ -31,13 +32,18 @@ export {
   updateEvent,
   deleteEvent,
   getJournals,
+  getRecentJournals,
   getJournalsByDate,
   getJournalsByMonth,
   addJournal,
   updateJournal,
+  saveJournal,
   deleteJournal,
   getUpcomingSpecialEvents,
   getUpcomingAnniversaries,
+  notifyAnniversaries,
+  type CalendarEventInput,
+  type JournalEntryInput,
   type UpcomingSpecialEvent,
 } from './db/events_journals_repo';
 
@@ -50,18 +56,13 @@ export {
 } from './db/auth_storage';
 
 export {
-  getFamilyMembersByFamilyId,
-  getFamilyById,
-  upsertFamilyMemberInDb,
-  deleteFamilyMemberFromDb,
-} from './db/family_repo';
-
-export {
-  seedDefaultFamilyAndAccounts,
-  getCurrentAuthSession,
-  logoutAuthSession,
+  registerPersonalAccount,
+  loginWithPassword,
   loginWithCredentials,
-  registerNewFamilyAndAccount,
-  joinFamilyWithInviteCode,
+  getCurrentAuthSession,
+  getCurrentPersonalProfile,
+  updatePersonalProfile,
+  changeAccountPassword,
   changeCurrentAccountPassword,
+  logoutAuthSession,
 } from './db/auth_repo';
