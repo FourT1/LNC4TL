@@ -183,14 +183,14 @@ export const TUVI_KNOWLEDGE_BLOCKS: TuViKnowledgeBlock[] = [
   // THỰC CHIẾN & DỊ BẢN
   // -------------------------------------------------------------------------
   {
-    id: 'family_synastry',
+    id: 'marriage_and_family_palaces',
     block: 3,
-    title: 'Đối chiếu gia đình & Cặp đôi',
+    title: 'Luận cung Phu Thê, Tử Tức & Gia Đạo trên lá số cá nhân',
     keywords:
-      /(\bny\b|nguoi yeu|\bvc\b|vo chong|\bvk\b|\bck\b|\bgd\b|gia dinh|gia dao|tinh cam|tinh duyen|phu the|me|cha|bo|con|cuoi|hon nhan|ban gai|ban trai|hop tac)/,
+      /(\bny\b|nguoi yeu|\bvc\b|vo chong|\bvk\b|\bck\b|\bgd\b|gia dinh|gia dao|tinh cam|tinh duyen|phu the|tu tuc|tu nu|phu mau|huynh de|me|cha|bo|con|cuoi|hon nhan|ban gai|ban trai|hop tac)/,
     content: [
-      `- [Thực chiến] Đối chiếu lá số gia đình & cặp đôi:`,
-      `  • Xét tương sinh/tương khắc Ngũ hành Bản mệnh (Nạp âm) giữa các thành viên, giao cung Mệnh – Phu Thê – Phúc Đức (hoặc Lập Thái Cực) và Tứ Hóa chiếu lẫn nhau. Khác quan điểm thường do khác cục/khí chất chứ không hẳn xung khắc phá vỡ.`,
+      `- [Thực chiến] Luận cung Phu Thê & Gia đạo trên lá số cá nhân:`,
+      `  • Xét trục Phu Thê – Phúc Đức – Thiên Di – Mệnh/Thân để luận khí chất người phối ngẫu, nhân duyên và đạo giữ gìn hòa khí; phối hợp các cung Tử Tức (Tử Nữ), Phụ Mẫu, Huynh Đệ cùng kỹ thuật Lập Thái Cực và Tứ Hóa Phi Tinh để luận sâu quan hệ lục thân và gia đạo (khác biệt tính khí thường do khác chính tinh/cục số chứ không hẳn xung khắc phá vỡ).`,
     ].join('\n'),
   },
   {
