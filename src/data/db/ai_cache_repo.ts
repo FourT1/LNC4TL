@@ -44,12 +44,7 @@ export async function getNatalAiReadingFromDb(
   const accountId = profile.id;
   const periodKey = `${year}-${String(month).padStart(2, '0')}`;
   const profileHash = getProfileFingerprint(profile);
-  const buildMonthlyFn = buildNatalMonthlyReading as unknown as (
-    p: PersonProfile,
-    y?: number,
-    m?: number
-  ) => NatalAiReadingPayload;
-  const fallback = () => buildMonthlyFn(profile, year, month);
+  const fallback = () => buildNatalMonthlyReading(profile, year, month);
 
   if (!isTauriRuntime() || !accountId) {
     return fallback();
