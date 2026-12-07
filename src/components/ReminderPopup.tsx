@@ -1,23 +1,28 @@
 import React, { useMemo, useCallback } from 'react';
-import { BellRing, Sparkles, RefreshCw } from 'lucide-react';
+import {
+  AlertCircle,
+  BellRing,
+  Calendar,
+  RefreshCw,
+  Repeat,
+  Sparkles,
+  Sun,
+  WifiOff,
+} from 'lucide-react';
 import type { UpcomingSpecialEvent } from '../data/db';
-import type { AccountSpaceMode } from '../core/types';
 import type { UpcomingHoliday } from '../core/calendar_engine';
 import { getLunarDateInfo } from '../core/calendar_engine';
 import { formatDMY, formatDaysLeft } from '../core/date_utils';
-import profilesData from '../data/profiles.json';
 import WeatherForecastCard from './reminder/WeatherForecastCard';
 import { useWeatherForecast } from './reminder/useWeatherForecast';
 
-interface ReminderPopupProps {
+export interface ReminderPopupProps {
   isOpen: boolean;
   onClose: () => void;
   specialEvents: UpcomingSpecialEvent[];
   holidays: UpcomingHoliday[];
   onSelectDate?: (dateStr: string) => void;
-  accountMode?: AccountSpaceMode;
   selfName?: string;
-  selfAvatar?: string;
 }
 
 const ReminderPopup: React.FC<ReminderPopupProps> = ({
@@ -26,7 +31,6 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
   specialEvents,
   holidays,
   onSelectDate,
-  accountMode = 'family',
   selfName,
 }) => {
   // Tính lại "hôm nay" mỗi lần mở pop-up (app có thể chạy qua nhiều ngày)
@@ -61,9 +65,6 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
     Boolean(weatherState.weather && weatherFetchedLabel) ||
     Boolean(weatherState.error);
 
-  const isSolo = accountMode === 'solo';
-  const soloName = selfName || profilesData.T.name;
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3">
       {/* Khung Pop-up Chào Ngày Mới (Obsidian & Warm Gold) */}
@@ -72,15 +73,16 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
         <div className="px-6 py-3.5 bg-[#191f2e] border-b border-slate-700/50 flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-amber-500/15 border border-amber-400/40 flex items-center justify-center shrink-0">
-              <BellRing className="w-5 h-5 text-amber-400" />
+              <BellRing className="w-5 h-5 text-amber-400" strokeWidth={1.5} aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-white leading-normal">
-                Lưu Nhật Các — Chào Ngày Mới 🌅
+              <h2 className="text-lg font-bold text-white leading-normal flex items-center gap-2">
+                <span>Lưu Nhật Các — Chào Ngày Mới</span>
+                <Sun className="w-5 h-5 text-amber-400" strokeWidth={1.5} aria-hidden="true" />
               </h2>
-              <p className="text-xs text-slate-400">
-                {isSolo
-                  ? `Nhắc nhở sự kiện, ngày lễ & dự báo thời tiết cho ${soloName}`
+              <p className="text-xs text-slate-400 leading-normal">
+                {selfName
+                  ? `Nhắc nhở sự kiện, ngày lễ & dự báo thời tiết cho ${selfName}`
                   : 'Nhắc nhở sự kiện, ngày lễ & dự báo thời tiết hôm nay'}
               </p>
             </div>
@@ -101,9 +103,13 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
               onClick={handleRefreshWeather}
               disabled={weatherState.loading}
               title="Làm mới dự báo thời tiết"
-              className="p-2 rounded-lg bg-[#131722] border border-slate-700 text-slate-300 hover:text-amber-300 hover:border-amber-500/50 disabled:opacity-50 transition-colors"
+              aria-label="Làm mới dự báo thời tiết"
+              className="p-2 rounded-lg bg-[#131722] border border-slate-700 text-slate-300 hover:text-amber-300 hover:border-amber-500/50 disabled:opacity-50 transition-colors focus-ring"
             >
-              <RefreshCw className={`w-4 h-4 ${weatherState.loading ? 'animate-spin' : ''}`} />
+              <RefreshCw
+                className={`w-4 h-4 ${weatherState.loading ? 'animate-spin' : ''}`}
+                strokeWidth={1.5}
+              />
             </button>
           </div>
         </div>
@@ -112,17 +118,29 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
         {hasWeatherStatus && (
           <div className="px-6 py-1.5 text-[11px] border-b border-slate-800 bg-[#090b10] shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1">
             {weatherState.loading ? (
-              <span className="text-sky-300">⏳ Đang cập nhật thời tiết {weatherState.location.label}…</span>
+              <span className="text-sky-300 inline-flex items-center gap-1.5">
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" strokeWidth={1.5} aria-hidden="true" />
+                <span>Đang cập nhật thời tiết {weatherState.location.label}…</span>
+              </span>
             ) : weatherState.isOfflineCache && weatherFetchedLabel ? (
-              <span className="text-amber-400/80">
-                ○ Thời tiết {weatherState.location.label} ngoại tuyến (lưu lúc {weatherFetchedLabel})
+              <span className="text-amber-400/80 inline-flex items-center gap-1.5 num-tabular">
+                <WifiOff className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
+                <span>
+                  Thời tiết {weatherState.location.label} ngoại tuyến (lưu lúc {weatherFetchedLabel})
+                </span>
               </span>
             ) : weatherState.weather && weatherFetchedLabel ? (
-              <span className="text-sky-300 num-tabular">
-                🌤 Thời tiết {weatherState.location.label} • {weatherFetchedLabel} (tự động 30p)
+              <span className="text-sky-300 num-tabular inline-flex items-center gap-1.5">
+                <Sun className="w-3.5 h-3.5 text-amber-400" strokeWidth={1.5} aria-hidden="true" />
+                <span>
+                  Thời tiết {weatherState.location.label} • {weatherFetchedLabel} (tự động 30p)
+                </span>
               </span>
             ) : weatherState.error ? (
-              <span className="text-amber-400/80">⚠ Chưa tải được dự báo thời tiết</span>
+              <span className="text-amber-400/80 inline-flex items-center gap-1.5">
+                <AlertCircle className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
+                <span>Chưa tải được dự báo thời tiết</span>
+              </span>
             ) : null}
           </div>
         )}
@@ -133,9 +151,9 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
           {hasReminders && (
             <div className="rounded-xl p-4 bg-[#131722] border border-amber-500/30 space-y-3">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-amber-400" />
+                <Sparkles className="w-4 h-4 text-amber-400" strokeWidth={1.5} aria-hidden="true" />
                 <h3 className="text-xs font-bold uppercase tracking-wider text-amber-300">
-                  🔔 Nhắc Nhở Sắp Tới (Trong 7 Ngày)
+                  Nhắc Nhở Sắp Tới (Trong 7 Ngày)
                 </h3>
               </div>
 
@@ -144,23 +162,30 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
                   <div
                     key={`evt-${idx}`}
                     onClick={() => onSelectDate?.(item.date)}
-                    className={`p-3 rounded-xl bg-gradient-to-br from-rose-950/75 via-amber-950/40 to-rose-900/60 border border-rose-400/60 ring-1 ring-amber-400/30 transition-all ${
+                    className={`p-3 rounded-xl bg-[#191f2e] border border-amber-500/40 transition-all ${
                       onSelectDate ? 'cursor-pointer hover:border-amber-300' : ''
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-sm font-bold text-rose-100 break-words">💖 {item.event.title}</p>
-                        <p className="text-xs text-amber-300/90 mt-0.5 num-tabular">
-                          📅 {formatDMY(item.date)}
-                          {item.event.isRecurring ? ' • 🔁 Hằng năm' : ''}
+                        <p className="text-sm font-bold text-amber-100 break-words leading-normal">
+                          {item.event.title}
+                        </p>
+                        <p className="text-xs text-amber-300/90 mt-1 num-tabular inline-flex items-center gap-1.5 flex-wrap">
+                          <Calendar className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                          <span>{formatDMY(item.date)}</span>
+                          {item.event.isRecurring && (
+                            <span className="inline-flex items-center gap-1 text-slate-300">
+                              • <Repeat className="w-3 h-3" strokeWidth={1.5} aria-hidden="true" /> Hằng năm
+                            </span>
+                          )}
                         </p>
                       </div>
                       <span
                         className={`shrink-0 px-2.5 py-0.5 rounded-full text-xs font-semibold border num-tabular ${
                           item.daysLeft === 0
-                            ? 'bg-rose-500/30 text-rose-200 border-rose-400 animate-pulse'
-                            : 'bg-amber-500/20 text-amber-300 border-amber-400/40'
+                            ? 'bg-amber-500/30 text-amber-200 border-amber-400 animate-pulse'
+                            : 'bg-amber-500/15 text-amber-300 border-amber-400/40'
                         }`}
                       >
                         {formatDaysLeft(item.daysLeft)}
@@ -173,22 +198,27 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
                   <div
                     key={`hol-${idx}`}
                     onClick={() => onSelectDate?.(h.date)}
-                    className={`p-3 rounded-xl bg-purple-950/60 border border-purple-400/50 transition-all ${
-                      onSelectDate ? 'cursor-pointer hover:border-purple-300' : ''
+                    className={`p-3 rounded-xl bg-[#191f2e] border border-sky-500/35 transition-all ${
+                      onSelectDate ? 'cursor-pointer hover:border-sky-300' : ''
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-sm font-bold text-purple-100 break-words">🪷 {h.name}</p>
-                        <p className="text-xs text-purple-300/80 mt-0.5 num-tabular">
-                          📅 {formatDMY(h.date)} ({h.lunarLabel})
+                        <p className="text-sm font-bold text-sky-100 break-words leading-normal">
+                          {h.name}
+                        </p>
+                        <p className="text-xs text-sky-300/80 mt-1 num-tabular inline-flex items-center gap-1.5">
+                          <Calendar className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                          <span>
+                            {formatDMY(h.date)} ({h.lunarLabel})
+                          </span>
                         </p>
                       </div>
                       <span
                         className={`shrink-0 px-2.5 py-0.5 rounded-full text-xs font-semibold border num-tabular ${
                           h.daysLeft === 0
-                            ? 'bg-purple-500/35 text-purple-100 border-purple-300 animate-pulse'
-                            : 'bg-purple-500/20 text-purple-200 border-purple-400/40'
+                            ? 'bg-sky-500/30 text-sky-100 border-sky-300 animate-pulse'
+                            : 'bg-sky-500/15 text-sky-200 border-sky-400/40'
                         }`}
                       >
                         {formatDaysLeft(h.daysLeft)}
@@ -221,9 +251,9 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-full sm:w-auto px-10 py-2.5 rounded-xl font-bold text-sm text-[#090b10] bg-amber-400 hover:bg-amber-300 shadow-lg shadow-amber-500/15 transition-all duration-150 active:scale-[0.98]"
+            className="w-full sm:w-auto px-10 py-2.5 rounded-xl font-bold text-sm text-[#090b10] bg-amber-400 hover:bg-amber-300 shadow-lg shadow-amber-500/15 transition-all duration-150 active:scale-[0.98] focus-ring"
           >
-            Âu cơ nun 💖
+            Bắt Đầu Ngày Mới
           </button>
         </div>
       </div>

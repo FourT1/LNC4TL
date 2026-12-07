@@ -6,35 +6,23 @@ import {
   Upload,
   ChevronLeft,
   ChevronRight,
-  UserPlus,
   CalendarDays,
 } from 'lucide-react';
 import type {
   TabId,
   CalendarSubView,
-  PersonId,
-  FamilyMember,
-  AccountSpaceMode,
 } from '../core/types';
 import { getLunarDateInfo, formatDMY } from '../core/calendar_engine';
 import { exportDatabase, importDatabase } from '../data/db';
-import profiles from '../data/profiles.json';
 
-interface TopWorkspaceBarProps {
+export interface TopWorkspaceBarProps {
   activeTab: TabId;
   calendarSubView: CalendarSubView;
   onCalendarSubViewChange: (sub: CalendarSubView) => void;
   selectedDate: Date;
   onDateChange: (date: Date) => void;
-  selectedPeople: PersonId[];
-  onTogglePerson: (person: PersonId) => void;
-  familyMembers: FamilyMember[];
-  accountMode: AccountSpaceMode;
-  selectedMemberIds: string[];
-  onToggleMember: (memberId: string) => void;
   onOpenReminder: () => void;
   reminderCount: number;
-  onOpenAccountModal: () => void;
 }
 
 interface WorkspaceMeta {
@@ -56,15 +44,8 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
   onCalendarSubViewChange,
   selectedDate,
   onDateChange,
-  selectedPeople,
-  onTogglePerson,
-  familyMembers,
-  accountMode,
-  selectedMemberIds,
-  onToggleMember,
   onOpenReminder,
   reminderCount,
-  onOpenAccountModal,
 }) => {
   const [backupOpen, setBackupOpen] = useState(false);
   const [busyBackup, setBusyBackup] = useState(false);
@@ -77,14 +58,14 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
         return {
           parentLabel: 'Lịch Tử Vi AI',
           onBackParent: () => onCalendarSubViewChange('month'),
-          title: 'Trạch Nhật',
-          subtitle: 'Chi tiết nhật vận, nghi kỵ & luận giải AI',
+          title: 'Chi Tiết Nhật Vận',
+          subtitle: 'Thập nhị trực, giờ hoàng đạo & luận giải AI cá nhân',
           showDateNav: true,
         };
       }
       return {
         title: 'Lịch Tử Vi AI',
-        subtitle: 'Tổng quan tháng, điểm ngày tốt xấu & sự kiện',
+        subtitle: 'Tổng quan tháng, điểm ngày tốt xấu & sự kiện cá nhân',
         showDateNav: true,
       };
     }
@@ -94,10 +75,7 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
       showDateNav: true,
     };
   }, [activeTab, calendarSubView, onCalendarSubViewChange]);
-  const profileT = profiles.T;
-  const profileL = profiles.L;
-  const hasT = selectedPeople.includes('T');
-  const hasL = selectedPeople.includes('L');
+
   const today = new Date();
   const isToday = isSameCalendarDay(selectedDate, today);
 
@@ -157,8 +135,8 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
   };
 
   return (
-    <header className="h-[52px] shrink-0 bg-[#0e1118]/90 backdrop-blur-md border-b border-slate-800/80 px-4 lg:px-5 flex items-center justify-between gap-3 z-20">
-      {/* Cụm Trái: Breadcrumb/Tên phân hệ + Điều hướng ngày nhanh toàn cục */}
+    <header className="h-[52px] shrink-0 bg-[#0e1118]/95 border-b border-slate-800/80 px-4 lg:px-5 flex items-center justify-between gap-3 z-20">
+      {/* Cụm Trái: Breadcrumb/Tên phân hệ + Điều hướng ngày Âm/Dương */}
       <div className="flex items-center gap-3 min-w-0">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 min-w-0">
@@ -167,16 +145,22 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
                 <button
                   type="button"
                   onClick={meta.onBackParent}
-                  className="text-xs font-medium text-slate-400 hover:text-amber-300 transition-colors truncate focus-ring rounded px-1 -ml-1"
+                  className="text-xs font-medium text-slate-400 hover:text-amber-300 transition-colors truncate leading-normal py-[0.08em] focus-ring rounded px-1 -ml-1"
                   title={`Quay lại ${meta.parentLabel}`}
                 >
                   {meta.parentLabel}
                 </button>
-                <ChevronRight className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                <ChevronRight
+                  className="w-4 h-4 text-slate-600 shrink-0"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
               </>
             )}
-            <h2 className="text-sm font-bold text-white tracking-wide truncate">{meta.title}</h2>
-            <span className="hidden xl:inline text-[11px] text-slate-400 truncate">
+            <h2 className="text-sm font-bold text-white tracking-wide truncate leading-normal py-[0.08em]">
+              {meta.title}
+            </h2>
+            <span className="hidden xl:inline text-[11px] text-slate-400 truncate leading-normal py-[0.08em]">
               · {meta.subtitle}
             </span>
           </div>
@@ -187,16 +171,16 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
             <button
               type="button"
               onClick={() => shiftDate(-1)}
-              className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors focus-ring"
+              className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors focus-ring"
               title="Lùi 1 ngày"
               aria-label="Lùi 1 ngày"
             >
-              <ChevronLeft className="w-3.5 h-3.5" />
+              <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
             </button>
             <button
               type="button"
               onClick={() => onDateChange(new Date())}
-              className={`px-2 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors focus-ring ${
+              className={`px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors focus-ring ${
                 isToday
                   ? 'bg-slate-800/90 text-amber-300 border border-amber-500/30'
                   : 'bg-amber-500/15 text-amber-300 border border-amber-500/40 hover:bg-amber-500/25'
@@ -207,21 +191,25 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
                   : 'Về ngày hôm nay'
               }
             >
-              <CalendarDays className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <CalendarDays
+                className="w-4 h-4 text-amber-400 shrink-0"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
               <span className="num-tabular font-semibold">{formatDMY(selectedDate)}</span>
               {!isToday && <span className="text-[10px] text-amber-200 underline">Hôm nay</span>}
             </button>
             <button
               type="button"
               onClick={() => shiftDate(1)}
-              className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors focus-ring"
+              className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors focus-ring"
               title="Tiến 1 ngày"
               aria-label="Tiến 1 ngày"
             >
-              <ChevronRight className="w-3.5 h-3.5" />
+              <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
             </button>
             {lunarSummary && (
-              <span className="hidden 2xl:inline text-[11px] text-slate-400 ml-1 truncate max-w-[230px]">
+              <span className="hidden lg:inline text-[11px] text-slate-400 ml-1.5 truncate leading-normal py-[0.08em] max-w-[260px]">
                 {lunarSummary}
               </span>
             )}
@@ -229,119 +217,16 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
         )}
       </div>
 
-      {/* Cụm Phải: Bộ lọc Thành viên + Thông báo + Popover Sao lưu */}
+      {/* Cụm Phải: Nút Nhắc việc & Thời tiết + Popover Sao lưu/Khôi phục SQLite */}
       <div className="flex items-center gap-2 shrink-0">
-        {/* Segmented Pill lọc Thành viên Gia đình */}
-        <div
-          className="flex items-center gap-1 bg-[#131722] border border-slate-800 rounded-lg p-0.5"
-          role="group"
-          aria-label="Lọc hiển thị theo thành viên"
-        >
-          {familyMembers.length === 1 ? (
-            <div
-              className="px-2 py-1 rounded-md text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center gap-1"
-              title={`Đang hiển thị hồ sơ của ${familyMembers[0].name}`}
-            >
-              <span>{familyMembers[0].avatar}</span>
-              <span className="max-w-[96px] truncate">{familyMembers[0].name}</span>
-            </div>
-          ) : familyMembers.length === 2 ? (
-            <>
-              <button
-                type="button"
-                aria-pressed={hasT}
-                onClick={() => onTogglePerson('T')}
-                title={
-                  hasT && !hasL
-                    ? `Đang hiển thị riêng ${profileT.name}`
-                    : `Bật/tắt hiển thị của ${profileT.name}`
-                }
-                className={`px-2 py-1 rounded-md text-xs font-medium transition-all flex items-center gap-1 focus-ring ${
-                  hasT
-                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
-                }`}
-              >
-                <span>{profileT.avatar}</span>
-                <span className="max-w-[68px] truncate">{profileT.name}</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={hasL}
-                onClick={() => onTogglePerson('L')}
-                title={
-                  hasL && !hasT
-                    ? `Đang hiển thị riêng ${profileL.name}`
-                    : `Bật/tắt hiển thị của ${profileL.name}`
-                }
-                className={`px-2 py-1 rounded-md text-xs font-medium transition-all flex items-center gap-1 focus-ring ${
-                  hasL
-                    ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
-                }`}
-              >
-                <span>{profileL.avatar}</span>
-                <span className="max-w-[68px] truncate">{profileL.name}</span>
-              </button>
-            </>
-          ) : (
-            <div className="flex items-center gap-1 max-w-[340px] overflow-x-auto">
-              {familyMembers.map((member, idx) => {
-                const isSelected = selectedMemberIds.includes(member.id);
-                const isRose = member.slotKey === 'L' || idx % 2 === 1;
-                return (
-                  <button
-                    key={member.id}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => onToggleMember(member.id)}
-                    title={`Bật/tắt hiển thị của ${member.name}`}
-                    className={`px-2 py-1 rounded-md text-xs font-medium transition-all flex items-center gap-1 shrink-0 focus-ring ${
-                      isSelected
-                        ? isRose
-                          ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                          : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                        : 'text-slate-400 hover:text-slate-200 border border-transparent'
-                    }`}
-                  >
-                    <span>{member.avatar}</span>
-                    <span className="max-w-[60px] truncate">{member.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {familyMembers.length < 5 && (
-            <button
-              type="button"
-              onClick={onOpenAccountModal}
-              title={
-                accountMode === 'solo'
-                  ? 'Lập Gia Đình / Thêm Người Yêu · Vợ'
-                  : `Thêm thành viên gia đình (${familyMembers.length}/5)`
-              }
-              aria-label={
-                accountMode === 'solo'
-                  ? 'Lập Gia Đình hoặc thêm Người Yêu'
-                  : 'Thêm thành viên gia đình'
-              }
-              className="p-1 rounded-md text-slate-400 hover:text-amber-300 hover:bg-slate-800/80 transition-colors focus-ring"
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-
-        {/* Nút Thông báo Chào Ngày Mới */}
         <button
           type="button"
           onClick={onOpenReminder}
-          title="Mở Thông báo hàng ngày (nhắc nhở & thời tiết)"
+          title="Mở Thông báo hàng ngày (nhắc việc & thời tiết)"
           aria-label="Mở Thông báo hàng ngày"
           className="relative p-2 rounded-lg bg-[#131722] hover:bg-[#191f2e] border border-slate-700/60 hover:border-amber-500/40 text-amber-300 transition-all focus-ring"
         >
-          <Bell className="w-4 h-4" />
+          <Bell className="w-4 h-4" strokeWidth={1.5} />
           {reminderCount > 0 && (
             <span className="num-tabular absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-[10px] font-bold text-white flex items-center justify-center shadow">
               {reminderCount > 9 ? '9+' : reminderCount}
@@ -349,7 +234,6 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
           )}
         </button>
 
-        {/* Popover Sao lưu Xuất / Nhập SQLite */}
         <div className="relative" ref={backupWrapRef}>
           <button
             type="button"
@@ -365,7 +249,7 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
                 : 'bg-[#131722] hover:bg-[#191f2e] border-slate-700/60 text-slate-300 hover:text-white'
             }`}
           >
-            <Database className="w-4 h-4" />
+            <Database className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
             <span className="hidden xl:inline">Sao lưu</span>
           </button>
 
@@ -373,24 +257,26 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
             <div className="absolute right-0 mt-2 w-64 rounded-xl bg-[#191f2e] border border-slate-700/80 shadow-2xl p-3 space-y-2 z-50 animate-palette-in">
               <div className="pb-1.5 border-b border-slate-700/60">
                 <p className="text-xs font-bold text-white">Dữ liệu cục bộ (SQLite)</p>
-                <p className="text-[11px] text-slate-400">Xuất bản sao lưu hoặc khôi phục từ tệp `.db`</p>
+                <p className="text-[11px] text-slate-400">
+                  Xuất bản sao lưu hoặc khôi phục từ tệp `.db`
+                </p>
               </div>
               <button
                 type="button"
                 disabled={busyBackup}
                 onClick={() => void runDataBackup('export')}
-                className="w-full px-3 py-2 rounded-lg bg-slate-900/80 hover:bg-amber-500/15 border border-slate-700/60 hover:border-amber-500/40 text-xs font-medium text-slate-200 hover:text-amber-300 flex items-center gap-2 transition-colors disabled:opacity-50 focus-ring"
+                className="w-full px-3 py-2 rounded-lg bg-[#131722] hover:bg-amber-500/15 border border-slate-700/60 hover:border-amber-500/40 text-xs font-medium text-slate-200 hover:text-amber-300 flex items-center gap-2 transition-colors disabled:opacity-50 focus-ring"
               >
-                <Download className="w-3.5 h-3.5 text-amber-400" />
+                <Download className="w-4 h-4 text-amber-400" strokeWidth={1.5} aria-hidden="true" />
                 <span>Xuất tệp sao lưu (.db)</span>
               </button>
               <button
                 type="button"
                 disabled={busyBackup}
                 onClick={() => void runDataBackup('import')}
-                className="w-full px-3 py-2 rounded-lg bg-slate-900/80 hover:bg-sky-500/15 border border-slate-700/60 hover:border-sky-500/40 text-xs font-medium text-slate-200 hover:text-sky-300 flex items-center gap-2 transition-colors disabled:opacity-50 focus-ring"
+                className="w-full px-3 py-2 rounded-lg bg-[#131722] hover:bg-sky-500/15 border border-slate-700/60 hover:border-sky-500/40 text-xs font-medium text-slate-200 hover:text-sky-300 flex items-center gap-2 transition-colors disabled:opacity-50 focus-ring"
               >
-                <Upload className="w-3.5 h-3.5 text-sky-400" />
+                <Upload className="w-4 h-4 text-sky-400" strokeWidth={1.5} aria-hidden="true" />
                 <span>Nhập khôi phục từ (.db)</span>
               </button>
               {backupMsg && (

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Eye, EyeOff, Lock, Trash2, User } from 'lucide-react';
 import type { RememberedAccount } from '../../core/types';
 
-interface LoginFormPanelProps {
+export interface LoginFormPanelProps {
   rememberedList: RememberedAccount[];
   loginUsername: string;
   onLoginUsernameChange: (val: string) => void;
@@ -14,10 +14,10 @@ interface LoginFormPanelProps {
   onSelectRemembered: (acc: RememberedAccount) => void;
   onRemoveRemembered: (username: string, e: React.MouseEvent) => void;
   onSubmit: (e: React.FormEvent) => void;
-  onOpenRegisterPrompt: () => void;
+  onSwitchToRegister: () => void;
 }
 
-/** Form Đăng nhập & danh sách tài khoản đã ghi nhớ ("Nhớ tui") */
+/** Form Đăng nhập & danh sách tài khoản cá nhân đã ghi nhớ trên thiết bị */
 const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
   rememberedList,
   loginUsername,
@@ -30,7 +30,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
   onSelectRemembered,
   onRemoveRemembered,
   onSubmit,
-  onOpenRegisterPrompt,
+  onSwitchToRegister,
 }) => {
   const [showPassword, setShowPassword] = useState(false);
 
@@ -47,30 +47,33 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
                 loginUsername.trim().toLowerCase() === item.username.toLowerCase();
               return (
                 <div
-                  key={item.username}
+                  key={item.accountId || item.username}
                   onClick={() => onSelectRemembered(item)}
                   className={`cursor-pointer p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all ${
                     isSelected
                       ? 'bg-amber-500/15 border-amber-400/50 text-amber-200'
-                      : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 text-slate-300'
+                      : 'bg-[#131722] border-slate-800 hover:border-slate-700 text-slate-300'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="text-xl shrink-0">{item.avatar || '🐉'}</span>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold truncate">
-                        {item.displayName} ({item.username})
+                      <p className="text-xs font-bold truncate leading-normal py-[0.08em]">
+                        {item.displayName || item.username}
                       </p>
-                      <p className="text-[10px] text-slate-400 truncate">{item.familyName}</p>
+                      <p className="text-[10px] text-slate-400 truncate leading-normal py-[0.08em]">
+                        @{item.username}
+                      </p>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={(e) => onRemoveRemembered(item.username, e)}
                     title="Quên tài khoản này"
-                    className="p-1 rounded-md text-slate-500 hover:text-red-400 transition-colors"
+                    aria-label={`Quên tài khoản ${item.username}`}
+                    className="p-1.5 rounded-md text-slate-500 hover:text-red-400 transition-colors focus-ring shrink-0"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4" strokeWidth={1.5} />
                   </button>
                 </div>
               );
@@ -82,12 +85,16 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
       <div>
         <label className="block text-xs font-medium text-slate-300 mb-1.5">Tên đăng nhập</label>
         <div className="relative">
-          <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <User
+            className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
           <input
             type="text"
             value={loginUsername}
             onChange={(e) => onLoginUsernameChange(e.target.value)}
-            placeholder="Nhập tên tài khoản (VD: Four hoặc Nyra)"
+            placeholder="Nhập tên đăng nhập của bạn"
             className="input-field pl-10 text-sm"
             autoFocus
             required
@@ -98,7 +105,11 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
       <div>
         <label className="block text-xs font-medium text-slate-300 mb-1.5">Mật khẩu</label>
         <div className="relative">
-          <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Lock
+            className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
           <input
             type={showPassword ? 'text' : 'password'}
             value={loginPassword}
@@ -110,10 +121,15 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
           <button
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-amber-300"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-amber-300 transition-colors focus-ring rounded"
             title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+            aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
           >
-            {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            {showPassword ? (
+              <EyeOff className="w-4 h-4" strokeWidth={1.5} />
+            ) : (
+              <Eye className="w-4 h-4" strokeWidth={1.5} />
+            )}
           </button>
         </div>
       </div>
@@ -127,7 +143,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
             className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-amber-500 focus:ring-amber-500/40"
           />
           <span className="text-xs font-medium text-amber-300">
-            Nhớ tui (Lưu tài khoản &amp; tự động đăng nhập lần sau)
+            Ghi nhớ đăng nhập (Tự động vào lại lần sau)
           </span>
         </label>
       </div>
@@ -135,7 +151,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
       <button
         type="submit"
         disabled={busy}
-        className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/15 transition-all disabled:opacity-50"
+        className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/15 transition-all disabled:opacity-50 focus-ring"
       >
         {busy ? 'Đang xác thực...' : 'Vào Lưu Nhật Các'}
       </button>
@@ -144,7 +160,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
         Chưa có tài khoản?{' '}
         <button
           type="button"
-          onClick={onOpenRegisterPrompt}
+          onClick={onSwitchToRegister}
           className="text-amber-300 hover:text-amber-200 font-semibold underline"
         >
           Đăng ký ngay

@@ -1,34 +1,30 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import type {
   TabId,
   CalendarSubView,
   ChartSubView,
-  AccountSpaceMode,
-  PersonId,
   AuthSession,
-  FamilyMember,
+  PersonProfile,
+  ProfileRequirementLevel,
 } from './core/types';
-import { ALL_PEOPLE, togglePerson } from './core/people';
-import { resolveAccountSpaceMode, hasCompleteBirthProfile } from './core/auth';
+import { hasFullNatalProfile, meetsProfileRequirement } from './core/auth';
 import { getUpcomingHolidays, type UpcomingHoliday } from './core/calendar_engine';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
 import {
+  accountScopedKey,
   initDatabase,
   isTauriRuntime,
   getUpcomingAnniversaries,
   getUpcomingSpecialEvents,
   getCurrentAuthSession,
+  getCurrentPersonalProfile,
   logoutAuthSession,
   type UpcomingSpecialEvent,
 } from './data/db';
 import {
-  DEFAULT_PROFILES,
-  getFamilyMembers,
-  getSelectedMemberIds,
-  toggleFamilyMemberSelection,
-  deriveLegacyPeopleSelection,
+  getActiveProfile,
   subscribeProfileStore,
 } from './data/profile_store';
 import { checkForAppUpdate, openUpdateDownload, type UpdateCheckResult } from './core/updater';
@@ -41,46 +37,47 @@ import BirthProfileRequiredModal from './components/BirthProfileRequiredModal';
 import CalendarHubView from './views/CalendarHubView';
 import DestinyHubView from './views/DestinyHubView';
 
-async function notifyAnniversaries(): Promise<void> {
+async function notifyUpcomingEventsOnce(accountId?: string): Promise<void> {
   if (!isTauriRuntime()) return;
   try {
     let granted = await isPermissionGranted();
     if (!granted) granted = (await requestPermission()) === 'granted';
     if (!granted) return;
-    for (const { date, event } of await getUpcomingAnniversaries(7)) {
-      const key = `lnc4tl:notif:${date}:${event.id}`;
+    for (const { date, event } of await getUpcomingAnniversaries(7, accountId)) {
+      const key = accountScopedKey(`notif:${date}:${event.id}`);
       if (localStorage.getItem(key)) continue;
       const [y, m, d] = date.split('-');
-      sendNotification({ title: 'Ngày kỷ niệm sắp tới', body: `${d}/${m}/${y}: ${event.title}` });
+      sendNotification({ title: 'Sự kiện sắp tới', body: `${d}/${m}/${y}: ${event.title}` });
       localStorage.setItem(key, '1');
     }
   } catch (err) {
-    console.error('Anniversary notification failed:', err);
+    console.error('Event notification failed:', err);
   }
 }
 
 const App: React.FC = () => {
-  // Mặc định mở Lịch Trạch Cát (Tổng quan tháng) -> bấm đúp ngày vào Trạch Nhật chi tiết
+  // Mặc định mở Lịch Tử Vi AI (Tổng quan tháng)
   const [activeTab, setActiveTab] = useState<TabId>('calendar');
   const [calendarSubView, setCalendarSubView] = useState<CalendarSubView>('month');
   const [chartSubView, setChartSubView] = useState<ChartSubView>('natal');
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
-  // Mặc định luôn mở lên ở trạng thái chọn cả T và L
-  const [selectedPeople, setSelectedPeople] = useState<PersonId[]>(ALL_PEOPLE);
-  const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>(() => getFamilyMembers());
-  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>(() => getSelectedMemberIds());
-  const [profileRevision, setProfileRevision] = useState(0);
+
+  // Đồng bộ hồ sơ cá nhân 1–1 từ ProfileStore
+  const [activeProfile, setActiveProfile] = useState<PersonProfile | null>(() =>
+    getActiveProfile()
+  );
 
   const [dbReady, setDbReady] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
   const [authSession, setAuthSession] = useState<AuthSession | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [loginRegisterPrompt, setLoginRegisterPrompt] = useState(false);
-  const [birthProfileGate, setBirthProfileGate] = useState<{
+  const [profileGate, setProfileGate] = useState<{
     featureName: string;
-    targetMember: FamilyMember | null;
+    level: ProfileRequirementLevel;
     onReady?: () => void;
   } | null>(null);
+
   // Trạng thái thu gọn Sidebar (lưu localStorage)
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
@@ -90,7 +87,7 @@ const App: React.FC = () => {
     }
   });
 
-  // Pop-up Chào Ngày Mới (3/4 màn hình) mở ngay khi đăng nhập vào phần mềm
+  // Pop-up Chào Ngày Mới mở ngay khi đăng nhập vào phần mềm
   const [reminderOpen, setReminderOpen] = useState(false);
   const [upcomingSpecialEvents, setUpcomingSpecialEvents] = useState<UpcomingSpecialEvent[]>([]);
   const [upcomingHolidays, setUpcomingHolidays] = useState<UpcomingHoliday[]>([]);
@@ -98,10 +95,7 @@ const App: React.FC = () => {
 
   useEffect(() => {
     return subscribeProfileStore(() => {
-      setFamilyMembers([...getFamilyMembers()]);
-      setSelectedMemberIds([...getSelectedMemberIds()]);
-      setSelectedPeople(deriveLegacyPeopleSelection());
-      setProfileRevision((r) => r + 1);
+      setActiveProfile(getActiveProfile());
     });
   }, []);
 
@@ -117,39 +111,25 @@ const App: React.FC = () => {
     });
   }, []);
 
-  const accountMode: AccountSpaceMode = useMemo(
-    () => resolveAccountSpaceMode(familyMembers, DEFAULT_PROFILES.L.solarBirthDate),
-    [familyMembers]
-  );
-  const isSoloAccount = accountMode === 'solo';
-
-  const currentMember = useMemo(
-    () =>
-      familyMembers.find((m) => m.id === authSession?.memberId) ||
-      familyMembers[0] ||
-      null,
-    [familyMembers, authSession?.memberId]
-  );
-  const hasBirthProfile = hasCompleteBirthProfile(currentMember);
-
-  // Bảo đảm tài khoản cá nhân (solo) luôn giữ selectedPeople = ['T']
-  useEffect(() => {
-    if (isSoloAccount && (selectedPeople.length !== 1 || selectedPeople[0] !== 'T')) {
-      setSelectedPeople(['T']);
-    }
-  }, [isSoloAccount, selectedPeople]);
-
-  const ensureBirthProfile = useCallback(
-    (featureName: string, onReady: () => void, customMember?: FamilyMember) => {
-      const target = customMember || currentMember;
-      if (hasCompleteBirthProfile(target)) {
+  // Cổng kiểm tra hồ sơ 2 mức: 'birth_date' (Trạch Nhật) và 'full_chart' (Tinh Bàn / Nhật Vận / Đại Sư AI)
+  const ensureProfile = useCallback(
+    (featureName: string, level: ProfileRequirementLevel, onReady: () => void) => {
+      const current = getActiveProfile() ?? activeProfile;
+      if (meetsProfileRequirement(current, level)) {
         onReady();
         return;
       }
-      setBirthProfileGate({ featureName, targetMember: target, onReady });
+      setProfileGate({ featureName, level, onReady });
     },
-    [currentMember]
+    [activeProfile]
   );
+
+  // Nếu đang ở tab Tinh Bàn mà hồ sơ không còn đủ giờ sinh thì quay về Lịch
+  useEffect(() => {
+    if (activeTab === 'chart' && !hasFullNatalProfile(activeProfile)) {
+      setActiveTab('calendar');
+    }
+  }, [activeTab, activeProfile]);
 
   const handleTabChange = useCallback(
     (tab: TabId) => {
@@ -157,7 +137,7 @@ const App: React.FC = () => {
         if (activeTab === 'chart') {
           return;
         }
-        ensureBirthProfile('Tinh Bàn', () => setActiveTab('chart'));
+        ensureProfile('Tinh Bàn 12 Cung', 'full_chart', () => setActiveTab('chart'));
         return;
       }
       if (tab === activeTab) {
@@ -166,7 +146,7 @@ const App: React.FC = () => {
       }
       setActiveTab(tab);
     },
-    [activeTab, calendarSubView, ensureBirthProfile]
+    [activeTab, calendarSubView, ensureProfile]
   );
 
   // Phím tắt PC: Ctrl+B (Thu gọn Sidebar), Alt+1..2 (Chuyển Phân hệ)
@@ -199,22 +179,11 @@ const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [authSession, toggleSidebar, handleTabChange]);
 
-  const handleTogglePerson = (person: PersonId) => {
-    const next = togglePerson(selectedPeople, person);
-    setSelectedPeople(next);
-  };
-
-  const handleToggleMember = (memberId: string) => {
-    const res = toggleFamilyMemberSelection(memberId);
-    setSelectedMemberIds([...res.memberIds]);
-    setSelectedPeople([...res.peopleSelection]);
-  };
-
-  const loadStartupReminders = useCallback(async () => {
+  const loadStartupReminders = useCallback(async (accountId?: string) => {
     const holidays = getUpcomingHolidays(new Date(), 7);
     let specialEvents: UpcomingSpecialEvent[] = [];
     try {
-      specialEvents = await getUpcomingSpecialEvents(7, new Date());
+      specialEvents = await getUpcomingSpecialEvents(7, new Date(), accountId);
     } catch (err) {
       console.error('Failed to load upcoming special events:', err);
     }
@@ -239,11 +208,10 @@ const App: React.FC = () => {
         const session = await getCurrentAuthSession();
         if (session) {
           setAuthSession(session);
-          setFamilyMembers([...getFamilyMembers()]);
-          setSelectedMemberIds([...getSelectedMemberIds()]);
-          setSelectedPeople(deriveLegacyPeopleSelection());
-          void notifyAnniversaries();
-          await loadStartupReminders();
+          const profile = getActiveProfile() || (await getCurrentPersonalProfile());
+          setActiveProfile(profile);
+          void notifyUpcomingEventsOnce(session.accountId);
+          await loadStartupReminders(session.accountId);
         }
         setDbReady(true);
       })
@@ -253,7 +221,8 @@ const App: React.FC = () => {
         const session = await getCurrentAuthSession().catch(() => null);
         if (session) {
           setAuthSession(session);
-          await loadStartupReminders();
+          setActiveProfile(getActiveProfile());
+          await loadStartupReminders(session.accountId);
         }
         setDbReady(true);
       });
@@ -261,21 +230,25 @@ const App: React.FC = () => {
 
   const handleAuthenticated = async (session: AuthSession) => {
     setLoginRegisterPrompt(false);
-    setBirthProfileGate(null);
+    setProfileGate(null);
+    setActiveTab('calendar');
+    setCalendarSubView('month');
     setAuthSession(session);
-    setFamilyMembers([...getFamilyMembers()]);
-    setSelectedMemberIds([...getSelectedMemberIds()]);
-    setSelectedPeople(deriveLegacyPeopleSelection());
-    void notifyAnniversaries();
-    await loadStartupReminders();
+    const profile = getActiveProfile() || (await getCurrentPersonalProfile());
+    setActiveProfile(profile);
+    void notifyUpcomingEventsOnce(session.accountId);
+    await loadStartupReminders(session.accountId);
   };
 
   const handleLogout = async () => {
     await logoutAuthSession();
     setAccountModalOpen(false);
     setReminderOpen(false);
-    setBirthProfileGate(null);
+    setProfileGate(null);
     setLoginRegisterPrompt(false);
+    setActiveTab('calendar');
+    setCalendarSubView('month');
+    setActiveProfile(null);
     setAuthSession(null);
   };
 
@@ -283,8 +256,11 @@ const App: React.FC = () => {
     await logoutAuthSession();
     setAccountModalOpen(false);
     setReminderOpen(false);
-    setBirthProfileGate(null);
+    setProfileGate(null);
     setLoginRegisterPrompt(true);
+    setActiveTab('calendar');
+    setCalendarSubView('month');
+    setActiveProfile(null);
     setAuthSession(null);
   };
 
@@ -299,7 +275,7 @@ const App: React.FC = () => {
   };
 
   const renderActiveView = () => {
-    const viewKey = `${authSession?.accountId || 'anon'}:${profileRevision}`;
+    const viewKey = authSession?.accountId || 'anon';
     switch (activeTab) {
       case 'calendar':
         return (
@@ -309,23 +285,21 @@ const App: React.FC = () => {
             onSubViewChange={setCalendarSubView}
             selectedDate={selectedDate}
             onDateChange={setSelectedDate}
-            selectedPeople={selectedPeople}
-            isSoloAccount={isSoloAccount}
-            hasBirthProfile={hasBirthProfile}
-            onRequireBirthProfile={ensureBirthProfile}
+            profile={activeProfile}
+            onRequireProfile={ensureProfile}
           />
         );
       case 'chart':
-        if (!authSession) return null;
-        return (
+        return activeProfile && hasFullNatalProfile(activeProfile) ? (
           <DestinyHubView
             key={viewKey}
             subView={chartSubView}
             onSubViewChange={setChartSubView}
-            selectedPeople={selectedPeople}
             selectedDate={selectedDate}
+            profile={activeProfile}
+            onRequireProfile={ensureProfile}
           />
-        );
+        ) : null;
       default:
         return null;
     }
@@ -333,7 +307,7 @@ const App: React.FC = () => {
 
   if (!dbReady) {
     return (
-      <div className="h-screen flex items-center justify-center bg-slate-950">
+      <div className="h-screen flex items-center justify-center bg-[#090b10]">
         <div className="text-center">
           <div className="animate-spin w-8 h-8 border-2 border-amber-400 border-t-transparent rounded-full mx-auto mb-4" />
           <p className="text-slate-400 text-sm">Đang khởi tạo...</p>
@@ -357,8 +331,7 @@ const App: React.FC = () => {
         activeTab={activeTab}
         onTabChange={handleTabChange}
         authSession={authSession}
-        accountMode={accountMode}
-        familyMembers={familyMembers}
+        profile={activeProfile}
         onOpenAccountModal={() => setAccountModalOpen(true)}
         collapsed={sidebarCollapsed}
         onToggleCollapse={toggleSidebar}
@@ -371,30 +344,23 @@ const App: React.FC = () => {
           onCalendarSubViewChange={setCalendarSubView}
           selectedDate={selectedDate}
           onDateChange={setSelectedDate}
-          selectedPeople={selectedPeople}
-          onTogglePerson={handleTogglePerson}
-          familyMembers={familyMembers}
-          accountMode={accountMode}
-          selectedMemberIds={selectedMemberIds}
-          onToggleMember={handleToggleMember}
           onOpenReminder={() => setReminderOpen(true)}
           reminderCount={upcomingSpecialEvents.length + upcomingHolidays.length}
-          onOpenAccountModal={() => setAccountModalOpen(true)}
         />
 
         <main className="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden">
           {/* Banner thông báo cập nhật phiên bản mới (Auto-Update) */}
           {updateAvailable && updateAvailable.hasUpdate && (
-            <div className="mx-5 mt-3 px-4 py-2.5 bg-gradient-to-r from-amber-950/80 via-[#131722] to-amber-950/70 border border-amber-500/50 rounded-xl text-xs flex flex-wrap items-center justify-between gap-3 shadow-lg animate-fade-in">
+            <div className="mx-5 mt-3 px-4 py-2.5 bg-[#131722] border border-amber-500/50 rounded-xl text-xs flex flex-wrap items-center justify-between gap-3 shadow-lg animate-fade-in">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="p-1.5 rounded-lg bg-amber-500/20 text-amber-400 shrink-0">
-                  <Sparkles className="w-4 h-4" />
+                  <Sparkles className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <p className="font-bold text-white tracking-wide truncate">
+                  <p className="font-bold text-white tracking-wide truncate leading-normal py-[0.08em]">
                     Đã có bản cập nhật mới v{updateAvailable.latestVersion}!
                   </p>
-                  <p className="text-[11px] text-amber-200/80 truncate">
+                  <p className="text-[11px] text-amber-200/80 truncate leading-normal py-[0.08em]">
                     {updateAvailable.changelog || 'Bổ sung tính năng mới & tối ưu trải nghiệm'}
                   </p>
                 </div>
@@ -404,17 +370,18 @@ const App: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => openUpdateDownload(updateAvailable.downloadUrl)}
-                  className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-md transition-all flex items-center gap-1.5"
+                  className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-md transition-all flex items-center gap-1.5 focus-ring"
                 >
                   <span>Cập Nhật Ngay</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setUpdateAvailable(null)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-white transition-colors"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-white transition-colors focus-ring"
                   title="Đóng thông báo"
+                  aria-label="Đóng thông báo cập nhật"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-4 h-4" strokeWidth={1.5} />
                 </button>
               </div>
             </div>
@@ -429,40 +396,42 @@ const App: React.FC = () => {
         </main>
       </div>
 
-      {/* Pop-up Chào Ngày Mới (3/4 màn hình) */}
+      {/* Pop-up Chào Ngày Mới */}
       <ReminderPopup
         isOpen={reminderOpen}
         onClose={() => setReminderOpen(false)}
         specialEvents={upcomingSpecialEvents}
         holidays={upcomingHolidays}
         onSelectDate={handleSelectReminderDate}
-        accountMode={accountMode}
-        selfName={currentMember?.name || authSession.displayName}
-        selfAvatar={currentMember?.avatar}
+        selfName={activeProfile?.name || authSession.displayName}
       />
 
-      {/* Modal Quản lý Tài khoản & Thành viên Gia đình (Tối đa 5 người) */}
+      {/* Modal Hồ sơ cá nhân & Cài đặt AI Gateway */}
       <AccountSwitchModal
         isOpen={accountModalOpen}
         onClose={() => setAccountModalOpen(false)}
         session={authSession}
-        accountMode={accountMode}
+        profile={activeProfile}
+        onProfileUpdated={(updatedProfile, updatedSession) => {
+          setActiveProfile(updatedProfile);
+          setAuthSession(updatedSession);
+        }}
         onLogout={() => void handleLogout()}
         onStartRegisterNewAccount={() => void handleStartRegisterNewAccount()}
-        onMembersChanged={(updated) => setFamilyMembers([...updated])}
       />
 
-      {/* Popup yêu cầu nhập Hồ sơ lá số trước khi dùng tính năng Tử Vi / Trạch Nhật */}
+      {/* Popup nhập/bổ sung Hồ sơ cá nhân trước khi mở các tính năng Tử Vi / Trạch Nhật */}
       <BirthProfileRequiredModal
-        isOpen={Boolean(birthProfileGate)}
-        featureName={birthProfileGate?.featureName || 'Tử Vi'}
-        targetMember={birthProfileGate?.targetMember || null}
-        familyId={authSession.familyId}
-        onClose={() => setBirthProfileGate(null)}
-        onSaved={(updated) => {
-          setFamilyMembers([...updated]);
-          const callback = birthProfileGate?.onReady;
-          setBirthProfileGate(null);
+        isOpen={Boolean(profileGate)}
+        featureName={profileGate?.featureName || 'Tử Vi'}
+        requirementLevel={profileGate?.level || 'full_chart'}
+        profile={activeProfile}
+        onClose={() => setProfileGate(null)}
+        onSaved={(updatedProfile, updatedSession) => {
+          setActiveProfile(updatedProfile);
+          setAuthSession(updatedSession);
+          const callback = profileGate?.onReady;
+          setProfileGate(null);
           callback?.();
         }}
       />

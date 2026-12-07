@@ -1,80 +1,108 @@
 import React, { useState, useEffect } from 'react';
-import { X, Sparkles, AlertCircle, CheckCircle2 } from 'lucide-react';
-import type { FamilyMember } from '../core/types';
-import { validateSolarBirthDate } from '../core/auth';
-import { upsertFamilyMemberInDb } from '../data/db';
+import { X, Sparkles, AlertCircle, CheckCircle2, Clock } from 'lucide-react';
+import type {
+  AuthSession,
+  PersonProfile,
+  ProfileRequirementLevel,
+} from '../core/types';
+import {
+  UNKNOWN_BIRTH_TIME_INDEX,
+  hasBirthDateProfile,
+  isValidBirthTimeIndex,
+  validateSolarBirthDate,
+} from '../core/auth';
+import { updatePersonalProfile } from '../data/db';
 import ModalShell from './shared/ModalShell';
+import AvatarPicker from './shared/AvatarPicker';
 import BirthProfileFields from './shared/BirthProfileFields';
 
-interface BirthProfileRequiredModalProps {
+export interface BirthProfileRequiredModalProps {
   isOpen: boolean;
   featureName: string;
-  targetMember: FamilyMember | null;
-  familyId: string;
+  requirementLevel: ProfileRequirementLevel;
+  profile: PersonProfile | null;
   onClose: () => void;
-  onSaved: (updatedMembers: FamilyMember[]) => void;
+  onSaved: (profile: PersonProfile, session: AuthSession) => void;
 }
 
 /**
- * Popup yêu cầu nhập Hồ sơ Lá Số (Ngày sinh Dương lịch, Giờ sinh Âm lịch, Giới tính)
- * khi tài khoản mới chưa nhập hồ sơ lá số muốn dùng các tính năng Tử Vi / Trạch Nhật.
+ * Popup nhập/bổ sung trực tiếp Hồ sơ cá nhân (Tên hiển thị, Avatar, Ngày sinh Dương lịch, Giới tính, Giờ sinh Âm lịch)
+ * với 2 cấp độ yêu cầu:
+ * - `'birth_date'` (Trạch Nhật): cho phép để `"Chưa rõ giờ sinh"` (`-1`).
+ * - `'full_chart'` (Tinh Bàn, Chi tiết Nhật Vận, Đại Sư Tử Vi AI): bắt buộc chọn khung giờ sinh `0..12`.
  */
 const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
   isOpen,
   featureName,
-  targetMember,
-  familyId,
+  requirementLevel,
+  profile,
   onClose,
   onSaved,
 }) => {
   const [name, setName] = useState('');
+  const [avatar, setAvatar] = useState('🐉');
   const [solarBirthDate, setSolarBirthDate] = useState('');
-  const [birthTimeIndex, setBirthTimeIndex] = useState<number>(6);
+  const [birthTimeIndex, setBirthTimeIndex] = useState<number>(UNKNOWN_BIRTH_TIME_INDEX);
   const [gender, setGender] = useState<'男' | '女'>('男');
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!isOpen || !targetMember) return;
-    setName(targetMember.name || '');
-    setSolarBirthDate(targetMember.solarBirthDate || '');
-    setBirthTimeIndex(
-      typeof targetMember.birthTimeIndex === 'number' ? targetMember.birthTimeIndex : 6
-    );
-    setGender(targetMember.gender === '女' ? '女' : '男');
-    setErrorMsg(null);
-  }, [isOpen, targetMember]);
+  // Ghi nhận trường hợp đã có ngày sinh trước đó nhưng để "Chưa rõ giờ sinh" rồi mở tính năng yêu cầu Lá Số đầy đủ
+  const onlyMissingBirthTime =
+    requirementLevel === 'full_chart' &&
+    hasBirthDateProfile(profile) &&
+    !isValidBirthTimeIndex(profile?.birthTimeIndex);
 
-  if (!isOpen || !targetMember) return null;
+  useEffect(() => {
+    if (!isOpen) return;
+    setName(profile?.name || '');
+    setAvatar(profile?.avatar || '🐉');
+    setSolarBirthDate(profile?.solarBirthDate || '');
+    setBirthTimeIndex(
+      isValidBirthTimeIndex(profile?.birthTimeIndex)
+        ? profile.birthTimeIndex
+        : UNKNOWN_BIRTH_TIME_INDEX
+    );
+    setGender(profile?.gender === '女' ? '女' : '男');
+    setErrorMsg(null);
+  }, [isOpen, profile, requirementLevel]);
+
+  if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+
     const cleanName = name.trim();
     if (!cleanName) {
-      setErrorMsg('Vui lòng nhập tên hiển thị.');
+      setErrorMsg('Vui lòng nhập Tên hiển thị.');
       return;
     }
-    if (!validateSolarBirthDate(solarBirthDate)) {
-      setErrorMsg('Ngày sinh Dương lịch không hợp lệ (định dạng chuẩn: dd/mm/yyyy, VD: 05/01/2000).');
+
+    const cleanBirth = solarBirthDate.trim();
+    if (!validateSolarBirthDate(cleanBirth)) {
+      setErrorMsg(
+        'Ngày sinh Dương lịch không hợp lệ (định dạng chuẩn: dd/mm/yyyy, VD: 15/08/1995).'
+      );
+      return;
+    }
+
+    if (requirementLevel === 'full_chart' && !isValidBirthTimeIndex(birthTimeIndex)) {
+      setErrorMsg(`Vui lòng chọn thêm Giờ sinh Âm lịch để lập lá số cho ${featureName}.`);
       return;
     }
 
     setBusy(true);
     try {
-      const updated = await upsertFamilyMemberInDb({
-        familyId,
-        memberId: targetMember.id,
+      const res = await updatePersonalProfile({
         name: cleanName,
         gender,
-        solarBirthDate,
+        solarBirthDate: cleanBirth,
         birthTimeIndex,
-        avatar: targetMember.avatar || '🐉',
-        role: targetMember.role,
-        slotKey: targetMember.slotKey === 'L' ? 'L' : 'T',
-        requireBirthDate: true,
+        avatar,
+        requireLevel: requirementLevel,
       });
-      onSaved(updated);
+      onSaved(res.profile, res.session);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
     } finally {
@@ -88,88 +116,137 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
       onClose={onClose}
       busy={busy}
       maxWidthClass="max-w-md"
-      panelClassName="rounded-2xl bg-slate-900 border border-amber-500/40 shadow-2xl overflow-hidden animate-palette-in"
+      panelClassName="rounded-2xl bg-[#191f2e] border border-amber-500/40 shadow-2xl overflow-hidden animate-palette-in"
     >
-        <div className="px-5 py-4 bg-gradient-to-r from-amber-950/55 via-slate-900 to-rose-950/35 border-b border-slate-800 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-300 shrink-0">
-              <Sparkles className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="text-sm font-bold text-white truncate">
-                Nhập Hồ Sơ Lá Số Để Dùng {featureName}
-              </h3>
-              <p className="text-[11px] text-slate-400 truncate">
-                {targetMember.avatar} Hồ sơ: {targetMember.name}
-              </p>
-            </div>
+      <div className="px-5 py-4 bg-[#131722] border-b border-slate-800 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-300 shrink-0">
+            <Sparkles className="w-5 h-5" strokeWidth={1.5} aria-hidden="true" />
           </div>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-            aria-label="Đóng"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold text-white truncate leading-normal py-[0.08em]">
+              {onlyMissingBirthTime
+                ? `Bổ Sung Giờ Sinh Cho ${featureName}`
+                : `Hoàn Thiện Hồ Sơ Cho ${featureName}`}
+            </h3>
+            <p className="text-[11px] text-slate-400 truncate leading-normal py-[0.08em]">
+              Lưu 1 lần duy nhất cho không gian cá nhân của bạn
+            </p>
+          </div>
         </div>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onClose}
+          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors focus-ring"
+          aria-label="Đóng"
+        >
+          <X className="w-4 h-4" strokeWidth={1.5} />
+        </button>
+      </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          <p className="text-xs text-slate-300 leading-relaxed bg-slate-950/70 border border-slate-800 rounded-xl px-3.5 py-2.5">
-            Tính năng <strong className="text-amber-300">{featureName}</strong> cần Ngày sinh Dương lịch, Giờ sinh Âm lịch và Giới tính để an sao Tử Vi chính xác.
+      <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        {onlyMissingBirthTime ? (
+          <div className="px-3.5 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs leading-relaxed flex items-start gap-2">
+            <Clock
+              className="w-4 h-4 text-amber-400 shrink-0 mt-0.5"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
+            <span>
+              Vui lòng chọn thêm Giờ sinh Âm lịch để lập lá số cho{' '}
+              <strong className="text-amber-300">{featureName}</strong>.
+            </span>
+          </div>
+        ) : (
+          <p className="text-xs text-slate-300 leading-relaxed bg-[#131722] border border-slate-800 rounded-xl px-3.5 py-2.5">
+            {requirementLevel === 'full_chart' ? (
+              <>
+                Tính năng <strong className="text-amber-300">{featureName}</strong> cần đầy đủ Ngày sinh Dương lịch, Giờ sinh Âm lịch và Giới tính để an sao Tử Vi chính xác.
+              </>
+            ) : (
+              <>
+                Nhập thông tin cá nhân để dùng{' '}
+                <strong className="text-amber-300">{featureName}</strong> phù hợp với tuổi mệnh của bạn.
+              </>
+            )}
           </p>
+        )}
 
-          {errorMsg && (
-            <div className="px-3 py-2 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 text-xs flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
+        {errorMsg && (
+          <div className="px-3 py-2 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
 
+        <div className="grid grid-cols-[1fr_auto] gap-2.5">
           <div>
-            <label className="block text-xs text-slate-300 mb-1">Tên hiển thị</label>
+            <label className="block text-xs text-slate-300 mb-1">Tên hiển thị *</label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Tên trên lá số"
+              placeholder="Tên trên Lá Số & Lịch"
               className="input-field text-sm"
               required
             />
           </div>
 
-          <BirthProfileFields
-            birthDate={solarBirthDate}
-            onBirthDateChange={setSolarBirthDate}
-            birthTimeIndex={birthTimeIndex}
-            onBirthTimeIndexChange={setBirthTimeIndex}
-            gender={gender}
-            onGenderChange={setGender}
-            requiredBirthDate
-            autoFocusBirthDate
-            layout="stacked"
-          />
-
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={onClose}
-              className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors focus-ring"
-            >
-              Để sau
-            </button>
-            <button
-              type="submit"
-              disabled={busy}
-              className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 transition-all disabled:opacity-50 focus-ring"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>{busy ? 'Đang lưu...' : 'Lưu Hồ Sơ Lá Số & Tiếp Tục'}</span>
-            </button>
+          <div>
+            <label className="block text-xs text-slate-300 mb-1">Biểu tượng</label>
+            <AvatarPicker
+              value={avatar}
+              onChange={setAvatar}
+              className="input-field text-base w-16 text-center px-1 py-2"
+              title="Chọn biểu tượng đại diện"
+            />
           </div>
-        </form>
+        </div>
+
+        <BirthProfileFields
+          birthDate={solarBirthDate}
+          onBirthDateChange={setSolarBirthDate}
+          birthTimeIndex={birthTimeIndex}
+          onBirthTimeIndexChange={setBirthTimeIndex}
+          gender={gender}
+          onGenderChange={setGender}
+          requiredBirthDate
+          autoFocusBirthDate={!onlyMissingBirthTime}
+          birthDatePlaceholder="dd/mm/yyyy (VD: 15/08/1995)"
+          birthTimeLabel={
+            requirementLevel === 'full_chart' ? 'Giờ sinh Âm lịch *' : 'Giờ sinh Âm lịch'
+          }
+          allowUnknownBirthTime={requirementLevel === 'birth_date'}
+          unknownBirthTimeLabel="Chưa rõ giờ sinh"
+          layout="stacked"
+        />
+
+        {requirementLevel === 'birth_date' && (
+          <p className="text-[11px] text-slate-400 leading-relaxed">
+            Có thể chọn Chưa rõ giờ sinh cho Trạch Nhật; nhập giờ sinh sẽ mở khoá thêm Tinh Bàn 12 cung.
+          </p>
+        )}
+
+        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+            className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors focus-ring"
+          >
+            Để sau
+          </button>
+          <button
+            type="submit"
+            disabled={busy}
+            className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 transition-all disabled:opacity-50 focus-ring"
+          >
+            <CheckCircle2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+            <span>{busy ? 'Đang lưu...' : 'Lưu & Mở Tính Năng'}</span>
+          </button>
+        </div>
+      </form>
     </ModalShell>
   );
 };

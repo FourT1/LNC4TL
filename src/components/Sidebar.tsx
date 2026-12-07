@@ -3,25 +3,23 @@ import {
   Calendar,
   Compass,
   Sparkles,
-  Users,
+  Settings,
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react';
 import type {
   TabId,
   AuthSession,
-  FamilyMember,
-  AccountSpaceMode,
+  PersonProfile,
 } from '../core/types';
 import { CURRENT_APP_VERSION } from '../core/version';
 import { checkForAppUpdate, openUpdateDownload, type UpdateCheckResult } from '../core/updater';
 
-interface SidebarProps {
+export interface SidebarProps {
   activeTab: TabId;
   onTabChange: (tab: TabId) => void;
   authSession: AuthSession;
-  accountMode: AccountSpaceMode;
-  familyMembers: FamilyMember[];
+  profile: PersonProfile | null;
   onOpenAccountModal: () => void;
   collapsed: boolean;
   onToggleCollapse: () => void;
@@ -33,7 +31,7 @@ interface NavGroup {
     id: TabId;
     label: string;
     shortcut: string;
-    icon: React.FC<{ className?: string }>;
+    icon: React.ComponentType<{ className?: string; strokeWidth?: string | number }>;
   }[];
 }
 
@@ -52,16 +50,12 @@ const Sidebar: React.FC<SidebarProps> = ({
   activeTab,
   onTabChange,
   authSession,
-  accountMode,
-  familyMembers,
+  profile,
   onOpenAccountModal,
   collapsed,
   onToggleCollapse,
 }) => {
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
-
-  const activeMemberObj =
-    familyMembers.find((m) => m.id === authSession.memberId) || familyMembers[0];
 
   useEffect(() => {
     // Tự động kiểm tra cập nhật ngầm khi mở app
@@ -71,6 +65,9 @@ const Sidebar: React.FC<SidebarProps> = ({
       }
     });
   }, []);
+
+  const displayAvatar = profile?.avatar || authSession.avatar || '🐉';
+  const displayName = profile?.name || authSession.displayName || authSession.username;
 
   return (
     <aside
@@ -86,14 +83,12 @@ const Sidebar: React.FC<SidebarProps> = ({
       >
         {!collapsed && (
           <div className="min-w-0 pl-1">
-            <h1 className="text-sm font-bold text-amber-400 tracking-wide truncate flex items-center gap-1.5">
+            <h1 className="text-sm font-bold text-amber-400 tracking-wide truncate leading-normal py-[0.08em] flex items-center gap-1.5">
               <span className="text-amber-500/80 text-xs">✦</span>
               <span>Lưu Nhật Các</span>
             </h1>
-            <p className="text-[10px] text-slate-400 truncate">
-              {accountMode === 'solo'
-                ? 'Không gian cá nhân'
-                : authSession.familyName || 'Không gian gia đình'}
+            <p className="text-[10px] text-slate-400 truncate leading-normal py-[0.08em]">
+              Không gian cá nhân
             </p>
           </div>
         )}
@@ -104,7 +99,11 @@ const Sidebar: React.FC<SidebarProps> = ({
           aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
           className="p-1.5 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-slate-800/70 transition-colors focus-ring shrink-0"
         >
-          {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+          {collapsed ? (
+            <PanelLeftOpen className="w-4 h-4" strokeWidth={1.5} />
+          ) : (
+            <PanelLeftClose className="w-4 h-4" strokeWidth={1.5} />
+          )}
         </button>
       </div>
 
@@ -134,12 +133,17 @@ const Sidebar: React.FC<SidebarProps> = ({
                   }`}
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
-                    <Icon className={`w-4 h-4 flex-shrink-0 ${isActive ? 'text-amber-400' : ''}`} />
-                    {!collapsed && <span className="truncate">{label}</span>}
+                    <Icon
+                      className={`w-4 h-4 flex-shrink-0 ${isActive ? 'text-amber-400' : ''}`}
+                      strokeWidth={1.5}
+                    />
+                    {!collapsed && (
+                      <span className="truncate leading-normal py-[0.08em]">{label}</span>
+                    )}
                   </span>
                   {!collapsed && (
                     <span
-                      className={`text-[10px] font-mono ${
+                      className={`text-[10px] font-mono num-tabular ${
                         isActive ? 'text-amber-400/80' : 'text-slate-500'
                       }`}
                     >
@@ -153,36 +157,32 @@ const Sidebar: React.FC<SidebarProps> = ({
         ))}
       </nav>
 
-      {/* Chân Sidebar: Thẻ Tài Khoản/Gia Đình & Phiên bản */}
+      {/* Chân Sidebar: Thẻ Hồ Sơ Cá Nhân & Phiên bản */}
       <div className="p-2.5 border-t border-slate-800/80 space-y-2 shrink-0">
         <button
           type="button"
           onClick={onOpenAccountModal}
-          title={
-            accountMode === 'solo'
-              ? 'Quản lý Hồ sơ Cá nhân, Lập Gia Đình & Cài Đặt AI Gateway'
-              : 'Quản lý Tài khoản, Thành viên (tối đa 5) & Cài Đặt AI Gateway'
-          }
+          title="Quản lý Hồ sơ cá nhân, Mật khẩu & Cài đặt AI Gateway"
           className={`w-full ${
             collapsed ? 'p-2 justify-center' : 'px-2.5 py-2 justify-between'
           } rounded-xl bg-[#131722] hover:bg-[#191f2e] border border-slate-700/60 hover:border-amber-500/40 flex items-center gap-2 text-left transition-all focus-ring`}
         >
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-base shrink-0">{activeMemberObj?.avatar || '👤'}</span>
+            <span className="text-base shrink-0">{displayAvatar}</span>
             {!collapsed && (
               <div className="min-w-0">
-                <p className="text-xs font-bold text-slate-200 truncate">
-                  {authSession.displayName}
+                <p className="text-xs font-bold text-slate-200 truncate leading-normal py-[0.08em]">
+                  {displayName}
                 </p>
-                <p className="text-[10px] text-amber-400/85 truncate">
-                  {accountMode === 'solo'
-                    ? 'Tài khoản cá nhân • AI & Cài đặt'
-                    : `Gia đình (${familyMembers.length}/5) • AI & Cài đặt`}
+                <p className="text-[10px] text-amber-400/85 truncate leading-normal py-[0.08em]">
+                  Hồ sơ cá nhân • AI &amp; Cài đặt
                 </p>
               </div>
             )}
           </div>
-          {!collapsed && <Users className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
+          {!collapsed && (
+            <Settings className="w-4 h-4 text-slate-400 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+          )}
         </button>
 
         {!collapsed ? (
@@ -192,10 +192,10 @@ const Sidebar: React.FC<SidebarProps> = ({
               <button
                 type="button"
                 onClick={() => openUpdateDownload(updateInfo.downloadUrl)}
-                className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold hover:bg-amber-500/30 transition-all animate-pulse flex items-center gap-1"
+                className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold hover:bg-amber-500/30 transition-all animate-pulse flex items-center gap-1 num-tabular"
                 title={`Có bản mới v${updateInfo.latestVersion}: ${updateInfo.changelog}. Bấm để tải cập nhật!`}
               >
-                <Sparkles className="w-3 h-3 text-amber-400" />
+                <Sparkles className="w-3 h-3 text-amber-400" strokeWidth={1.5} aria-hidden="true" />
                 <span>v{updateInfo.latestVersion}</span>
               </button>
             ) : (
