@@ -368,7 +368,7 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
         <button
           type="button"
           onClick={onOpenReminder}
-          title="Mở Thông báo hàng ngày (nhắc nhở, tin sáng, giá vàng)"
+          title="Mở Thông báo hàng ngày (nhắc nhở & thời tiết)"
           aria-label="Mở Thông báo hàng ngày"
           className="relative p-2 rounded-lg bg-[#131722] hover:bg-[#191f2e] border border-slate-700/60 hover:border-amber-500/40 text-amber-300 transition-all focus-ring"
         >
