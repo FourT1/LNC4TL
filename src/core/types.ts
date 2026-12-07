@@ -406,18 +406,6 @@ export interface ExpenseSummaryResult {
   categories: CategoryStatItem[];
 }
 
-/** Cấu hình đồng bộ Cloud Drive (Phương án B: Google Drive / OneDrive / Dropbox) */
-export interface CloudSyncConfig {
-  /** Đường dẫn thư mục Cloud trên máy tính hoặc link URL Google Drive */
-  folderPath: string;
-  /** true nếu là link web (http/https), false nếu là đường dẫn thư mục máy tính */
-  isWebUrl?: boolean;
-  /** Máy này đại diện chính cho ai khi xuất file (hoặc xuất cả 2 file) */
-  lastSyncCycle: string;
-  /** Thời gian đồng bộ gần nhất (dd/mm/yyyy HH:mm) */
-  lastSyncTime: string;
-}
-
 /** Bản ghi nhật ký biến động Kho Vàng Dự Trữ Chung (Chung của T và L) */
 export interface GoldLogEntry {
   id: string;
