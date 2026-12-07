@@ -19,8 +19,11 @@ import {
   syncAuthBundleToSupabase,
   validateSolarBirthDate,
 } from '../../core/auth';
-import { isPlaceholderPartnerMember } from '../../core/synastry_engine';
-import { getDefaultFamilyMembers, setActiveFamilyMembers } from '../profile_store';
+import {
+  getDefaultFamilyMembers,
+  isPlaceholderPartnerMember,
+  setActiveFamilyMembers,
+} from '../profile_store';
 import {
   getActiveAuthSessionSync,
   getDb,

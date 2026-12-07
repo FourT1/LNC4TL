@@ -35,7 +35,6 @@ import {
 import { checkForAppUpdate, openUpdateDownload, type UpdateCheckResult } from './core/updater';
 import Sidebar from './components/Sidebar';
 import TopWorkspaceBar from './components/TopWorkspaceBar';
-import CommandPalette from './components/CommandPalette';
 import ReminderPopup from './components/ReminderPopup';
 import LoginScreen from './components/LoginScreen';
 import AccountSwitchModal from './components/AccountSwitchModal';
@@ -85,7 +84,7 @@ const App: React.FC = () => {
     targetMember: FamilyMember | null;
     onReady?: () => void;
   } | null>(null);
-  // Trạng thái thu gọn Sidebar (lưu localStorage) & Command Palette (Ctrl+K)
+  // Trạng thái thu gọn Sidebar (lưu localStorage)
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
       return localStorage.getItem('lnc4tl:sidebar_collapsed_v1') === '1';
@@ -93,7 +92,6 @@ const App: React.FC = () => {
       return false;
     }
   });
-  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
 
   // Pop-up Chào Ngày Mới (3/4 màn hình) mở ngay khi đăng nhập vào phần mềm
   const [reminderOpen, setReminderOpen] = useState(false);
@@ -156,18 +154,10 @@ const App: React.FC = () => {
     [currentMember]
   );
 
-  const requestMemberBirthProfile = useCallback(
-    (member: FamilyMember, featureName: string) => {
-      setBirthProfileGate({ featureName, targetMember: member });
-    },
-    []
-  );
-
   const handleTabChange = useCallback(
     (tab: TabId) => {
       if (tab === 'chart') {
         if (activeTab === 'chart') {
-          if (chartSubView !== 'natal') setChartSubView('natal');
           return;
         }
         ensureBirthProfile('Tinh Bàn', () => setActiveTab('chart'));
@@ -179,35 +169,10 @@ const App: React.FC = () => {
       }
       setActiveTab(tab);
     },
-    [activeTab, calendarSubView, chartSubView, ensureBirthProfile]
+    [activeTab, calendarSubView, ensureBirthProfile]
   );
 
-  const handleNavigateCalendar = useCallback(
-    (sub: CalendarSubView) => {
-      if (sub === 'daily') {
-        ensureBirthProfile('Trạch Nhật chi tiết', () => {
-          setActiveTab('calendar');
-          setCalendarSubView('daily');
-        });
-        return;
-      }
-      setActiveTab('calendar');
-      setCalendarSubView('month');
-    },
-    [ensureBirthProfile]
-  );
-
-  const handleNavigateChart = useCallback(
-    (sub: ChartSubView) => {
-      ensureBirthProfile(sub === 'synastry' ? 'Duyên Phận' : 'Tinh Bàn 12 Cung', () => {
-        setActiveTab('chart');
-        setChartSubView(sub);
-      });
-    },
-    [ensureBirthProfile]
-  );
-
-  // Phím tắt PC: Ctrl+K (Command Palette), Ctrl+B (Thu gọn Sidebar), Alt+1..4 (Chuyển Phân hệ)
+  // Phím tắt PC: Ctrl+B (Thu gọn Sidebar), Alt+1..4 (Chuyển Phân hệ)
   useEffect(() => {
     if (!authSession) return;
     const TAB_SHORTCUTS: Record<string, TabId> = {
@@ -217,11 +182,6 @@ const App: React.FC = () => {
       '4': 'gold',
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setCommandPaletteOpen((open) => !open);
-        return;
-      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
         e.preventDefault();
         toggleSidebar();
@@ -372,10 +332,6 @@ const App: React.FC = () => {
             onSubViewChange={setChartSubView}
             selectedPeople={selectedPeople}
             selectedDate={selectedDate}
-            authSession={authSession}
-            familyMembers={familyMembers}
-            onMembersChanged={(updated) => setFamilyMembers([...updated])}
-            onRequestMemberBirthProfile={requestMemberBirthProfile}
           />
         );
       case 'expense':
@@ -435,9 +391,7 @@ const App: React.FC = () => {
         <TopWorkspaceBar
           activeTab={activeTab}
           calendarSubView={calendarSubView}
-          chartSubView={chartSubView}
           onCalendarSubViewChange={setCalendarSubView}
-          onChartSubViewChange={setChartSubView}
           selectedDate={selectedDate}
           onDateChange={setSelectedDate}
           selectedPeople={selectedPeople}
@@ -446,7 +400,6 @@ const App: React.FC = () => {
           accountMode={accountMode}
           selectedMemberIds={selectedMemberIds}
           onToggleMember={handleToggleMember}
-          onOpenCommandPalette={() => setCommandPaletteOpen(true)}
           onOpenReminder={() => setReminderOpen(true)}
           reminderCount={upcomingSpecialEvents.length + upcomingHolidays.length}
           onOpenAccountModal={() => setAccountModalOpen(true)}
@@ -499,25 +452,6 @@ const App: React.FC = () => {
         </main>
       </div>
 
-      {/* Bảng lệnh nhanh (Ctrl+K) */}
-      <CommandPalette
-        isOpen={commandPaletteOpen}
-        onClose={() => setCommandPaletteOpen(false)}
-        onTabChange={handleTabChange}
-        onNavigateCalendar={handleNavigateCalendar}
-        onNavigateChart={handleNavigateChart}
-        selectedDate={selectedDate}
-        onDateChange={setSelectedDate}
-        familyMembers={familyMembers}
-        accountMode={accountMode}
-        onTogglePerson={handleTogglePerson}
-        onToggleMember={handleToggleMember}
-        onOpenReminder={() => setReminderOpen(true)}
-        onOpenAccountModal={() => setAccountModalOpen(true)}
-        sidebarCollapsed={sidebarCollapsed}
-        onToggleSidebar={toggleSidebar}
-      />
-
       {/* Pop-up Chào Ngày Mới (3/4 màn hình) */}
       <ReminderPopup
         isOpen={reminderOpen}
@@ -541,7 +475,7 @@ const App: React.FC = () => {
         onMembersChanged={(updated) => setFamilyMembers([...updated])}
       />
 
-      {/* Popup yêu cầu nhập Hồ sơ lá số trước khi dùng tính năng Tử Vi / Trạch Nhật / Duyên Phận */}
+      {/* Popup yêu cầu nhập Hồ sơ lá số trước khi dùng tính năng Tử Vi / Trạch Nhật */}
       <BirthProfileRequiredModal
         isOpen={Boolean(birthProfileGate)}
         featureName={birthProfileGate?.featureName || 'Tử Vi'}

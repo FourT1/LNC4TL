@@ -12,7 +12,7 @@ import {
   SUGGESTED_AVATARS,
   hasCompleteBirthProfile,
 } from '../../core/auth';
-import { isPlaceholderPartnerMember } from '../../core/synastry_engine';
+import { isPlaceholderPartnerMember } from '../../data/profile_store';
 import { deleteFamilyMemberFromDb, upsertFamilyMemberInDb } from '../../data/db';
 import AvatarPicker from '../shared/AvatarPicker';
 
@@ -149,7 +149,7 @@ const FamilyMembersSection: React.FC<FamilyMembersSectionProps> = ({
         <p className="text-xs text-slate-400">
           {accountMode === 'solo' ? (
             <>
-              Bạn đang ở <strong className="text-amber-300">Chế độ Cá nhân</strong>. Thêm Vợ / Chồng / Người yêu để mở không gian Gia đình và tự động đối chiếu Duyên Phận.
+              Bạn đang ở <strong className="text-amber-300">Chế độ Cá nhân</strong>. Thêm Vợ / Chồng / Người yêu để mở không gian Gia đình.
             </>
           ) : (
             <>

@@ -9,7 +9,7 @@ interface AvatarPickerProps {
   required?: boolean;
 }
 
-/** Bộ chọn biểu tượng đại diện (emoji) dùng chung cho Hồ sơ thành viên & Duyên Phận */
+/** Bộ chọn biểu tượng đại diện (emoji) dùng chung cho Hồ sơ thành viên */
 const AvatarPicker: React.FC<AvatarPickerProps> = ({
   value,
   onChange,

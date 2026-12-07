@@ -180,67 +180,6 @@ export interface DailyHoroscope {
 }
 
 // ---------------------------------------------------------------------------
-// Synastry (Đối chiếu cặp đôi)
-// ---------------------------------------------------------------------------
-
-export interface SynastryResult {
-  /** Tương hợp Ngũ hành mệnh */
-  wuxingCompatibility: {
-    elementT: string;
-    elementL: string;
-    relationship: string; // Tương sinh / Tương khắc / Bình hòa
-    score: number; // 0-100
-    description: string;
-  };
-  /** Tương tác cung Mệnh - Thê */
-  palaceInteraction: {
-    description: string;
-    highlights: string[];
-    score: number;
-  };
-  /** Phi tinh Tứ Hóa liên cung */
-  phiTinhAnalysis: {
-    description: string;
-    highlights: string[];
-    score: number;
-  };
-  /** Tổng điểm */
-  overallScore: number;
-  overallGrade: string; // e.g. "Thiên Tác Chi Hợp"
-  overallDescription: string;
-}
-
-/** Hồ sơ đầu vào của một người dùng cho bộ tính Duyên Phận */
-export interface SynastryPersonInput {
-  id: string;
-  name: string;
-  gender: '男' | '女';
-  /** Ngày sinh dương lịch dạng 'dd/mm/yyyy' */
-  solarBirthDate: string;
-  /** Chỉ số giờ sinh Âm lịch (0..12) */
-  birthTimeIndex: number;
-  avatar: string;
-}
-
-/** Đối tượng so sánh duyên phận đã lưu cục bộ theo tài khoản */
-export interface SavedSynastryTarget extends SynastryPersonInput {
-  savedAt: string;
-  lastScore?: number;
-  lastGrade?: string;
-}
-
-/** Ngữ cảnh Duyên Phận đã phân giải theo tài khoản và gia đình hiện tại */
-export interface FamilySynastryContext {
-  mode: 'family_couple' | 'custom_target';
-  selfMember: FamilyMember;
-  partnerMember: FamilyMember | null;
-  /** ID bản ghi placeholder 'Bạn Đời' cũ (nếu có) để ghi đè khi thêm bạn đời thật */
-  placeholderPartnerId?: string;
-  /** Chủ hộ chưa có bạn đời thật & gia đình còn chỗ -> cho phép lưu đối tượng làm bạn đời */
-  canPromoteToPartner: boolean;
-}
-
-// ---------------------------------------------------------------------------
 // Trạch Cát (Day Scoring)
 // ---------------------------------------------------------------------------
 
@@ -300,7 +239,7 @@ export interface JournalEntry {
 
 export type TabId = 'calendar' | 'chart' | 'expense' | 'gold';
 export type CalendarSubView = 'month' | 'daily';
-export type ChartSubView = 'natal' | 'synastry';
+export type ChartSubView = 'natal';
 
 export interface AppState {
   activeTab: TabId;
@@ -446,20 +385,6 @@ export interface GoldReserveSummary {
   buyCount: number;
   /** Số lần xuất bán */
   sellCount: number;
-}
-
-/** Kết quả góc nhìn tình duyên một phía khi chỉ chọn T hoặc L */
-export interface SinglePersonSynastryView {
-  personId: PersonId;
-  fiveElement: string;
-  element: string;
-  soul: string;
-  body: string;
-  phuThePalaceName: string;
-  phuTheGanZhi: string;
-  phuTheHighlights: string[];
-  mutagenHighlights: string[];
-  loveSummary: string[];
 }
 
 // ---------------------------------------------------------------------------

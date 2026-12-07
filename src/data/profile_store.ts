@@ -32,6 +32,20 @@ export const DEFAULT_PROFILES: ProfilesData = {
   },
 };
 
+/**
+ * Nhận diện bản ghi "Bạn Đời" giữ chỗ (placeholder) do luồng đăng ký cũ tự tạo
+ * khi người dùng bỏ qua nhập bạn đời. Gia đình gốc T & L luôn được xem là thật.
+ */
+export function isPlaceholderPartnerMember(member: FamilyMember): boolean {
+  if (member.familyId === DEFAULT_FAMILY_ID) return false;
+  if (member.role !== 'partner') return false;
+  const normName = (member.name || '').trim().toLowerCase();
+  return (
+    normName === 'bạn đời' &&
+    member.solarBirthDate === DEFAULT_PROFILES.L.solarBirthDate
+  );
+}
+
 /** Tạo 2 thành viên mặc định (T và L) cho gia đình gốc */
 export function getDefaultFamilyMembers(familyId: string = DEFAULT_FAMILY_ID): FamilyMember[] {
   return [
@@ -68,7 +82,7 @@ function notifyListeners(): void {
 
 /**
  * Cập nhật đồng bộ đối tượng `rawProfiles.T` và `rawProfiles.L` trong bộ nhớ
- * để toàn bộ các Engine (`tuvi_engine`, `synastry_engine`, `trach_cat_engine`,
+ * để toàn bộ các Engine (`tuvi_engine`, `trach_cat_engine`,
  * `trach_nhat_engine`, `expense_engine`) tự động nhận đúng hồ sơ của thành viên đang chọn.
  */
 function syncRawProfilesObject(): void {

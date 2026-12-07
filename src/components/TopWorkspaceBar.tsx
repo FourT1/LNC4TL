@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
-  Search,
   Bell,
   Database,
   Download,
@@ -13,7 +12,6 @@ import {
 import type {
   TabId,
   CalendarSubView,
-  ChartSubView,
   PersonId,
   FamilyMember,
   AccountSpaceMode,
@@ -25,9 +23,7 @@ import profiles from '../data/profiles.json';
 interface TopWorkspaceBarProps {
   activeTab: TabId;
   calendarSubView: CalendarSubView;
-  chartSubView: ChartSubView;
   onCalendarSubViewChange: (sub: CalendarSubView) => void;
-  onChartSubViewChange: (sub: ChartSubView) => void;
   selectedDate: Date;
   onDateChange: (date: Date) => void;
   selectedPeople: PersonId[];
@@ -36,7 +32,6 @@ interface TopWorkspaceBarProps {
   accountMode: AccountSpaceMode;
   selectedMemberIds: string[];
   onToggleMember: (memberId: string) => void;
-  onOpenCommandPalette: () => void;
   onOpenReminder: () => void;
   reminderCount: number;
   onOpenAccountModal: () => void;
@@ -58,9 +53,7 @@ const isSameCalendarDay = (a: Date, b: Date): boolean =>
 const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
   activeTab,
   calendarSubView,
-  chartSubView,
   onCalendarSubViewChange,
-  onChartSubViewChange,
   selectedDate,
   onDateChange,
   selectedPeople,
@@ -69,7 +62,6 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
   accountMode,
   selectedMemberIds,
   onToggleMember,
-  onOpenCommandPalette,
   onOpenReminder,
   reminderCount,
   onOpenAccountModal,
@@ -97,15 +89,6 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
       };
     }
     if (activeTab === 'chart') {
-      if (chartSubView === 'synastry') {
-        return {
-          parentLabel: 'Tinh Bàn',
-          onBackParent: () => onChartSubViewChange('natal'),
-          title: 'Duyên Phận',
-          subtitle: 'Đối chiếu tương hợp Ngũ hành, Mệnh – Thê & Phi Tinh',
-          showDateNav: false,
-        };
-      }
       return {
         title: 'Tinh Bàn',
         subtitle: 'An sao 12 cung & Đại Sư Tử Vi AI',
@@ -124,7 +107,7 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
       subtitle: 'Biểu đồ & bảng giá vàng cập nhật theo phiên',
       showDateNav: false,
     };
-  }, [activeTab, calendarSubView, chartSubView, onCalendarSubViewChange, onChartSubViewChange]);
+  }, [activeTab, calendarSubView, onCalendarSubViewChange]);
   const profileT = profiles.T;
   const profileL = profiles.L;
   const hasT = selectedPeople.includes('T');
@@ -260,20 +243,6 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
         )}
       </div>
 
-      {/* Cụm Giữa: Nút kích hoạt Command Palette Ctrl+K */}
-      <button
-        type="button"
-        onClick={onOpenCommandPalette}
-        title="Mở bảng lệnh nhanh (Ctrl+K)"
-        className="hidden md:flex items-center justify-between gap-4 w-56 lg:w-64 px-2.5 py-1.5 rounded-lg bg-[#131722] hover:bg-[#191f2e] border border-slate-700/60 hover:border-amber-500/40 text-xs text-slate-400 transition-all focus-ring"
-      >
-        <span className="flex items-center gap-2 truncate">
-          <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          <span className="truncate">Tìm lệnh, chuyển tab...</span>
-        </span>
-        <span className="kbd-chip shrink-0">Ctrl K</span>
-      </button>
-
       {/* Cụm Phải: Bộ lọc Thành viên + Thông báo + Popover Sao lưu */}
       <div className="flex items-center gap-2 shrink-0">
         {/* Segmented Pill lọc Thành viên Gia đình */}
@@ -392,17 +361,6 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
               {reminderCount > 9 ? '9+' : reminderCount}
             </span>
           )}
-        </button>
-
-        {/* Nút Command Palette bản gọn cho cửa sổ nhỏ (< md) */}
-        <button
-          type="button"
-          onClick={onOpenCommandPalette}
-          title="Tìm lệnh nhanh (Ctrl+K)"
-          aria-label="Tìm lệnh nhanh"
-          className="md:hidden p-2 rounded-lg bg-[#131722] hover:bg-[#191f2e] border border-slate-700/60 text-slate-300 transition-all focus-ring"
-        >
-          <Search className="w-4 h-4" />
         </button>
 
         {/* Popover Sao lưu Xuất / Nhập SQLite */}

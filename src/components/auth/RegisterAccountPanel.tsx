@@ -100,7 +100,7 @@ const RegisterAccountPanel: React.FC<RegisterAccountPanelProps> = ({
     <form onSubmit={onSubmit} className="space-y-3.5">
       {mode === 'solo' ? (
         <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-200">
-          Tạo tài khoản cá nhân dùng riêng cho bản thân (không gian riêng tư, có thể lập gia đình hoặc so sánh Duyên Phận bất kỳ lúc nào).
+          Tạo tài khoản cá nhân dùng riêng cho bản thân (không gian riêng tư, có thể lập gia đình bất kỳ lúc nào).
         </div>
       ) : (
         <>
@@ -247,7 +247,7 @@ const RegisterAccountPanel: React.FC<RegisterAccountPanelProps> = ({
             Hồ sơ lá số (Tuỳ chọn — có thể nhập sau)
           </p>
           <span className="text-[11px] text-slate-400">
-            Sẽ hỏi bổ sung khi bạn dùng Tử Vi / Trạch Nhật / Duyên Phận
+            Sẽ hỏi bổ sung khi bạn dùng Tử Vi / Trạch Nhật
           </span>
         </div>
 
