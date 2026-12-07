@@ -1,19 +1,14 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { hasFullNatalProfile, meetsProfileRequirement } from '../core/auth';
 import type {
   CalendarEvent,
-  CoupleDayScore,
   DayCategory,
+  DayScore,
   LunarDateInfo,
-  PersonId,
+  PersonProfile,
+  ProfileRequirementLevel,
 } from '../core/types';
-import {
-  defaultEntryPerson,
-  filterByPeople,
-  isBoth,
-  pickDayScore,
-  soloPerson,
-} from '../core/people';
 import {
   getLunarDateInfo,
   getUpcomingHolidays,
@@ -22,29 +17,28 @@ import {
 } from '../core/calendar_engine';
 import { formatIsoDate } from '../core/date_utils';
 import {
-  addEvent,
-  addJournal,
   deleteEvent,
   getEventsByMonth,
   getUpcomingSpecialEvents,
-  updateEvent,
   type UpcomingSpecialEvent,
 } from '../data/db';
+import { getActiveProfile } from '../data/profile_store';
 import JournalModal from '../components/JournalModal';
 import TrachNhatPanel from '../components/TrachNhatPanel';
 import { useMonthlyCalendarScores } from '../components/calendar/useMonthlyCalendarScores';
 import CalendarDayDetailSidebar from '../components/calendar/CalendarDayDetailSidebar';
-import profilesData from '../data/profiles.json';
 
-interface Tab3Props {
+export interface Tab3Props {
   selectedDate: Date;
   onDateSelect: (date: Date) => void;
   onOpenDailyDetail?: (date: Date) => void;
-  selectedPeople: PersonId[];
+  profile: PersonProfile | null;
+  onRequireProfile: (
+    featureName: string,
+    level: ProfileRequirementLevel,
+    onReady: () => void
+  ) => void;
   embedded?: boolean;
-  isSoloAccount?: boolean;
-  hasBirthProfile?: boolean;
-  onRequireBirthProfile?: (featureName: string, onReady: () => void) => void;
 }
 
 const dayOfWeekHeaders = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
@@ -91,7 +85,7 @@ interface DayCellData {
   lunarDay: number;
   lunarDayName: string;
   holidayName: string | null;
-  score: CoupleDayScore | null;
+  score: DayScore | null;
   isCurrentMonth: boolean;
   isToday: boolean;
 }
@@ -107,19 +101,17 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
   selectedDate,
   onDateSelect,
   onOpenDailyDetail,
-  selectedPeople,
+  profile,
+  onRequireProfile,
   embedded = false,
-  isSoloAccount = false,
-  hasBirthProfile = true,
-  onRequireBirthProfile,
 }) => {
   const [currentYear, setCurrentYear] = useState(selectedDate.getFullYear());
   const [currentMonth, setCurrentMonth] = useState(selectedDate.getMonth());
   const [selectedDay, setSelectedDay] = useState<Date>(selectedDate);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
-  const [upcomingSpecialRaw, setUpcomingSpecialRaw] = useState<UpcomingSpecialEvent[]>([]);
+  const [upcomingSpecialEvents, setUpcomingSpecialEvents] = useState<UpcomingSpecialEvent[]>([]);
   const [selectedDayDetail, setSelectedDayDetail] = useState<LunarDateInfo | null>(null);
-  const [selectedDayScore, setSelectedDayScore] = useState<CoupleDayScore | null>(null);
+  const [selectedDayScore, setSelectedDayScore] = useState<DayScore | null>(null);
   const [selectedDayEvents, setSelectedDayEvents] = useState<CalendarEvent[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<'journal' | 'event'>('event');
@@ -129,10 +121,12 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
   const [trachNhatOpen, setTrachNhatOpen] = useState(false);
 
   const today = useMemo(() => new Date(), []);
-  const both = !isSoloAccount && isBoth(selectedPeople);
-  const solo = isSoloAccount ? 'T' : soloPerson(selectedPeople);
 
-  const { dayScores, lunarDays, loading } = useMonthlyCalendarScores(currentYear, currentMonth);
+  const { dayScores, lunarDays, loading } = useMonthlyCalendarScores(
+    currentYear,
+    currentMonth,
+    profile
+  );
 
   useEffect(() => {
     setSelectedDay(selectedDate);
@@ -148,7 +142,7 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
           getUpcomingSpecialEvents(7, today),
         ]);
         setEvents(monthEvents);
-        setUpcomingSpecialRaw(upcoming);
+        setUpcomingSpecialEvents(upcoming);
       } catch (err) {
         console.error('[Tab3] Reload events error:', err);
       }
@@ -165,31 +159,18 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
       .then(([monthEvents, upcoming]) => {
         if (cancelled) return;
         setEvents(monthEvents);
-        setUpcomingSpecialRaw(upcoming);
+        setUpcomingSpecialEvents(upcoming);
       })
       .catch(() => {
         if (!cancelled) {
           setEvents([]);
-          setUpcomingSpecialRaw([]);
+          setUpcomingSpecialEvents([]);
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [currentYear, currentMonth, today]);
-
-  const visibleEvents = useMemo(
-    () => filterByPeople(events, selectedPeople),
-    [events, selectedPeople]
-  );
-
-  const upcomingSpecialEvents = useMemo(
-    () =>
-      upcomingSpecialRaw.filter(
-        (item) => filterByPeople([item.event], selectedPeople).length > 0
-      ),
-    [upcomingSpecialRaw, selectedPeople]
-  );
+  }, [currentYear, currentMonth, today, profile?.id]);
 
   const upcomingHolidays = useMemo<UpcomingHoliday[]>(
     () => getUpcomingHolidays(today, 7),
@@ -267,13 +248,31 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
       }
     }
     setSelectedDayScore(dayScores.get(key) ?? null);
-    setSelectedDayEvents(visibleEvents.filter((e) => matchDay(e, key)));
-  }, [selectedDay, lunarDays, dayScores, visibleEvents]);
+    setSelectedDayEvents(events.filter((e) => matchDay(e, key)));
+  }, [selectedDay, lunarDays, dayScores, events]);
 
   const handleDayClick = (cell: DayCellData) => {
     setSelectedDay(cell.date);
     onDateSelect(cell.date);
   };
+
+  /** Kiểm tra hồ sơ đầy đủ (ngày & giờ sinh) trước khi mở Chi tiết Nhật Vận */
+  const handleRequestDailyDetail = useCallback(
+    (date: Date) => {
+      setSelectedDay(date);
+      onDateSelect(date);
+      if (!onOpenDailyDetail) return;
+      const latestProfile = getActiveProfile() ?? profile;
+      if (meetsProfileRequirement(latestProfile, 'full_chart')) {
+        onOpenDailyDetail(date);
+        return;
+      }
+      onRequireProfile('Chi tiết Nhật Vận', 'full_chart', () => {
+        onOpenDailyDetail(date);
+      });
+    },
+    [onDateSelect, onOpenDailyDetail, onRequireProfile, profile]
+  );
 
   const jumpToDateStr = (dateStr: string) => {
     const [y, m, d] = dateStr.split('-').map(Number);
@@ -301,7 +300,7 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
 
   const dayHasEvents = (date: Date): boolean => {
     const key = formatIsoDate(date);
-    return visibleEvents.some((e) => matchDay(e, key));
+    return events.some((e) => matchDay(e, key));
   };
 
   const isSelectedDay = (d: Date): boolean =>
@@ -342,28 +341,10 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
     }
   };
 
-  const handleModalSave = async (data: any) => {
-    const isEditing = modalMode === 'event' && editingEvent?.id !== undefined;
-    const targetDateStr: string = data.solarDate || formatIsoDate(modalDate);
+  const handleModalSaved = async (savedSolarDate: string) => {
+    const targetDateStr = savedSolarDate || formatIsoDate(modalDate);
     const [y, m, d] = targetDateStr.split('-').map(Number);
     const targetDate = y && m && d ? new Date(y, m - 1, d) : modalDate;
-
-    try {
-      if (isEditing && editingEvent) {
-        await updateEvent({
-          ...data,
-          id: editingEvent.id,
-          solarDate: targetDateStr,
-        });
-      } else if (modalMode === 'event') {
-        await addEvent(data);
-      } else {
-        await addJournal(data);
-      }
-    } catch (err) {
-      console.error('[Tab3] Save error:', err);
-      throw err;
-    }
 
     setEditingEvent(undefined);
 
@@ -396,15 +377,14 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
     openModal('event', date, title ?? '');
   };
 
-  const activeSelectedScore = selectedDayScore
-    ? pickDayScore(selectedDayScore, selectedPeople)
-    : null;
-  const scoreLabel = both
-    ? 'Điểm cặp đôi'
-    : `Điểm của ${solo === 'T' ? profilesData.T.name : profilesData.L.name}`;
-  const headerTitle = both
-    ? 'Lịch & Trạch Cát Đôi'
-    : `Lịch & Trạch Cát — ${solo === 'T' ? profilesData.T.name : profilesData.L.name}`;
+  const isPersonalized = hasFullNatalProfile(profile);
+  const scoreLabel =
+    isPersonalized && profile?.name
+      ? `Điểm Trạch Cát của ${profile.name}`
+      : 'Điểm thiên khí chung';
+  const headerTitle = profile?.name
+    ? `Lịch & Trạch Cát — ${profile.name}`
+    : 'Lịch & Trạch Cát Cá Nhân';
 
   return (
     <div
@@ -421,20 +401,16 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
             type="button"
             onClick={() => openModal('event', selectedDay)}
             className="btn-rose-gold flex items-center gap-1.5 focus-ring"
-            title="Thêm sự kiện đặc biệt cho ngày đang chọn"
+            title="Thêm sự kiện cá nhân cho ngày đang chọn"
           >
             <CalendarPlus className="w-4 h-4 text-amber-300" />
             Thêm sự kiện
           </button>
           <button
             type="button"
-            onClick={() => {
-              if (!hasBirthProfile && onRequireBirthProfile) {
-                onRequireBirthProfile('Tìm Ngày Đẹp', () => setTrachNhatOpen(true));
-              } else {
-                setTrachNhatOpen(true);
-              }
-            }}
+            onClick={() =>
+              onRequireProfile('Tìm Ngày Đẹp', 'birth_date', () => setTrachNhatOpen(true))
+            }
             className="btn-primary flex items-center gap-1.5 focus-ring"
             title="Tìm ngày đẹp theo việc cần làm"
           >
@@ -449,7 +425,7 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
         <div className="xl:col-span-2 min-w-0">
           <div className="card mb-4">
             <div className="flex items-center justify-between">
-              <button onClick={() => goMonth(-1)} className="btn-secondary p-2">
+              <button type="button" onClick={() => goMonth(-1)} className="btn-secondary p-2">
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <div className="text-center">
@@ -462,7 +438,7 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
                   </p>
                 )}
               </div>
-              <button onClick={() => goMonth(1)} className="btn-secondary p-2">
+              <button type="button" onClick={() => goMonth(1)} className="btn-secondary p-2">
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
@@ -488,9 +464,7 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
 
                 <div className="grid grid-cols-[repeat(7,minmax(0,1fr))] gap-1.5">
                   {calendarDays.map((cell, idx) => {
-                    const cellScore = cell.score
-                      ? pickDayScore(cell.score, selectedPeople)
-                      : null;
+                    const cellScore = cell.score;
                     const selected = isSelectedDay(cell.date);
                     const hasEvents = dayHasEvents(cell.date);
                     const isHoliday = !!cell.holidayName;
@@ -509,13 +483,10 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
                         key={idx}
                         type="button"
                         onClick={() => handleDayClick(cell)}
-                        onDoubleClick={() => {
-                          handleDayClick(cell);
-                          onOpenDailyDetail?.(cell.date);
-                        }}
+                        onDoubleClick={() => handleRequestDailyDetail(cell.date)}
                         title={
                           onOpenDailyDetail
-                            ? 'Bấm để xem nhanh • Bấm đúp để mở Trạch Nhật chi tiết'
+                            ? 'Bấm để xem nhanh • Bấm đúp để mở Chi tiết Nhật Vận'
                             : undefined
                         }
                         className={`relative min-w-0 p-1.5 rounded-lg border text-center leading-normal transition-all duration-150 min-h-[66px] focus-ring
@@ -554,7 +525,7 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
                   <div className="flex items-center gap-2">
                     <div className="w-3.5 h-3.5 rounded bg-gradient-to-br from-rose-400 via-amber-300 to-rose-500 border border-amber-300 shadow-sm" />
                     <span className="text-sm font-medium text-rose-200">
-                      💖 Sự kiện đặc biệt (Hồng Golden)
+                      💖 Sự kiện cá nhân (Hồng Golden)
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -581,12 +552,12 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
           selectedDay={selectedDay}
           selectedDayDetail={selectedDayDetail}
           selectedDayHoliday={selectedDayHoliday}
-          activeSelectedScore={activeSelectedScore}
+          dayScore={selectedDayScore}
           scoreLabel={scoreLabel}
           selectedDayEvents={selectedDayEvents}
           upcomingSpecialEvents={upcomingSpecialEvents}
           upcomingHolidays={upcomingHolidays}
-          onOpenDailyDetail={onOpenDailyDetail}
+          onOpenDailyDetail={onOpenDailyDetail ? handleRequestDailyDetail : undefined}
           onOpenModal={(mode) => openModal(mode)}
           onEditEvent={handleEditEvent}
           onDeleteEvent={handleDeleteEvent}
@@ -603,16 +574,14 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
         mode={modalMode}
         date={formatIsoDate(modalDate)}
         initialTitle={modalInitialTitle}
-        defaultPersonId={isSoloAccount ? 'T' : defaultEntryPerson(selectedPeople)}
-        isSoloAccount={isSoloAccount}
         existingEntry={editingEvent}
-        onSave={handleModalSave}
+        onSaved={handleModalSaved}
       />
 
       {trachNhatOpen && (
         <TrachNhatPanel
           selectedDate={selectedDay}
-          selectedPeople={selectedPeople}
+          userProfile={profile}
           onClose={() => setTrachNhatOpen(false)}
           onDateSelect={handleTrachNhatPick}
           onAddEvent={handleTrachNhatAddEvent}

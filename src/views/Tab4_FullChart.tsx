@@ -1,22 +1,30 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { X, Sparkles } from 'lucide-react';
+import { X, Sparkles, BookOpen, ChevronDown, ChevronUp } from 'lucide-react';
+import { hasFullNatalProfile } from '../core/auth';
 import type {
-  PersonId,
   NatalChart,
   DailyHoroscope,
   StarData,
   PersonProfile,
+  ProfileRequirementLevel,
 } from '../core/types';
 import { getNatalChart, getDailyHoroscope } from '../core/tuvi_engine';
 import { formatIsoDate } from '../core/date_utils';
+import { getNatalAiReadingFromDb } from '../data/db';
+import type { NatalAiReadingPayload } from '../data/natal_ai_readings';
+import { getProfileFingerprint } from '../data/profile_store';
 import PalaceCard from '../components/PalaceCard';
 import MasterTuViChatModal from '../components/MasterTuViChatModal';
-import profiles from '../data/profiles.json';
 import rules from '../data/rules_dictionary.json';
 
-interface Tab4Props {
-  selectedPeople: PersonId[];
+export interface Tab4Props {
+  profile: PersonProfile;
   selectedDate: Date;
+  onRequireProfile?: (
+    featureName: string,
+    level: ProfileRequirementLevel,
+    onReady: () => void
+  ) => void;
   embedded?: boolean;
 }
 
@@ -45,39 +53,65 @@ const palaceGridPositions: { row: number; col: number }[] = [
 
 type OverlayMode = 'natal' | 'daily';
 
-// Get star description from rules
+/** Tra cứu mô tả ngắn của sao từ từ điển Tử Vi */
 const getStarDesc = (name: string): string | null => {
-  const starDescs = (rules as any).starDescriptions;
+  const starDescs = rules.starDescriptions as Record<string, { shortDesc?: string }>;
   if (starDescs && starDescs[name]) {
-    return starDescs[name].shortDesc;
+    return starDescs[name].shortDesc ?? null;
   }
   return null;
 };
 
-interface SingleChartSectionProps {
-  person: PersonId;
-  overlayMode: OverlayMode;
-  overlayDate: Date;
-  selectedDate: Date;
-}
-
-/** Một lá số hoàn chỉnh (thanh thông tin + nút Luận lá số ở giữa + lưới 12 cung + popup). */
-const SingleChartSection: React.FC<SingleChartSectionProps> = ({
-  person,
-  overlayMode,
-  overlayDate,
+const Tab4_FullChart: React.FC<Tab4Props> = ({
+  profile,
   selectedDate,
+  onRequireProfile,
+  embedded = false,
 }) => {
+  const [overlayMode, setOverlayMode] = useState<OverlayMode>('natal');
+  const [overlayDate, setOverlayDate] = useState<Date>(selectedDate);
   const [selectedPalaceIdx, setSelectedPalaceIdx] = useState<number | null>(null);
-  const [showReading, setShowReading] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [natalReading, setNatalReading] = useState<NatalAiReadingPayload | null>(null);
+  const [readingExpanded, setReadingExpanded] = useState(true);
 
-  const profile = (person === 'T' ? profiles.T : profiles.L) as PersonProfile;
-  const isT = person === 'T';
+  const canRenderFullChart = hasFullNatalProfile(profile);
+  const profileFp = getProfileFingerprint(profile);
+  const readingYear = overlayDate.getFullYear();
+  const readingMonth = overlayDate.getMonth() + 1;
 
-  // Tính lá số tiên thiên
+  // Đồng bộ ngày Lưu Nhật khi thay đổi từ TopWorkspaceBar
+  useEffect(() => {
+    setOverlayDate(selectedDate);
+  }, [selectedDate]);
+
+  // Nạp bản Luận giải Lá số & Vận hạn tháng từ SQLite (tự làm mới khi đổi hồ sơ hoặc tháng)
+  useEffect(() => {
+    if (!canRenderFullChart) {
+      setNatalReading(null);
+      return;
+    }
+    let cancelled = false;
+    getNatalAiReadingFromDb(profile, readingYear, readingMonth)
+      .then((payload) => {
+        if (!cancelled) setNatalReading(payload);
+      })
+      .catch((err) => {
+        console.error('[Tab4] Load natal AI reading error:', err);
+        if (!cancelled) setNatalReading(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile, profileFp, readingYear, readingMonth, canRenderFullChart]);
+
+  // Tính lá số tiên thiên của chủ tài khoản
   const { chart, error } = useMemo<{ chart: NatalChart | null; error: string | null }>(() => {
+    if (!canRenderFullChart) {
+      return { chart: null, error: null };
+    }
     try {
-      return { chart: getNatalChart(profile as any), error: null };
+      return { chart: getNatalChart(profile), error: null };
     } catch (err) {
       console.error('Chart error:', err);
       return {
@@ -85,24 +119,25 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
         error: err instanceof Error ? err.message : 'Lỗi tải lá số',
       };
     }
-  }, [profile]);
+  }, [profile, canRenderFullChart]);
 
-  // Tính sao Lưu Nhật của ngày đang chọn (phục vụ cả chế độ Lưu Nhật và Chuyên Gia Tử Vi AI tự động bấm độn)
+  // Tính sao Lưu Nhật của ngày đang chọn
   const fullDailyHoroscope = useMemo<DailyHoroscope | null>(() => {
+    if (!canRenderFullChart) return null;
     try {
       const y = overlayDate.getFullYear();
       const m = overlayDate.getMonth() + 1;
       const d = overlayDate.getDate();
-      return getDailyHoroscope(profile as any, `${y}-${m}-${d}`);
+      return getDailyHoroscope(profile, `${y}-${m}-${d}`);
     } catch (err) {
       console.error('Horoscope overlay error:', err);
       return null;
     }
-  }, [profile, overlayDate]);
+  }, [profile, overlayDate, canRenderFullChart]);
 
   const horoscope = overlayMode === 'daily' ? fullDailyHoroscope : null;
 
-  // Map sao lưu theo từng cung
+  // Ánh xạ sao lưu theo từng cung
   const overlayData = useMemo(() => {
     if (!horoscope || overlayMode !== 'daily') return null;
     const map = new Map<number, { stars: StarData[]; mutagens: string[] }>();
@@ -115,10 +150,55 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
     return map;
   }, [horoscope, overlayMode]);
 
-  if (error || !chart) {
+  /** Chốt bảo vệ kép trước khi mở Hỏi Đại Sư Tử Vi AI */
+  const handleOpenMasterChat = () => {
+    if (onRequireProfile) {
+      onRequireProfile('Hỏi Đại Sư Tử Vi AI', 'full_chart', () => setChatOpen(true));
+    } else if (canRenderFullChart) {
+      setChatOpen(true);
+    }
+  };
+
+  if (!canRenderFullChart) {
     return (
-      <div className="card text-center py-8">
-        <p className="text-red-400 text-sm">❌ {error || 'Không thể tải lá số'}</p>
+      <div
+        className={`w-full max-w-7xl mx-auto ${
+          embedded ? 'px-5 pb-5 pt-3' : 'p-5'
+        } min-w-0 animate-fade-in`}
+      >
+        <div className="card text-center py-12 space-y-3 border-amber-500/30">
+          <p className="text-base font-semibold text-white">
+            Cần đầy đủ Ngày sinh &amp; Giờ sinh Âm lịch để lập Tinh Bàn 12 Cung
+          </p>
+          <p className="text-sm text-slate-400 max-w-md mx-auto">
+            Vui lòng bổ sung ngày giờ sinh vào hồ sơ cá nhân để hệ thống an sao chính xác 12 cung
+            và kích hoạt Đại Sư Tử Vi AI.
+          </p>
+          {onRequireProfile && (
+            <button
+              type="button"
+              onClick={() => onRequireProfile('Tinh Bàn 12 Cung', 'full_chart', () => {})}
+              className="btn-primary inline-flex items-center gap-1.5 mx-auto"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>Hoàn thiện hồ sơ lá số</span>
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !chart || chart.palaces.length === 0) {
+    return (
+      <div
+        className={`w-full max-w-7xl mx-auto ${
+          embedded ? 'px-5 pb-5 pt-3' : 'p-5'
+        } min-w-0 animate-fade-in`}
+      >
+        <div className="card text-center py-8">
+          <p className="text-red-400 text-sm">❌ {error || 'Không thể tải lá số Tử Vi'}</p>
+        </div>
       </div>
     );
   }
@@ -149,15 +229,9 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
     const centerContent = (
       <div className="col-span-2 row-span-2 min-w-0 min-h-0 overflow-hidden bg-[#0e1118]/70 border border-slate-700/40 rounded-xl p-5 flex flex-col items-center justify-center text-center leading-relaxed shadow-[inset_0_1px_0_0_rgba(255,255,255,0.03)]">
         <div className="text-3xl mb-1.5">{profile.avatar}</div>
-        <h3 className={`text-xl font-bold ${isT ? 'text-amber-400' : 'text-rose-400'}`}>
-          {profile.name}
-        </h3>
-        <p className="text-sm text-slate-400 mt-1 num-tabular">
-          Sinh: {chart.solarDate}
-        </p>
-        <p className="text-sm text-slate-400">
-          Âm: {chart.lunarDate}
-        </p>
+        <h3 className="text-xl font-bold text-amber-400">{profile.name}</h3>
+        <p className="text-sm text-slate-400 mt-1 num-tabular">Sinh: {chart.solarDate}</p>
+        <p className="text-sm text-slate-400">Âm: {chart.lunarDate}</p>
         <div className="mt-3 space-y-1 text-center">
           <p className="text-sm">
             <span className="text-slate-400">Mệnh:</span>{' '}
@@ -174,16 +248,18 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
         </div>
         {overlayMode === 'daily' && horoscope && (
           <div className="mt-2.5 pt-2 border-t border-slate-700/40 text-center">
-            <p className="text-xs text-sky-400 num-tabular">Lưu Nhật: {formatIsoDate(overlayDate)}</p>
+            <p className="text-xs text-sky-400 num-tabular">
+              Lưu Nhật: {formatIsoDate(overlayDate)}
+            </p>
           </div>
         )}
         <button
           type="button"
-          onClick={() => setShowReading(true)}
+          onClick={handleOpenMasterChat}
           className="mt-3 px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold transition-all flex items-center gap-1.5 focus-ring"
         >
           <Sparkles className="w-3.5 h-3.5" />
-          <span>Hỏi Đại Sư Tử Vi</span>
+          <span>Hỏi Đại Sư Tử Vi AI</span>
         </button>
       </div>
     );
@@ -191,7 +267,9 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
     return (
       <div className="grid grid-cols-[repeat(4,minmax(0,1fr))] auto-rows-[minmax(160px,auto)] gap-2 w-full min-w-0">
         {grid[0].map((cell, col) => (
-          <div key={`0-${col}`} className="min-w-0 h-full">{cell}</div>
+          <div key={`0-${col}`} className="min-w-0 h-full">
+            {cell}
+          </div>
         ))}
         <div className="min-w-0 h-full">{grid[1][0]}</div>
         {centerContent}
@@ -199,7 +277,9 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
         <div className="min-w-0 h-full">{grid[2][0]}</div>
         <div className="min-w-0 h-full">{grid[2][3]}</div>
         {grid[3].map((cell, col) => (
-          <div key={`3-${col}`} className="min-w-0 h-full">{cell}</div>
+          <div key={`3-${col}`} className="min-w-0 h-full">
+            {cell}
+          </div>
         ))}
       </div>
     );
@@ -233,8 +313,10 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
               <p className="text-sm text-slate-400">{palace.ganZhi}</p>
             </div>
             <button
+              type="button"
               onClick={() => setSelectedPalaceIdx(null)}
               className="p-1 text-slate-400 hover:text-slate-200"
+              aria-label="Đóng"
             >
               <X className="w-4 h-4" />
             </button>
@@ -253,12 +335,8 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="text-base text-white font-medium">
-                          {star.name}
-                        </span>
-                        <span className="text-sm text-slate-500">
-                          {star.category}
-                        </span>
+                        <span className="text-base text-white font-medium">{star.name}</span>
+                        <span className="text-sm text-slate-500">{star.category}</span>
                       </div>
                       <div className="flex items-center gap-1.5">
                         {star.brightness && (
@@ -303,12 +381,10 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
               })
             )}
 
-            {/* Overlay stars */}
+            {/* Sao Lưu Nhật */}
             {overlayData && overlayData.has(selectedPalaceIdx) && (
               <div className="pt-2 border-t border-sky-500/20">
-                <h4 className="text-sm font-bold text-sky-400 mb-2">
-                  Sao Lưu Nhật
-                </h4>
+                <h4 className="text-sm font-bold text-sky-400 mb-2">Sao Lưu Nhật</h4>
                 {overlayData.get(selectedPalaceIdx)!.stars.map((star, i) => {
                   const desc = getStarDesc(star.name);
                   return (
@@ -317,13 +393,9 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
                       className="bg-sky-500/5 rounded-lg px-3 py-2 border border-sky-500/20 mb-1.5"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-sm text-sky-300 font-medium">
-                          {star.name}
-                        </span>
+                        <span className="text-sm text-sky-300 font-medium">{star.name}</span>
                         {star.brightness && (
-                          <span className="text-sm text-slate-400">
-                            {star.brightness}
-                          </span>
+                          <span className="text-sm text-slate-400">{star.brightness}</span>
                         )}
                       </div>
                       {desc && (
@@ -341,67 +413,16 @@ const SingleChartSection: React.FC<SingleChartSectionProps> = ({
   };
 
   return (
-    <div className="space-y-3 min-w-0">
-      {/* Thanh thông tin tóm tắt lá số */}
-      <div className={`card py-3 px-4 ${isT ? 'border-amber-500/30' : 'border-rose-500/30'}`}>
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="text-lg">{profile.avatar}</span>
-            <span className={`text-base font-bold ${isT ? 'text-amber-400' : 'text-rose-400'}`}>
-              Lá số của {profile.name}
-            </span>
-            <span className="text-sm text-slate-400 num-tabular">{chart.solarDate}</span>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="badge-gold">{chart.soul}</span>
-            <span className="badge-sky">{chart.fiveElement}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Chart Grid */}
-      {renderGrid()}
-
-      {/* Palace Detail Modal */}
-      {selectedPalaceIdx !== null && renderPalaceDetail()}
-
-      {/* Chuyên Gia Tử Vi AI Modal (Thay thế bản 5 mục tĩnh cũ, tự động luận ngay khi mở) */}
-      <MasterTuViChatModal
-        isOpen={showReading}
-        onClose={() => setShowReading(false)}
-        profile={profile}
-        chart={chart}
-        horoscope={fullDailyHoroscope}
-        selectedDate={overlayDate}
-        isT={isT}
-      />
-    </div>
-  );
-};
-
-const Tab4_FullChart: React.FC<Tab4Props> = ({
-  selectedPeople,
-  selectedDate,
-  embedded = false,
-}) => {
-  const [overlayMode, setOverlayMode] = useState<OverlayMode>('natal');
-  const [overlayDate, setOverlayDate] = useState<Date>(selectedDate);
-
-  // Đồng bộ ngày Lưu Nhật khi thay đổi từ TopWorkspaceBar
-  useEffect(() => {
-    setOverlayDate(selectedDate);
-  }, [selectedDate]);
-
-  return (
     <div
       className={`w-full max-w-7xl mx-auto ${
         embedded ? 'px-5 pb-5 pt-3' : 'p-5'
       } space-y-5 min-w-0 animate-fade-in`}
     >
-      {/* Thanh chế độ Tiên Thiên / Lưu Nhật gọn sát phải */}
+      {/* Thanh chế độ Tiên Thiên / Lưu Nhật */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <p className="text-xs text-slate-400">
-          Bấm vào bất kỳ cung nào trên Tinh Bàn 12 cung để xem chi tiết chính tinh, phụ tinh &amp; Tứ Hóa.
+          Bấm vào bất kỳ cung nào trên Tinh Bàn 12 cung để xem chi tiết chính tinh, phụ tinh &amp;
+          Tứ Hóa.
         </p>
         <div className="flex items-center gap-2">
           <div className="flex gap-1 p-1 rounded-lg bg-[#0e1118] border border-slate-800">
@@ -433,25 +454,116 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
             <input
               type="date"
               value={formatIsoDate(overlayDate)}
-              onChange={(e) => setOverlayDate(new Date(e.target.value + 'T00:00:00'))}
+              onChange={(e) => {
+                if (e.target.value) {
+                  setOverlayDate(new Date(`${e.target.value}T00:00:00`));
+                }
+              }}
               className="input-field w-auto text-xs py-1.5 px-2.5 num-tabular"
             />
           )}
         </div>
       </div>
 
-      {/* Xếp dọc các lá số của người đang chọn (phương án 1.b) */}
-      <div className="space-y-10 min-w-0">
-        {selectedPeople.map((person) => (
-          <SingleChartSection
-            key={person}
-            person={person}
-            overlayMode={overlayMode}
-            overlayDate={overlayDate}
-            selectedDate={selectedDate}
-          />
-        ))}
+      {/* Lá số cá nhân duy nhất */}
+      <div className="space-y-4 min-w-0">
+        <div className="card py-3 px-4 border-amber-500/30">
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="text-lg">{profile.avatar}</span>
+              <span className="text-base font-bold text-amber-400">
+                Lá số của {profile.name}
+              </span>
+              <span className="text-sm text-slate-400 num-tabular">{chart.solarDate}</span>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="badge-gold">{chart.soul}</span>
+              <span className="badge-sky">{chart.fiveElement}</span>
+              <button
+                type="button"
+                onClick={handleOpenMasterChat}
+                className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors focus-ring"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Hỏi Đại Sư Tử Vi AI</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Lưới Tinh Bàn 12 Cung */}
+        {renderGrid()}
+
+        {/* Luận giải Lá số Tiên Thiên & Vận hạn tháng từ CSDL cá nhân */}
+        {natalReading && natalReading.sections.length > 0 && (
+          <div className="card border-amber-500/25 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-amber-400 shrink-0" />
+                  <h3 className="text-base font-bold text-amber-300">{natalReading.title}</h3>
+                </div>
+                {natalReading.subtitle && (
+                  <p className="text-xs text-slate-400 mt-0.5">{natalReading.subtitle}</p>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="badge-gold num-tabular">Kỳ {natalReading.periodKey}</span>
+                <button
+                  type="button"
+                  onClick={() => setReadingExpanded((v) => !v)}
+                  className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-medium inline-flex items-center gap-1 transition-colors"
+                >
+                  {readingExpanded ? (
+                    <>
+                      <ChevronUp className="w-3.5 h-3.5" />
+                      <span>Thu gọn</span>
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown className="w-3.5 h-3.5" />
+                      <span>Mở rộng</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {readingExpanded && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-2 border-t border-slate-800">
+                {natalReading.sections.map((sec, sIdx) => (
+                  <div
+                    key={sIdx}
+                    className="rounded-xl bg-[#0e1118]/80 border border-slate-800 p-4 space-y-2"
+                  >
+                    <h4 className="text-sm font-bold text-amber-300">{sec.heading}</h4>
+                    <div className="space-y-1.5">
+                      {sec.paragraphs.map((p, pIdx) => (
+                        <p key={pIdx} className="text-sm text-slate-300 leading-relaxed">
+                          {p}
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
+
+      {/* Chi tiết 1 cung khi bấm */}
+      {selectedPalaceIdx !== null && renderPalaceDetail()}
+
+      {/* Hỏi Đại Sư Tử Vi AI Modal */}
+      <MasterTuViChatModal
+        isOpen={chatOpen}
+        onClose={() => setChatOpen(false)}
+        profile={profile}
+        chart={chart}
+        horoscope={fullDailyHoroscope}
+        selectedDate={overlayDate}
+      />
     </div>
   );
 };
