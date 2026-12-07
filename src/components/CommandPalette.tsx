@@ -142,22 +142,6 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
         },
       },
       {
-        id: 'tab-expense',
-        group: 'Chuyển phân hệ',
-        label: 'Mở Chi Tiêu & Kho Vàng',
-        shortcut: 'Alt+3',
-        icon: <Wallet className="w-4 h-4 text-emerald-400" />,
-        run: goTab('expense'),
-      },
-      {
-        id: 'tab-gold',
-        group: 'Chuyển phân hệ',
-        label: 'Mở Giá Vàng Trực Tiếp',
-        shortcut: 'Alt+4',
-        icon: <TrendingUp className="w-4 h-4 text-amber-400" />,
-        run: goTab('gold'),
-      },
-      {
         id: 'date-today',
         group: 'Ngày & Thời gian',
         label: 'Chuyển về ngày Hôm nay',

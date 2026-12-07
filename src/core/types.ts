@@ -298,7 +298,7 @@ export interface JournalEntry {
 // App State
 // ---------------------------------------------------------------------------
 
-export type TabId = 'calendar' | 'chart' | 'expense' | 'gold';
+export type TabId = 'calendar' | 'chart';
 export type CalendarSubView = 'month' | 'daily';
 export type ChartSubView = 'natal' | 'synastry';
 

@@ -2,9 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   Calendar,
   Compass,
-  Wallet,
   Sparkles,
-  TrendingUp,
   Users,
   PanelLeftClose,
   PanelLeftOpen,
@@ -39,20 +37,13 @@ interface NavGroup {
   }[];
 }
 
-// Tổ chức 4 phân hệ thành 2 cụm theo luồng Tổng thể -> Chi tiết (Mệnh Lý -> Tài Chính)
+// Tổ chức 2 phân hệ chính theo nhóm Mệnh Lý & Lịch Pháp
 const NAV_GROUPS: NavGroup[] = [
   {
     groupLabel: 'Mệnh Lý & Lịch Pháp',
     items: [
       { id: 'calendar', label: 'Lịch Tử Vi AI', shortcut: 'Alt+1', icon: Calendar },
       { id: 'chart', label: 'Tinh Bàn', shortcut: 'Alt+2', icon: Compass },
-    ],
-  },
-  {
-    groupLabel: 'Tài Chính & Tích Sản',
-    items: [
-      { id: 'expense', label: 'Chi Tiêu', shortcut: 'Alt+3', icon: Wallet },
-      { id: 'gold', label: 'Giá Vàng', shortcut: 'Alt+4', icon: TrendingUp },
     ],
   },
 ];
@@ -117,7 +108,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         </button>
       </div>
 
-      {/* Điều hướng 2 cụm chức năng */}
+      {/* Điều hướng phân hệ */}
       <nav className="flex-1 px-2.5 py-3 space-y-4 overflow-y-auto">
         {NAV_GROUPS.map((group) => (
           <div key={group.groupLabel} className="space-y-1">

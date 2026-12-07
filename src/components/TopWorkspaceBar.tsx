@@ -96,33 +96,19 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
         showDateNav: true,
       };
     }
-    if (activeTab === 'chart') {
-      if (chartSubView === 'synastry') {
-        return {
-          parentLabel: 'Tinh Bàn',
-          onBackParent: () => onChartSubViewChange('natal'),
-          title: 'Duyên Phận',
-          subtitle: 'Đối chiếu tương hợp Ngũ hành, Mệnh – Thê & Phi Tinh',
-          showDateNav: false,
-        };
-      }
+    if (chartSubView === 'synastry') {
       return {
-        title: 'Tinh Bàn',
-        subtitle: 'An sao 12 cung & Đại Sư Tử Vi AI',
-        showDateNav: true,
-      };
-    }
-    if (activeTab === 'expense') {
-      return {
-        title: 'Quản Lý Chi Tiêu',
-        subtitle: 'Dòng tiền Thu – Chi, Kho Vàng & Đồng bộ Cloud',
-        showDateNav: true,
+        parentLabel: 'Tinh Bàn',
+        onBackParent: () => onChartSubViewChange('natal'),
+        title: 'Duyên Phận',
+        subtitle: 'Đối chiếu tương hợp Ngũ hành, Mệnh – Thê & Phi Tinh',
+        showDateNav: false,
       };
     }
     return {
-      title: 'Giá Vàng Trực Tiếp',
-      subtitle: 'Biểu đồ & bảng giá vàng cập nhật theo phiên',
-      showDateNav: false,
+      title: 'Tinh Bàn',
+      subtitle: 'An sao 12 cung & Đại Sư Tử Vi AI',
+      showDateNav: true,
     };
   }, [activeTab, calendarSubView, chartSubView, onCalendarSubViewChange, onChartSubViewChange]);
   const profileT = profiles.T;
