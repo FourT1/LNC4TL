@@ -38,7 +38,6 @@ import {
   type FamilyMemberRow,
   type FamilyRow,
 } from './auth_storage';
-import { DEFAULT_GOOGLE_DRIVE_URL } from './gas_template';
 
 /** Lấy danh sách thành viên của một gia đình (tối đa 5 người) */
 export async function getFamilyMembersByFamilyId(
@@ -84,7 +83,7 @@ export async function getFamilyById(familyId: string = DEFAULT_FAMILY_ID): Promi
     id: DEFAULT_FAMILY_ID,
     name: DEFAULT_FAMILY_NAME,
     inviteCode: DEFAULT_FAMILY_INVITE_CODE,
-    syncUrl: DEFAULT_GOOGLE_DRIVE_URL,
+    syncUrl: '',
     createdAt: new Date().toISOString(),
   };
 

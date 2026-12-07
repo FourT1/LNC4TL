@@ -2,9 +2,12 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   ExternalLink,
   Eye,
   EyeOff,
+  KeyRound,
   RotateCcw,
   Search,
   Server,
@@ -51,8 +54,30 @@ function detectProxyBranch(url: string): '9router' | 'openrouter' | 'custom' {
   return 'custom';
 }
 
+/** Tự nhận diện nhà cung cấp từ tiền tố API key khi người dùng nhập ở chế độ đơn giản */
+function detectPresetFromApiKey(key: string): GatewayProviderPreset | null {
+  const trimmed = key.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('sk-ant-')) return 'claude';
+  if (trimmed.startsWith('AIza')) return 'lnc_google';
+  if (trimmed.startsWith('gsk_')) return 'groq';
+  if (trimmed.startsWith('sk-or-')) return 'openrouter';
+  return null;
+}
+
+/** Tên hiển thị gọn không chứa emoji cho nhà cung cấp AI */
+const SIMPLE_PROVIDER_LABELS: Record<GatewayProviderPreset, string> = {
+  claude: 'Claude (Anthropic)',
+  lnc_google: 'Google Gemini',
+  groq: 'Groq',
+  '9router': '9Router',
+  openrouter: 'OpenRouter',
+  custom: 'Custom Gateway',
+};
+
 /**
- * Tab cấu hình nguồn AI: 3 nguồn trực tiếp (Claude, Google Gemini, Groq) + Gateway Trung Gian gộp chung.
+ * Tab cấu hình AI: mặc định hiển thị gọn 1 ô nhập API key dùng mặc định;
+ * các tuỳ chọn nâng cao (nguồn AI, endpoint, model, thinking level, system prompt) thu gọn sau mục "Nâng cao".
  */
 const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
   busy,
@@ -67,7 +92,9 @@ const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
   const [thinkingLevel, setThinkingLevel] = useState<AiThinkingLevel>('MEDIUM');
   const [systemPersona, setSystemPersona] = useState(MASTER_TUVI_SYSTEM_PROMPT);
   const [showApiKey, setShowApiKey] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [showAdvancedUrl, setShowAdvancedUrl] = useState(false);
+  const [savedKeySnapshot, setSavedKeySnapshot] = useState('');
   const [health, setHealth] = useState<GatewayHealthStatus | null>(null);
   const [accountModels, setAccountModels] = useState<GatewayModelItem[]>([]);
   const [modelsNote, setModelsNote] = useState<string | null>(null);
@@ -102,6 +129,7 @@ const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
     setProviderPreset(initialPreset);
     setGatewayUrl(gwCfg.gatewayUrl);
     setVirtualKey(gwCfg.virtualKey);
+    setSavedKeySnapshot(gwCfg.virtualKey);
     setModel(gwCfg.model);
     setThinkingLevel(gwCfg.thinkingLevel);
     setSystemPersona(gwCfg.systemPersona);
@@ -128,6 +156,7 @@ const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
     setProviderPreset(presetId);
     setGatewayUrl(nextProfile.gatewayUrl);
     setVirtualKey(nextProfile.apiKey);
+    setSavedKeySnapshot(nextProfile.apiKey);
     setModel(nextModel);
     setShowAdvancedUrl(false);
     onFeedback(null);
@@ -178,6 +207,7 @@ const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
       setProviderPreset(nextBranch);
       setGatewayUrl(nextUrl);
       setVirtualKey(branchProfile.apiKey);
+      setSavedKeySnapshot(branchProfile.apiKey);
       setModel(branchProfile.model);
       setConnTestResult(null);
       setAccountModels([]);
@@ -237,42 +267,80 @@ const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
     }
   };
 
-  const handleSaveGatewaySettings = (e: React.FormEvent) => {
-    e.preventDefault();
-    const saved = saveAiGatewayConfig({
+  /** Chuẩn bị payload cấu hình cần lưu, tự suy ra nguồn khi người dùng dán key ở chế độ đơn giản */
+  const buildConfigPayload = () => {
+    const trimmedKey = virtualKey.trim();
+    if (!showAdvanced && trimmedKey) {
+      const detected = detectPresetFromApiKey(trimmedKey);
+      if (detected && detected !== providerPreset) {
+        const info = getPresetInfo(detected);
+        const prof = getProviderProfile(detected);
+        return {
+          providerPreset: detected,
+          gatewayUrl: prof.gatewayUrl || info?.defaultUrl || '',
+          virtualKey: trimmedKey,
+          model: prof.model || info?.defaultModel || '',
+          thinkingLevel,
+          systemPersona,
+        };
+      }
+    }
+    const info = getPresetInfo(providerPreset);
+    const resolvedModel =
+      model.trim() || (!isProxyPreset(providerPreset) ? info?.defaultModel || '' : '');
+    return {
       providerPreset,
-      gatewayUrl,
-      virtualKey,
-      model,
+      gatewayUrl: gatewayUrl.trim() || info?.defaultUrl || '',
+      virtualKey: trimmedKey,
+      model: resolvedModel,
       thinkingLevel,
       systemPersona,
-    });
-    setProviderPreset(saved.providerPreset || detectPresetFromUrl(saved.gatewayUrl));
+    };
+  };
+
+  /** Cập nhật API key ở ô nhập mặc định và tự nhận diện nguồn theo tiền tố key nếu phù hợp */
+  const handleSimpleKeyChange = (nextKey: string) => {
+    setVirtualKey(nextKey);
+    const detected = detectPresetFromApiKey(nextKey);
+    if (detected && detected !== providerPreset) {
+      const info = getPresetInfo(detected);
+      const prof = getProviderProfile(detected);
+      setProviderPreset(detected);
+      setGatewayUrl(prof.gatewayUrl || info?.defaultUrl || '');
+      setModel(prof.model || info?.defaultModel || '');
+      setConnTestResult(null);
+      if (!isProxyPreset(detected) && info?.fallbackModels?.length) {
+        setAccountModels(info.fallbackModels);
+      }
+    }
+  };
+
+  const handleSaveGatewaySettings = (e: React.FormEvent) => {
+    e.preventDefault();
+    const saved = saveAiGatewayConfig(buildConfigPayload());
+    const resolvedPreset = saved.providerPreset || detectPresetFromUrl(saved.gatewayUrl);
+    setProviderPreset(resolvedPreset);
     setGatewayUrl(saved.gatewayUrl);
     setVirtualKey(saved.virtualKey);
+    setSavedKeySnapshot(saved.virtualKey);
     setModel(saved.model);
     setThinkingLevel(saved.thinkingLevel);
     setSystemPersona(saved.systemPersona);
     if (resolveGatewayEndpoints(saved.gatewayUrl).isLncLocal) {
       void refreshGatewayHealth(saved.gatewayUrl);
     }
+    const providerName = SIMPLE_PROVIDER_LABELS[resolvedPreset] || resolvedPreset;
     onFeedback({
       ok: true,
-      text: saved.model
-        ? `Đã lưu cấu hình AI & Gateway (${saved.gatewayUrl} • Model: ${saved.model}).`
-        : `Đã lưu cấu hình Gateway (${saved.gatewayUrl} • Chưa chọn Model).`,
+      text: saved.virtualKey
+        ? `Đã lưu API key mặc định (${providerName}${saved.model ? ` • ${saved.model}` : ''}).`
+        : `Đã lưu cấu hình AI (${providerName} • Chưa có API key).`,
     });
   };
 
   const handleAutoFindWorkingModel = async (failed?: GatewayConnectionTestResult | null) => {
-    const savedCfg = saveAiGatewayConfig({
-      providerPreset,
-      gatewayUrl,
-      virtualKey,
-      model,
-      thinkingLevel,
-      systemPersona,
-    });
+    const savedCfg = saveAiGatewayConfig(buildConfigPayload());
+    const resolvedPreset = savedCfg.providerPreset || detectPresetFromUrl(savedCfg.gatewayUrl);
     const failedModel = failed?.requestedModel || savedCfg.model;
     const slashIdx = failedModel ? failedModel.indexOf('/') : -1;
     const skipPrefix =
@@ -292,11 +360,13 @@ const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
           setScanProgress(`Đang thử model ${index}/${total}: ${m}`),
       });
       if (found.ok && found.model) {
+        setProviderPreset(resolvedPreset);
+        setGatewayUrl(savedCfg.gatewayUrl);
         setModel(found.model);
         saveAiGatewayConfig({
-          providerPreset,
-          gatewayUrl,
-          virtualKey,
+          providerPreset: resolvedPreset,
+          gatewayUrl: savedCfg.gatewayUrl,
+          virtualKey: savedCfg.virtualKey,
           model: found.model,
         });
         if (found.testResult) setConnTestResult(found.testResult);
@@ -321,14 +391,13 @@ const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
   };
 
   const handleRunConnectionTest = async () => {
-    const savedCfg = saveAiGatewayConfig({
-      providerPreset,
-      gatewayUrl,
-      virtualKey,
-      model,
-      thinkingLevel,
-      systemPersona,
-    });
+    const savedCfg = saveAiGatewayConfig(buildConfigPayload());
+    const resolvedPreset = savedCfg.providerPreset || detectPresetFromUrl(savedCfg.gatewayUrl);
+    setProviderPreset(resolvedPreset);
+    setGatewayUrl(savedCfg.gatewayUrl);
+    setVirtualKey(savedCfg.virtualKey);
+    setSavedKeySnapshot(savedCfg.virtualKey);
+    setModel(savedCfg.model);
     setTestingConn(true);
     setConnTestResult(null);
     onFeedback(null);
@@ -367,10 +436,220 @@ const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
     ? '🏠 LNC Local 8787'
     : activePresetInfo?.label || '⚙️ Custom Gateway';
 
+  const hasSavedActiveKey = Boolean(savedKeySnapshot.trim());
+  const isUnconfiguredDefault =
+    !hasSavedActiveKey && !virtualKey.trim() && providerPreset === '9router';
+  const activeProviderLabel = SIMPLE_PROVIDER_LABELS[providerPreset] || 'Custom Gateway';
+  const defaultDocsUrl = isUnconfiguredDefault
+    ? 'https://aistudio.google.com/apikey'
+    : activePresetInfo?.docsUrl || 'https://aistudio.google.com/apikey';
+  const defaultDocsLabel = isUnconfiguredDefault
+    ? 'Lấy Key Google AI Studio'
+    : activePresetInfo?.docsLabel || 'Lấy Key Google AI Studio';
+
   return (
     <div className="space-y-4">
+      {/* Chế độ mặc định: 1 ô nhập API key dùng 1 lần + Lưu / Kiểm tra */}
+      <form
+        onSubmit={handleSaveGatewaySettings}
+        className="p-4 rounded-xl bg-slate-950/70 border border-amber-500/35 space-y-3.5"
+      >
+        <div className="flex items-start justify-between flex-wrap gap-2">
+          <div>
+            <h4 className="text-sm font-bold text-amber-300 flex items-center gap-2">
+              <KeyRound className="w-4 h-4" />
+              <span>API Key AI</span>
+            </h4>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Nhập API key một lần để dùng mặc định cho Đại Sư Tử Vi AI.
+            </p>
+          </div>
+
+          <span
+            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+              hasSavedActiveKey
+                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                : 'bg-slate-900 border-slate-700 text-slate-400'
+            }`}
+          >
+            {hasSavedActiveKey ? `Đã lưu • ${activeProviderLabel}` : 'Chưa cấu hình'}
+          </span>
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <label htmlFor="lnc-ai-api-key" className="text-xs text-slate-300 font-medium">
+              API Key mặc định
+            </label>
+            {defaultDocsUrl && (
+              <button
+                type="button"
+                onClick={() => void openExternalUrl(defaultDocsUrl)}
+                className="text-[11px] text-amber-400 hover:text-amber-300 flex items-center gap-1"
+              >
+                <ExternalLink className="w-3 h-3" />
+                <span>{defaultDocsLabel}</span>
+              </button>
+            )}
+          </div>
+
+          <div className="relative">
+            <input
+              id="lnc-ai-api-key"
+              type={showApiKey ? 'text' : 'password'}
+              value={virtualKey}
+              onChange={(e) => handleSimpleKeyChange(e.target.value)}
+              placeholder="Dán API Key (Gemini AIza..., Claude sk-ant-..., Groq gsk_...)..."
+              className="input-field text-xs font-mono pr-9"
+            />
+            <button
+              type="button"
+              onClick={() => setShowApiKey((v) => !v)}
+              title={showApiKey ? 'Ẩn API Key' : 'Hiện API Key'}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200"
+            >
+              {showApiKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+
+          <p className="text-[11px] text-slate-400">
+            {virtualKey.trim() || hasSavedActiveKey ? (
+              <>
+                Nguồn đang chọn: <strong className="text-slate-200">{activeProviderLabel}</strong>
+                {model.trim() ? (
+                  <>
+                    {' '}
+                    • Model: <code className="text-slate-300">{model.trim()}</code>
+                  </>
+                ) : null}
+              </>
+            ) : (
+              'Hỗ trợ tự nhận diện Google Gemini, Claude, Groq và OpenRouter theo tiền tố key.'
+            )}
+          </p>
+        </div>
+
+        <div className="flex items-center justify-end gap-2 pt-0.5 flex-wrap">
+          <button
+            type="button"
+            disabled={testingConn || scanningModels}
+            onClick={() => void handleRunConnectionTest()}
+            className="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 font-bold text-xs flex items-center gap-1.5 disabled:opacity-50"
+          >
+            <Zap className={`w-3.5 h-3.5 ${testingConn ? 'animate-pulse' : ''}`} />
+            <span>{testingConn ? 'Đang kiểm tra...' : 'Kiểm tra kết nối'}</span>
+          </button>
+          <button
+            type="submit"
+            disabled={busy || testingConn}
+            className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-lg disabled:opacity-50"
+          >
+            Lưu API Key
+          </button>
+        </div>
+
+        {connTestResult && (
+          <div
+            className={`p-3.5 rounded-xl border text-xs space-y-2 ${
+              connTestResult.ok
+                ? 'bg-emerald-950/40 border-emerald-500/45 text-emerald-200'
+                : 'bg-red-950/40 border-red-500/45 text-red-200'
+            }`}
+          >
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <span className="font-bold flex items-center gap-1.5 text-sm">
+                {connTestResult.ok ? (
+                  <>
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                    <span>Kết nối AI thông suốt!</span>
+                  </>
+                ) : (
+                  <>
+                    <AlertCircle className="w-4 h-4 text-red-400" />
+                    <span>
+                      Kiểm tra kết nối phát hiện lỗi
+                      {connTestResult.status ? ` (HTTP ${connTestResult.status})` : ''}
+                    </span>
+                  </>
+                )}
+              </span>
+              <div className="flex items-center gap-2 text-[11px] font-mono">
+                {connTestResult.requestedModel && (
+                  <span className="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700">
+                    {connTestResult.requestedModel}
+                  </span>
+                )}
+                {typeof connTestResult.latencyMs === 'number' && (
+                  <span className="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700">
+                    {connTestResult.latencyMs} ms
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {connTestResult.ok ? (
+              <p className="text-slate-200 leading-relaxed whitespace-pre-wrap break-words">
+                <strong>Phản hồi thử nghiệm:</strong> {connTestResult.sampleReply}
+              </p>
+            ) : (
+              <div className="space-y-1.5 leading-relaxed whitespace-pre-wrap break-words">
+                <p className="font-semibold text-red-200">{connTestResult.error}</p>
+                {connTestResult.quotaHint && (
+                  <p className="text-amber-200/95 bg-slate-950/60 p-2.5 rounded-lg border border-amber-500/30">
+                    {connTestResult.quotaHint}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  disabled={scanningModels}
+                  onClick={() => void handleAutoFindWorkingModel(connTestResult)}
+                  className="mt-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                  <span>
+                    {scanningModels
+                      ? 'Đang dò model...'
+                      : 'Tự động dò model hoạt động'}
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {scanningModels && scanProgress && (
+          <div className="p-3 rounded-xl border border-sky-500/40 bg-sky-950/40 text-xs text-sky-200 flex items-center gap-2">
+            <RotateCcw className="w-3.5 h-3.5 animate-spin shrink-0" />
+            <span>{scanProgress}</span>
+          </div>
+        )}
+      </form>
+
+      {/* Mục Nâng cao (thu gọn mặc định) */}
+      <button
+        type="button"
+        aria-expanded={showAdvanced}
+        onClick={() => setShowAdvanced((v) => !v)}
+        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/50 hover:bg-slate-900/80 border border-slate-800 text-xs text-slate-300 flex items-center justify-between transition-colors"
+      >
+        <span className="flex items-center gap-2 font-medium">
+          <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
+          <span>Nâng cao</span>
+          <span className="text-[11px] text-slate-500 font-normal">
+            (Chọn nguồn AI, endpoint, model, suy luận, system prompt)
+          </span>
+        </span>
+        {showAdvanced ? (
+          <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+        ) : (
+          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+        )}
+      </button>
+
+      {showAdvanced && (
+        <div className="space-y-4">
       {/* Bước 1: Chọn Nguồn AI */}
-      <div className="p-4 rounded-xl bg-slate-950/70 border border-amber-500/35 space-y-3.5">
+      <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3.5">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
             <h4 className="text-sm font-bold text-amber-300 flex items-center gap-2">
@@ -604,82 +883,6 @@ const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
           </div>
         )}
 
-        {connTestResult && (
-          <div
-            className={`p-3.5 rounded-xl border text-xs space-y-2 ${
-              connTestResult.ok
-                ? 'bg-emerald-950/40 border-emerald-500/45 text-emerald-200'
-                : 'bg-red-950/40 border-red-500/45 text-red-200'
-            }`}
-          >
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <span className="font-bold flex items-center gap-1.5 text-sm">
-                {connTestResult.ok ? (
-                  <>
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                    <span>Kết nối AI Gateway thông suốt!</span>
-                  </>
-                ) : (
-                  <>
-                    <AlertCircle className="w-4 h-4 text-red-400" />
-                    <span>
-                      Kiểm tra kết nối phát hiện lỗi
-                      {connTestResult.status ? ` (HTTP ${connTestResult.status})` : ''}
-                    </span>
-                  </>
-                )}
-              </span>
-              <div className="flex items-center gap-2 text-[11px] font-mono">
-                {connTestResult.requestedModel && (
-                  <span className="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700">
-                    {connTestResult.requestedModel}
-                  </span>
-                )}
-                {typeof connTestResult.latencyMs === 'number' && (
-                  <span className="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700">
-                    {connTestResult.latencyMs} ms
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {connTestResult.ok ? (
-              <p className="text-slate-200 leading-relaxed whitespace-pre-wrap break-words">
-                💬 <strong>Phản hồi thử nghiệm:</strong> {connTestResult.sampleReply}
-              </p>
-            ) : (
-              <div className="space-y-1.5 leading-relaxed whitespace-pre-wrap break-words">
-                <p className="font-semibold text-red-200">{connTestResult.error}</p>
-                {connTestResult.quotaHint && (
-                  <p className="text-amber-200/95 bg-slate-950/60 p-2.5 rounded-lg border border-amber-500/30">
-                    💡 {connTestResult.quotaHint}
-                  </p>
-                )}
-                <button
-                  type="button"
-                  disabled={scanningModels}
-                  onClick={() => void handleAutoFindWorkingModel(connTestResult)}
-                  className="mt-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 disabled:opacity-50"
-                >
-                  <Search className="w-3.5 h-3.5" />
-                  <span>
-                    {scanningModels
-                      ? 'Đang dò model...'
-                      : '🔍 Tự Động Dò Model Tốt Nhất Đang Hoạt Động'}
-                  </span>
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {scanningModels && scanProgress && (
-          <div className="p-3 rounded-xl border border-sky-500/40 bg-sky-950/40 text-xs text-sky-200 flex items-center gap-2">
-            <RotateCcw className="w-3.5 h-3.5 animate-spin shrink-0" />
-            <span>{scanProgress}</span>
-          </div>
-        )}
-
         {!scanningModels && scanTriedLog.length > 0 && (
           <div className="p-3.5 rounded-xl border border-amber-500/35 bg-slate-900/90 text-xs space-y-2.5">
             <div className="flex items-center justify-between flex-wrap gap-2">
@@ -880,6 +1083,8 @@ const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
           </button>
         </div>
       </form>
+        </div>
+      )}
     </div>
   );
 };

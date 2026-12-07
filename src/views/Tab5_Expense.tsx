@@ -3,18 +3,14 @@ import {
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
-  Cloud,
-  ExternalLink,
   History,
   Pencil,
   Plus,
-  RefreshCw,
   Sparkles,
   Trash2,
   Wallet,
 } from 'lucide-react';
 import type {
-  CloudSyncConfig,
   GoldLogEntry,
   PersonId,
   TransactionRecord,
@@ -31,19 +27,12 @@ import {
   resolveTransactionType,
 } from '../core/expense_engine';
 import {
-  GOOGLE_DRIVE_FOLDER_BROWSER_URL,
   addGoldVaultLog,
   deleteTransaction,
   getAllTransactions,
-  getCloudSyncConfig,
   getDeviceOwner,
   getGoldVaultLogs,
   getTransactionsByMonth,
-  isAppsScriptUrl,
-  isGoogleDriveFolderWebUrl,
-  openExternalUrl,
-  setCloudSyncFolderOrUrl,
-  syncExpensesWithCloud,
   upsertTransaction,
 } from '../data/db';
 import { getMorningBriefing } from '../data/morning_news';
@@ -53,7 +42,6 @@ import GoldLogModal from '../components/GoldLogModal';
 import ExpenseSummaryCards from '../components/expense/ExpenseSummaryCards';
 import CategoryBreakdownCard from '../components/expense/CategoryBreakdownCard';
 import GoldReserveVaultPanel from '../components/expense/GoldReserveVaultPanel';
-import GoogleDriveSyncModal from '../components/expense/GoogleDriveSyncModal';
 
 interface Tab5Props {
   selectedPeople: PersonId[];
@@ -86,11 +74,6 @@ const Tab5_Expense: React.FC<Tab5Props> = ({
 
   const [goldModalOpen, setGoldModalOpen] = useState<boolean>(false);
   const [goldModalAction, setGoldModalAction] = useState<'buy' | 'sell'>('buy');
-
-  const [syncConfig, setSyncConfig] = useState<CloudSyncConfig>(() => getCloudSyncConfig());
-  const [syncing, setSyncing] = useState<boolean>(false);
-  const [syncStatusMsg, setSyncStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [editDriveOpen, setEditDriveOpen] = useState<boolean>(false);
 
   const [deviceOwner, setDeviceOwner] = useState<PersonId>('T');
   useEffect(() => {
@@ -134,7 +117,6 @@ const Tab5_Expense: React.FC<Tab5Props> = ({
       setMonthTransactions(mTxs);
       setAllTransactions(aTxs);
       setGoldLogs(gLogs);
-      setSyncConfig(getCloudSyncConfig());
     } catch (err) {
       console.error('[Tab5] Failed to load financial data:', err);
     } finally {
@@ -205,37 +187,6 @@ const Tab5_Expense: React.FC<Tab5Props> = ({
   const handleSaveGoldLog = async (entry: Omit<GoldLogEntry, 'id'>) => {
     await addGoldVaultLog(entry);
     await reloadData();
-  };
-
-  const handleManualSync = async () => {
-    setSyncing(true);
-    setSyncStatusMsg(null);
-    try {
-      const res = await syncExpensesWithCloud();
-      setSyncStatusMsg({ ok: res.ok, text: res.message });
-      await reloadData();
-    } catch (err) {
-      setSyncStatusMsg({
-        ok: false,
-        text: err instanceof Error ? err.message : String(err),
-      });
-    } finally {
-      setSyncing(false);
-    }
-  };
-
-  const handleSaveDriveInput = async (folderOrUrl: string) => {
-    const updated = setCloudSyncFolderOrUrl(folderOrUrl);
-    setSyncConfig(updated);
-    setEditDriveOpen(false);
-    if (isAppsScriptUrl(updated.folderPath) || !updated.isWebUrl) {
-      await handleManualSync();
-    } else {
-      setSyncStatusMsg({
-        ok: false,
-        text: 'Đã lưu link xem thư mục. Hãy dán Web App URL (https://script.google.com/macros/s/.../exec) để tự động đồng bộ ngầm!',
-      });
-    }
   };
 
   const monthTitle = `Tháng ${String(viewMonth).padStart(2, '0')}/${viewYear}`;
@@ -348,7 +299,7 @@ const Tab5_Expense: React.FC<Tab5Props> = ({
         />
       </div>
 
-      {/* Lịch sử giao dịch + Đồng bộ Google Drive */}
+      {/* Lịch sử giao dịch */}
       <div className="space-y-4">
         <div className="card space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
@@ -472,91 +423,6 @@ const Tab5_Expense: React.FC<Tab5Props> = ({
             </div>
           )}
         </div>
-
-        {/* Thanh trạng thái đồng bộ Google Drive */}
-        <div className="card-subtle flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0 flex-1">
-            <Cloud className="w-4 h-4 text-emerald-400 shrink-0" />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-semibold text-slate-200">Đồng Bộ Google Drive</span>
-                <span
-                  className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
-                    isAppsScriptUrl(syncConfig.folderPath)
-                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                      : !syncConfig.isWebUrl
-                      ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
-                      : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                  }`}
-                >
-                  {isAppsScriptUrl(syncConfig.folderPath)
-                    ? '🟢 Tự động (Web API)'
-                    : !syncConfig.isWebUrl
-                    ? '🔵 Thư mục máy'
-                    : '🟡 Chế độ xem Web'}
-                </span>
-                <span className="text-[11px] text-slate-400 truncate">
-                  Chu kỳ 07:00 • Lần cuối: {syncConfig.lastSyncTime}
-                </span>
-              </div>
-
-              {syncStatusMsg ? (
-                <p
-                  className={`text-[11px] font-medium mt-0.5 ${
-                    syncStatusMsg.ok ? 'text-emerald-400' : 'text-amber-300'
-                  }`}
-                >
-                  {syncStatusMsg.text}
-                </p>
-              ) : (
-                isGoogleDriveFolderWebUrl(syncConfig.folderPath) && (
-                  <p className="text-[11px] text-amber-200/90 mt-0.5">
-                    ⚠️ Đang ở link xem thư mục — hãy bấm{' '}
-                    <button
-                      type="button"
-                      onClick={() => setEditDriveOpen(true)}
-                      className="font-semibold text-amber-300 underline hover:text-white"
-                    >
-                      Cấu hình
-                    </button>{' '}
-                    để dán Web App URL đồng bộ ngầm.
-                  </p>
-                )
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setEditDriveOpen(true)}
-              title="Cấu hình Google Apps Script Web App hoặc thư mục đồng bộ"
-              className="py-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1 transition-colors focus-ring"
-            >
-              <Pencil className="w-3 h-3 text-amber-400" />
-              Cấu hình
-            </button>
-            <button
-              type="button"
-              onClick={() => void openExternalUrl(GOOGLE_DRIVE_FOLDER_BROWSER_URL)}
-              title="Mở thư mục Google Drive trên trình duyệt mặc định"
-              className="py-1.5 px-2.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-medium flex items-center gap-1 transition-colors focus-ring"
-            >
-              <ExternalLink className="w-3 h-3" />
-              Mở Drive
-            </button>
-            <button
-              type="button"
-              disabled={syncing}
-              onClick={() => void handleManualSync()}
-              title="Đồng bộ dữ liệu ngầm ngay lập tức"
-              className="py-1.5 px-2.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center gap-1 transition-colors disabled:opacity-50 focus-ring"
-            >
-              <RefreshCw className={`w-3 h-3 ${syncing ? 'animate-spin' : ''}`} />
-              Đồng Bộ
-            </button>
-          </div>
-        </div>
       </div>
 
       {/* Kho vàng */}
@@ -646,13 +512,6 @@ const Tab5_Expense: React.FC<Tab5Props> = ({
         defaultAction={goldModalAction}
         isSoloAccount={isSoloAccount}
         ownerName={profilesData.T.name}
-      />
-
-      <GoogleDriveSyncModal
-        isOpen={editDriveOpen}
-        initialPath={syncConfig.folderPath}
-        onClose={() => setEditDriveOpen(false)}
-        onSave={handleSaveDriveInput}
       />
     </div>
   );

@@ -19,11 +19,6 @@ import {
   getGoldVaultLogs,
   getTransactionsByMonth,
 } from './expenses_gold_store';
-import {
-  addDeletedTxId,
-  exportLocalSnapshotsToCloud,
-  getCloudSyncConfig,
-} from './cloud_sync_service';
 
 export { getAllTransactions, getTransactionsByMonth, getGoldVaultLogs };
 
@@ -118,13 +113,6 @@ export async function upsertTransaction(
       .catch(() => {});
   }
 
-  const cfg = getCloudSyncConfig();
-  if (cfg.folderPath) {
-    void exportLocalSnapshotsToCloud(cfg.folderPath).catch((e) =>
-      console.warn('[CloudSync] Auto export warning:', e)
-    );
-  }
-
   return record;
 }
 
@@ -167,19 +155,12 @@ export async function addGoldVaultLog(
     ]
   );
 
-  const cfg = getCloudSyncConfig();
-  if (cfg.folderPath) {
-    void exportLocalSnapshotsToCloud(cfg.folderPath).catch(() => {});
-  }
-
   return record;
 }
 
 /** Xóa một giao dịch theo ID (giới hạn trong family_id hiện tại và dọn luôn bản ghi vàng liên kết) */
 export async function deleteTransaction(id: string): Promise<void> {
   const famId = getCurrentFamilyId();
-  addDeletedTxId(id);
-  addDeletedTxId(`gv_${id}`);
 
   if (!isTauriRuntime()) {
     const list = (await getAllTransactions()).filter((t) => t.id !== id);
@@ -194,11 +175,4 @@ export async function deleteTransaction(id: string): Promise<void> {
   await database
     .execute('DELETE FROM gold_vault WHERE id = ? AND family_id = ?', [`gv_${id}`, famId])
     .catch(() => {});
-
-  const cfg = getCloudSyncConfig();
-  if (cfg.folderPath) {
-    void exportLocalSnapshotsToCloud(cfg.folderPath).catch((e) =>
-      console.warn('[CloudSync] Auto export after delete warning:', e)
-    );
-  }
 }

@@ -51,7 +51,6 @@ import {
   type AuthSessionRow,
   type FamilyRow,
 } from './auth_storage';
-import { DEFAULT_GOOGLE_DRIVE_URL } from './gas_template';
 import {
   getFamilyById,
   getFamilyMembersByFamilyId,
@@ -74,7 +73,7 @@ export async function seedDefaultFamilyAndAccounts(): Promise<void> {
           id: DEFAULT_FAMILY_ID,
           name: DEFAULT_FAMILY_NAME,
           inviteCode: DEFAULT_FAMILY_INVITE_CODE,
-          syncUrl: DEFAULT_GOOGLE_DRIVE_URL,
+          syncUrl: '',
           createdAt: nowIso,
         });
         localStorage.setItem(LOCAL_FAMILIES_FALLBACK_KEY, JSON.stringify(fams));
@@ -120,7 +119,7 @@ export async function seedDefaultFamilyAndAccounts(): Promise<void> {
   await database.execute(
     `INSERT OR IGNORE INTO families (id, name, invite_code, sync_url, created_at, updated_at)
      VALUES (?, ?, ?, ?, datetime('now'), datetime('now'))`,
-    [DEFAULT_FAMILY_ID, DEFAULT_FAMILY_NAME, DEFAULT_FAMILY_INVITE_CODE, DEFAULT_GOOGLE_DRIVE_URL]
+    [DEFAULT_FAMILY_ID, DEFAULT_FAMILY_NAME, DEFAULT_FAMILY_INVITE_CODE, '']
   );
 
   for (const dm of defaultMembers) {

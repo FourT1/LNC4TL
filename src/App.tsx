@@ -21,7 +21,6 @@ import {
   getUpcomingSpecialEvents,
   getCurrentAuthSession,
   logoutAuthSession,
-  autoSyncExpensesOnMorningCycle,
   type UpcomingSpecialEvent,
 } from './data/db';
 import {
@@ -248,8 +247,6 @@ const App: React.FC = () => {
           setSelectedMemberIds([...getSelectedMemberIds()]);
           setSelectedPeople(deriveLegacyPeopleSelection());
           void notifyAnniversaries();
-          // Chỉ chạy đồng bộ đám mây sau khi đã xác thực phiên đăng nhập
-          void autoSyncExpensesOnMorningCycle().catch(() => {});
           await loadStartupReminders();
         }
         setDbReady(true);
@@ -274,7 +271,6 @@ const App: React.FC = () => {
     setSelectedMemberIds([...getSelectedMemberIds()]);
     setSelectedPeople(deriveLegacyPeopleSelection());
     void notifyAnniversaries();
-    void autoSyncExpensesOnMorningCycle().catch(() => {});
     await loadStartupReminders();
   };
 

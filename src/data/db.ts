@@ -44,23 +44,6 @@ export {
 export { exportDatabase, importDatabase } from './db/backup_service';
 
 export {
-  GOOGLE_DRIVE_FOLDER_BROWSER_URL,
-  DEFAULT_GOOGLE_DRIVE_URL,
-  GOOGLE_APPS_SCRIPT_TEMPLATE,
-} from './db/gas_template';
-
-export {
-  getCloudSyncConfig,
-  saveCloudSyncConfig,
-  setCloudSyncFolderOrUrl,
-  pickCloudSyncFolder,
-  isAppsScriptUrl,
-  isGoogleDriveFolderWebUrl,
-  syncExpensesWithCloud,
-  autoSyncExpensesOnMorningCycle,
-} from './db/cloud_sync_service';
-
-export {
   getDeviceOwner,
   getAllTransactions,
   getTransactionsByMonth,
