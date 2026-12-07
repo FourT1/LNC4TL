@@ -14,7 +14,7 @@ import type {
   ChartInterpretation,
 } from './types';
 import { dmyToIso, formatDMY, currentHourIndex } from './calendar_engine';
-import { validateSolarBirthDate } from './auth';
+import { validateSolarBirthDate, isValidBirthTimeIndex } from './auth';
 import rules from '../data/rules_dictionary.json';
 
 // ---------------------------------------------------------------------------
@@ -417,9 +417,15 @@ export function getChartInterpretation(chart: NatalChart): ChartInterpretation {
  * @returns NatalChart - Lá số đầy đủ
  */
 export function getNatalChart(profile: PersonProfile): NatalChart {
-  if (!validateSolarBirthDate(profile?.solarBirthDate || '')) {
+  if (
+    !profile?.solarBirthDate ||
+    !validateSolarBirthDate(profile.solarBirthDate) ||
+    !isValidBirthTimeIndex(profile.birthTimeIndex) ||
+    profile.birthTimeIndex < 0 ||
+    profile.birthTimeIndex > 12
+  ) {
     return {
-      personId: profile.id,
+      profileId: profile?.id ?? '',
       solarDate: '',
       lunarDate: '',
       soul: '',
@@ -444,7 +450,7 @@ export function getNatalChart(profile: PersonProfile): NatalChart {
 
     const bodyIdx = palaces.findIndex((p) => p.isBodyPalace);
     const chart: NatalChart = {
-      personId: profile.id,
+      profileId: profile.id,
       solarDate: formatDMY(astrolabe.solarDate ?? dmyToIso(profile.solarBirthDate)),
       lunarDate: astrolabe.lunarDate ?? '',
       soul: astrolabe.soul ?? '',
@@ -460,7 +466,7 @@ export function getNatalChart(profile: PersonProfile): NatalChart {
     console.error(`[tuvi_engine] Lỗi khi tạo lá số cho ${profile.id}:`, error);
     // Return minimal fallback chart
     return {
-      personId: profile.id,
+      profileId: profile.id,
       solarDate: formatDMY(dmyToIso(profile.solarBirthDate)),
       lunarDate: '',
       soul: '',
@@ -486,10 +492,16 @@ export function getDailyHoroscope(
   date: string,
   timeIndex?: number,
 ): DailyHoroscope {
-  if (!validateSolarBirthDate(profile?.solarBirthDate || '')) {
+  if (
+    !profile?.solarBirthDate ||
+    !validateSolarBirthDate(profile.solarBirthDate) ||
+    !isValidBirthTimeIndex(profile.birthTimeIndex) ||
+    profile.birthTimeIndex < 0 ||
+    profile.birthTimeIndex > 12
+  ) {
     const emptyOverlay: HoroscopeOverlay = { palaceOverlays: [], soulPalaceIndex: 0 };
     return {
-      personId: profile.id,
+      profileId: profile?.id ?? '',
       date,
       yearly: emptyOverlay,
       monthly: emptyOverlay,
@@ -547,7 +559,7 @@ export function getDailyHoroscope(
     }
 
     return {
-      personId: profile.id,
+      profileId: profile.id,
       date,
       decadal: mapHoroscopeScope(horoscope?.decadal, 'yearly'),
       age: mapHoroscopeScope(horoscope?.age, 'yearly'),
@@ -560,7 +572,7 @@ export function getDailyHoroscope(
     console.error(`[tuvi_engine] Lỗi khi lấy horoscope ${profile.id} cho ngày ${date}:`, error);
     const emptyOverlay: HoroscopeOverlay = { palaceOverlays: [], soulPalaceIndex: 0 };
     return {
-      personId: profile.id,
+      profileId: profile.id,
       date,
       yearly: emptyOverlay,
       monthly: emptyOverlay,
@@ -646,6 +658,15 @@ export function getHoroscopeForDate(
   solarDateStr: string,
   timeIndex?: number,
 ): any {
+  if (
+    !profile?.solarBirthDate ||
+    !validateSolarBirthDate(profile.solarBirthDate) ||
+    !isValidBirthTimeIndex(profile.birthTimeIndex) ||
+    profile.birthTimeIndex < 0 ||
+    profile.birthTimeIndex > 12
+  ) {
+    return null;
+  }
   try {
     const astrolabe = getAstrolabe(profile);
 

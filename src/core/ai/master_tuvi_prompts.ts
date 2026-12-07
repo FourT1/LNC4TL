@@ -4,18 +4,14 @@
 
 import type {
   DailyHoroscope,
-  FamilyMember,
   GatewayErrorCategory,
   LunarDateInfo,
   NatalChart,
   PalaceData,
-  PersonId,
   PersonProfile,
 } from '../types';
 import { getLunarDateInfo } from '../calendar_engine';
 import { formatDMY } from '../date_utils';
-import { getNatalChart } from '../tuvi_engine';
-import { getFamilyMembers } from '../../data/profile_store';
 import { getAiGatewayConfig } from './gateway_config';
 import { callWithAutoFailover } from './gateway_transport';
 import { getBirthAstroMeta } from './tuvi_birth_meta';
@@ -29,14 +25,11 @@ import {
 } from './tuvi_context_engine';
 import { getOverviewKnowledgeSnippet, selectKnowledgeSnippets } from './tuvi_knowledge_base';
 
-const FAMILY_CTX_STORAGE_KEY = 'lnc4tl:master_family_ctx_v2';
-const LEGACY_FAMILY_CTX_STORAGE_KEY = 'lnc4tl:master_family_ctx_v1';
 const MASTER_MODERATION_STORAGE_KEY = 'lnc4tl:master_moderation_v2';
 const LEGACY_MODERATION_STORAGE_KEY = 'lnc4tl:master_moderation_v1';
 const ABUSE_TAG_REGEX = /^\s*\[\[ABUSE_WARNING\]\]\s*/i;
 // Thang thời gian tạm dừng tăng dần (1 giờ, 3 giờ, 12 giờ, 1 ngày, 3 ngày) khi lăng mạ tới lần thứ 3
 const LOCKOUT_HOURS_LADDER = [1, 3, 12, 24, 72];
-const familyCtxMemoryCache = new Map<string, string>();
 
 export interface MasterModerationState {
   strikes: number;
@@ -107,116 +100,6 @@ export function recordMasterAbuseStrike(scopeKey: string): {
   return { state: nextState, justLocked: false, lockHours: 0 };
 }
 
-function formatKeyPalaceSummary(chart: NatalChart, keywords: string[], fallbackLabel: string): string {
-  const palace = chart.palaces.find((p) =>
-    keywords.some((kw) => p.name.toLowerCase().includes(kw))
-  );
-  if (!palace) return `${fallbackLabel}: Chưa rõ`;
-  const majors =
-    palace.majorStars.length > 0
-      ? palace.majorStars
-          .map(
-            (s) =>
-              `${s.name}${s.brightness ? `(${s.brightness})` : ''}${s.mutagen ? `[Hóa ${s.mutagen}]` : ''}`
-          )
-          .join(', ')
-      : 'Vô Chính Diệu';
-  const minorMutagens = palace.minorStars
-    .filter((s) => Boolean(s.mutagen))
-    .map((s) => `${s.name}[Hóa ${s.mutagen}]`)
-    .join(', ');
-  return `${palace.name} (${palace.ganZhi}): [${majors}]${
-    minorMutagens ? ` | Phụ tinh Tứ Hóa: [${minorMutagens}]` : ''
-  }`;
-}
-
-/**
- * Nạp & cache tóm tắt lá số các thành viên khác trong gia đình (chỉ tính 1 lần cho mỗi cấu hình gia đình).
- */
-export function buildFamilyMembersContext(currentProfile: PersonProfile): string {
-  let members: FamilyMember[] = [];
-  try {
-    members = getFamilyMembers();
-  } catch {
-    return '';
-  }
-
-  const others = members.filter(
-    (m) => m.id !== currentProfile.id || m.name.trim() !== currentProfile.name.trim()
-  );
-  if (others.length === 0) return '';
-
-  const fingerprint = `${currentProfile.id}::${others
-    .map((m) => `${m.id}|${m.name}|${m.role}|${m.gender}|${m.solarBirthDate}|${m.birthTimeIndex}`)
-    .join(';')}`;
-
-  const memHit = familyCtxMemoryCache.get(fingerprint);
-  if (memHit !== undefined) return memHit;
-
-  try {
-    localStorage.removeItem(LEGACY_FAMILY_CTX_STORAGE_KEY);
-    const rawCached = localStorage.getItem(FAMILY_CTX_STORAGE_KEY);
-    if (rawCached) {
-      const parsed = JSON.parse(rawCached) as { fingerprint?: string; text?: string };
-      if (parsed?.fingerprint === fingerprint && typeof parsed.text === 'string') {
-        familyCtxMemoryCache.set(fingerprint, parsed.text);
-        return parsed.text;
-      }
-    }
-  } catch {
-    // bỏ qua lỗi đọc cache
-  }
-
-  const blocks: string[] = [];
-  for (const m of others) {
-    try {
-      const memberProfile: PersonProfile = {
-        id: (m.slotKey === 'L' ? 'L' : 'T') as PersonId,
-        name: m.name,
-        gender: m.gender,
-        solarBirthDate: m.solarBirthDate,
-        birthTimeIndex: m.birthTimeIndex,
-        avatar: m.avatar,
-      };
-      const memberChart = getNatalChart(memberProfile);
-      const mMeta = getBirthAstroMeta(memberProfile, memberChart.fiveElement);
-      blocks.push(
-        [
-          `• ${m.name} (${m.role || 'Thành viên'}, ${mMeta.yinYangGender}) — Sinh DL: ${memberChart.solarDate} (ÂL: ${memberChart.lunarDate}, ${mMeta.birthHourLabel})`,
-          `  - Năm sinh: ${mMeta.yearCanChi || '?'} — Bản mệnh (Nạp âm): ${
-            mMeta.naYinName ? `${mMeta.naYinName} (Hành ${mMeta.naYinElement})` : 'Chưa rõ'
-          } | Cục: ${memberChart.fiveElement} (${mMeta.menhCucRelation}) | Mệnh chủ: ${memberChart.soul} | Thân chủ: ${memberChart.body}`,
-          `  - ${formatKeyPalaceSummary(memberChart, ['mệnh'], 'Mệnh')}`,
-          `  - ${formatKeyPalaceSummary(memberChart, ['quan'], 'Quan Lộc')}`,
-          `  - ${formatKeyPalaceSummary(memberChart, ['tài'], 'Tài Bạch')}`,
-          `  - ${formatKeyPalaceSummary(memberChart, ['phu thê', 'phối'], 'Phu Thê')}`,
-          `  - ${formatKeyPalaceSummary(memberChart, ['phúc'], 'Phúc Đức')}`,
-        ].join('\n')
-      );
-    } catch {
-      blocks.push(
-        `• ${m.name} (${m.role || 'Thành viên'}, ${m.gender === '男' ? 'Nam' : 'Nữ'}) — Sinh DL: ${m.solarBirthDate}`
-      );
-    }
-  }
-
-  const result =
-    blocks.length > 0
-      ? `=== HỒ SƠ & TÓM TẮT LÁ SỐ THÀNH VIÊN TRONG GIA ĐÌNH ===\n${blocks.join('\n')}`
-      : '';
-
-  familyCtxMemoryCache.set(fingerprint, result);
-  try {
-    localStorage.setItem(
-      FAMILY_CTX_STORAGE_KEY,
-      JSON.stringify({ fingerprint, text: result })
-    );
-  } catch {
-    // bỏ qua lỗi ghi cache
-  }
-  return result;
-}
-
 function formatPalaceLine(p: PalaceData): string {
   const majors = p.majorStars
     .map((s) => `${s.name}${s.brightness ? `(${s.brightness})` : ''}${s.mutagen ? `[Hóa ${s.mutagen}]` : ''}`)
@@ -267,7 +150,6 @@ export function buildFullAstroContext(
   }
 
   const enrichedNatal = buildEnrichedNatalSupplement(profile, chart, selectedDate);
-  const familyCtx = buildFamilyMembersContext(profile);
   const bodyPalace = chart.palaces.find((p) => p.isBodyPalace);
   const birthMeta = getBirthAstroMeta(profile, chart.fiveElement);
 
@@ -325,7 +207,9 @@ export function buildFullAstroContext(
     overlayLines.length > 0
       ? `• Sao Lưu Nhật hội chiếu các cung:\n${overlayLines.join('\n')}`
       : `• Sao Lưu Nhật vận chuyển điều hòa trên 12 cung.`,
-    ...(familyCtx ? [``, familyCtx] : []),
+    ``,
+    `=== PHẠM VI LUẬN GIẢI CÁ NHÂN ===`,
+    `• Ngữ cảnh chỉ nạp duy nhất lá số cá nhân của chủ tài khoản (${profile.name}). Khi đương số hỏi về tình duyên, hôn nhân, con cái, cha mẹ, anh chị em hoặc gia đạo, hãy luận giải trực tiếp qua các cung Phu Thê, Tử Tức (Tử Nữ), Phụ Mẫu, Huynh Đệ và Phúc Đức (kết hợp Tam Phương Tứ Chính & Lập Thái Cực) trên lá số cá nhân này.`,
   ].join('\n');
 }
 
