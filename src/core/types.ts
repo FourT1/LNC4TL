@@ -237,7 +237,7 @@ export interface JournalEntry {
 // App State
 // ---------------------------------------------------------------------------
 
-export type TabId = 'calendar' | 'chart' | 'expense' | 'gold';
+export type TabId = 'calendar' | 'chart';
 export type CalendarSubView = 'month' | 'daily';
 export type ChartSubView = 'natal';
 
@@ -245,134 +245,6 @@ export interface AppState {
   activeTab: TabId;
   selectedDate: Date;
   selectedPeople: PersonId[];
-}
-
-// ---------------------------------------------------------------------------
-// Quản Lý Chi Tiêu & Tài Chính Đôi Lứa (Tab 5)
-// ---------------------------------------------------------------------------
-
-/** Loại giao dịch: Khoản Chi ('expense') hoặc Nguồn Thu ('income') */
-export type TransactionType = 'expense' | 'income';
-
-/** Danh mục thu hoặc chi */
-export interface ExpenseCategory {
-  id: string;
-  name: string;
-  icon: string;
-  type: TransactionType;
-  /** Màu thanh tiến độ Tailwind */
-  barColorClass: string;
-  /** Màu chữ/badge Tailwind */
-  badgeClass: string;
-}
-
-/** Bản ghi giao dịch thu nhập / chi tiêu / tích sản (dùng UUID/string ID để đồng bộ Cloud không trùng lặp) */
-export interface TransactionRecord {
-  id: string;
-  /** Ngày phát sinh YYYY-MM-DD */
-  solarDate: string;
-  /** Người phát sinh: 'T' hoặc 'L' */
-  personId: PersonId;
-  /** Loại giao dịch: 'expense' (chi) hoặc 'income' (thu), mặc định 'expense' */
-  type?: TransactionType;
-  /** Mã danh mục */
-  categoryId: string;
-  /** Số tiền (VNĐ) */
-  amount: number;
-  /** Số chỉ vàng 9999 mua tích lũy (nếu categoryId === 'gold', ngược lại = 0) */
-  goldChi: number;
-  /** Ghi chú chi tiết */
-  note: string;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-/** Thống kê theo từng danh mục (cho T, L và cả 2) */
-export interface CategoryStatItem {
-  categoryId: string;
-  name: string;
-  icon: string;
-  type: TransactionType;
-  barColorClass: string;
-  badgeClass: string;
-  /** Tổng tiền danh mục theo bộ lọc người đang chọn */
-  amount: number;
-  /** Tỷ lệ % trên tổng thu hoặc tổng chi đang hiển thị (0-100) */
-  percentage: number;
-  /** Số tiền riêng của T trong danh mục này */
-  amountT: number;
-  /** Số tiền riêng của L trong danh mục này */
-  amountL: number;
-  /** Số lượng giao dịch thuộc danh mục */
-  count: number;
-}
-
-/** Kết quả tổng hợp tài chính: Nguồn Thu - Khoản Chi - Tích Lũy Ròng */
-export interface ExpenseSummaryResult {
-  /** Tổng nguồn thu tháng theo bộ lọc đang chọn (T, L hoặc Cả hai) */
-  totalIncome: number;
-  /** Tổng nguồn thu tháng của riêng T */
-  totalIncomeT: number;
-  /** Tổng nguồn thu tháng của riêng L */
-  totalIncomeL: number;
-  /** Tổng chi tiêu tháng theo bộ lọc đang chọn (T, L hoặc Cả hai) */
-  totalExpense: number;
-  /** Tổng chi tiêu tháng của riêng T */
-  totalExpenseT: number;
-  /** Tổng chi tiêu tháng của riêng L */
-  totalExpenseL: number;
-  /** Tích lũy ròng trong tháng = Tổng Thu - Tổng Chi */
-  netSavings: number;
-  /** Tỷ lệ tiết kiệm % = (Thu - Chi) / Thu * 100 */
-  savingsRate: number;
-  /** Tỷ lệ chi tiêu trên thu nhập % (0-100) để vẽ thanh tương quan */
-  expenseRatio: number;
-  /** Tổng số chỉ vàng 9999 tích lũy theo bộ lọc đang chọn */
-  totalGoldChi: number;
-  /** Số chỉ vàng tích lũy của T */
-  goldChiT: number;
-  /** Số chỉ vàng tích lũy của L */
-  goldChiL: number;
-  /** Giá trị quy đổi kho vàng theo giá bán ra lúc 07:00 sáng (VNĐ) */
-  goldValueVnd: number;
-  /** Đơn giá 1 chỉ vàng 9999 hiện tại (VNĐ/chỉ) */
-  goldPricePerChi: number;
-  /** Số lượng giao dịch trong tháng */
-  transactionCount: number;
-  /** Cơ cấu Nguồn Thu đã sắp xếp giảm dần theo số tiền */
-  incomeCategories: CategoryStatItem[];
-  /** Cơ cấu Khoản Chi đã sắp xếp giảm dần theo số tiền */
-  categories: CategoryStatItem[];
-}
-
-/** Bản ghi nhật ký biến động Kho Vàng Dự Trữ Chung (Chung của T và L) */
-export interface GoldLogEntry {
-  id: string;
-  /** Ngày giao dịch YYYY-MM-DD */
-  solarDate: string;
-  /** Hành động: 'buy' (Mua vào nhập kho) hoặc 'sell' (Bán ra xuất kho) */
-  action: 'buy' | 'sell';
-  /** Số lượng chỉ vàng 9999 */
-  goldChi: number;
-  /** Thương hiệu vàng (DOJI, PNJ, Bảo Tín Minh Châu, Phú Quý, SJC...) */
-  brand: string;
-  /** Ghi chú */
-  note: string;
-  createdAt?: string;
-}
-
-/** Tổng hợp lượng vàng dự trữ chung của T và L */
-export interface GoldReserveSummary {
-  /** Tổng số chỉ vàng dự trữ hiện có (= totalBoughtChi - totalSoldChi) */
-  currentReserveChi: number;
-  /** Tổng số chỉ vàng đã mua vào từ trước đến nay */
-  totalBoughtChi: number;
-  /** Tổng số chỉ vàng đã xuất bán từ trước đến nay */
-  totalSoldChi: number;
-  /** Số lần mua vào */
-  buyCount: number;
-  /** Số lần xuất bán */
-  sellCount: number;
 }
 
 // ---------------------------------------------------------------------------

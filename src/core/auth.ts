@@ -291,7 +291,7 @@ export function resolveAccountSpaceMode(
 
 /**
  * Ánh xạ một thành viên bất kỳ trong gia đình (tối đa 5 người) về slot 'T' hoặc 'L'
- * để tương thích 100% với các engine tính điểm cặp đôi / chi tiêu hiện có.
+ * để tương thích 100% với các engine tính điểm cặp đôi hiện có.
  */
 export function resolveMemberPersonSlot(
   memberId: string,

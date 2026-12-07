@@ -44,16 +44,6 @@ export {
 export { exportDatabase, importDatabase } from './db/backup_service';
 
 export {
-  getDeviceOwner,
-  getAllTransactions,
-  getTransactionsByMonth,
-  upsertTransaction,
-  getGoldVaultLogs,
-  addGoldVaultLog,
-  deleteTransaction,
-} from './db/expenses_gold_repo';
-
-export {
   getRememberedAccounts,
   saveRememberedAccount,
   removeRememberedAccount,

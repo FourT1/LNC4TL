@@ -40,8 +40,6 @@ import AccountSwitchModal from './components/AccountSwitchModal';
 import BirthProfileRequiredModal from './components/BirthProfileRequiredModal';
 import CalendarHubView from './views/CalendarHubView';
 import DestinyHubView from './views/DestinyHubView';
-import Tab5_Expense from './views/Tab5_Expense';
-import Tab6_GoldPrice from './views/Tab6_GoldPrice';
 
 async function notifyAnniversaries(): Promise<void> {
   if (!isTauriRuntime()) return;
@@ -171,14 +169,12 @@ const App: React.FC = () => {
     [activeTab, calendarSubView, ensureBirthProfile]
   );
 
-  // Phím tắt PC: Ctrl+B (Thu gọn Sidebar), Alt+1..4 (Chuyển Phân hệ)
+  // Phím tắt PC: Ctrl+B (Thu gọn Sidebar), Alt+1..2 (Chuyển Phân hệ)
   useEffect(() => {
     if (!authSession) return;
     const TAB_SHORTCUTS: Record<string, TabId> = {
       '1': 'calendar',
       '2': 'chart',
-      '3': 'expense',
-      '4': 'gold',
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
@@ -330,21 +326,6 @@ const App: React.FC = () => {
             selectedDate={selectedDate}
           />
         );
-      case 'expense':
-        return (
-          <Tab5_Expense
-            key={viewKey}
-            selectedPeople={selectedPeople}
-            selectedDate={selectedDate}
-            onOpenGoldPrice={() => setActiveTab('gold')}
-            isSoloAccount={isSoloAccount}
-            hasBirthProfile={hasBirthProfile}
-            onRequestBirthProfile={() => ensureBirthProfile('Tử Vi Tài Bạch', () => {})}
-          />
-        );
-      case 'gold':
-        // Chỉ mount khi tab đang mở → chuyển tab khác là polling giá vàng dừng hẳn
-        return <Tab6_GoldPrice />;
       default:
         return null;
     }

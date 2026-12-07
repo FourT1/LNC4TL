@@ -88,24 +88,10 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
         showDateNav: true,
       };
     }
-    if (activeTab === 'chart') {
-      return {
-        title: 'Tinh Bàn',
-        subtitle: 'An sao 12 cung & Đại Sư Tử Vi AI',
-        showDateNav: true,
-      };
-    }
-    if (activeTab === 'expense') {
-      return {
-        title: 'Quản Lý Chi Tiêu',
-        subtitle: 'Dòng tiền Thu – Chi, Kho Vàng & Đồng bộ Cloud',
-        showDateNav: true,
-      };
-    }
     return {
-      title: 'Giá Vàng Trực Tiếp',
-      subtitle: 'Biểu đồ & bảng giá vàng cập nhật theo phiên',
-      showDateNav: false,
+      title: 'Tinh Bàn',
+      subtitle: 'An sao 12 cung & Đại Sư Tử Vi AI',
+      showDateNav: true,
     };
   }, [activeTab, calendarSubView, onCalendarSubViewChange]);
   const profileT = profiles.T;
@@ -351,7 +337,7 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
         <button
           type="button"
           onClick={onOpenReminder}
-          title="Mở Thông báo hàng ngày (nhắc nhở, tin sáng, giá vàng)"
+          title="Mở Thông báo hàng ngày (nhắc nhở & thời tiết)"
           aria-label="Mở Thông báo hàng ngày"
           className="relative p-2 rounded-lg bg-[#131722] hover:bg-[#191f2e] border border-slate-700/60 hover:border-amber-500/40 text-amber-300 transition-all focus-ring"
         >

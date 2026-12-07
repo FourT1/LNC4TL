@@ -229,7 +229,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
           <p className="text-xs text-amber-400/70 tracking-[0.35em] mb-1">✦ ✦ ✦</p>
           <h1 className="text-2xl font-bold text-amber-400 tracking-wide">Lưu Nhật Các</h1>
           <p className="text-xs text-slate-400 mt-1">
-            Tử Vi Đẩu Số • Lịch Vạn Niên • Quản Lý Tài Chính Cá Nhân &amp; Gia Đình
+            Tử Vi Đẩu Số • Lịch Vạn Niên Cá Nhân &amp; Gia Đình
           </p>
         </div>
 
