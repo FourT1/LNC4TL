@@ -17,7 +17,7 @@ interface BirthProfileRequiredModalProps {
 
 /**
  * Popup yêu cầu nhập Hồ sơ Lá Số (Ngày sinh Dương lịch, Giờ sinh Âm lịch, Giới tính)
- * khi tài khoản mới chưa nhập hồ sơ lá số muốn dùng các tính năng Tử Vi / Trạch Nhật / Duyên Phận.
+ * khi tài khoản mới chưa nhập hồ sơ lá số muốn dùng các tính năng Tử Vi / Trạch Nhật.
  */
 const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
   isOpen,

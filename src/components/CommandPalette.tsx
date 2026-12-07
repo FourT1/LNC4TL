@@ -4,7 +4,6 @@ import {
   Sun,
   Calendar,
   Compass,
-  Heart,
   Wallet,
   TrendingUp,
   Bell,
@@ -125,19 +124,6 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({
         icon: <Compass className="w-4 h-4 text-amber-300" />,
         run: () => {
           onNavigateChart('natal');
-          onClose();
-        },
-      },
-      {
-        id: 'tab-chart-synastry',
-        group: 'Chuyển phân hệ',
-        label:
-          accountMode === 'solo'
-            ? 'Mở Duyên Phận (Chấm điểm đối tượng)'
-            : 'Mở Duyên Phận (Đối chiếu cặp đôi)',
-        icon: <Heart className="w-4 h-4 text-rose-400" />,
-        run: () => {
-          onNavigateChart('synastry');
           onClose();
         },
       },

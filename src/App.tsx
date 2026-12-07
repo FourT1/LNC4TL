@@ -156,18 +156,10 @@ const App: React.FC = () => {
     [currentMember]
   );
 
-  const requestMemberBirthProfile = useCallback(
-    (member: FamilyMember, featureName: string) => {
-      setBirthProfileGate({ featureName, targetMember: member });
-    },
-    []
-  );
-
   const handleTabChange = useCallback(
     (tab: TabId) => {
       if (tab === 'chart') {
         if (activeTab === 'chart') {
-          if (chartSubView !== 'natal') setChartSubView('natal');
           return;
         }
         ensureBirthProfile('Tinh Bàn', () => setActiveTab('chart'));
@@ -179,7 +171,7 @@ const App: React.FC = () => {
       }
       setActiveTab(tab);
     },
-    [activeTab, calendarSubView, chartSubView, ensureBirthProfile]
+    [activeTab, calendarSubView, ensureBirthProfile]
   );
 
   const handleNavigateCalendar = useCallback(
@@ -199,7 +191,7 @@ const App: React.FC = () => {
 
   const handleNavigateChart = useCallback(
     (sub: ChartSubView) => {
-      ensureBirthProfile(sub === 'synastry' ? 'Duyên Phận' : 'Tinh Bàn 12 Cung', () => {
+      ensureBirthProfile('Tinh Bàn 12 Cung', () => {
         setActiveTab('chart');
         setChartSubView(sub);
       });
@@ -372,10 +364,6 @@ const App: React.FC = () => {
             onSubViewChange={setChartSubView}
             selectedPeople={selectedPeople}
             selectedDate={selectedDate}
-            authSession={authSession}
-            familyMembers={familyMembers}
-            onMembersChanged={(updated) => setFamilyMembers([...updated])}
-            onRequestMemberBirthProfile={requestMemberBirthProfile}
           />
         );
       case 'expense':
@@ -435,9 +423,7 @@ const App: React.FC = () => {
         <TopWorkspaceBar
           activeTab={activeTab}
           calendarSubView={calendarSubView}
-          chartSubView={chartSubView}
           onCalendarSubViewChange={setCalendarSubView}
-          onChartSubViewChange={setChartSubView}
           selectedDate={selectedDate}
           onDateChange={setSelectedDate}
           selectedPeople={selectedPeople}
@@ -541,7 +527,7 @@ const App: React.FC = () => {
         onMembersChanged={(updated) => setFamilyMembers([...updated])}
       />
 
-      {/* Popup yêu cầu nhập Hồ sơ lá số trước khi dùng tính năng Tử Vi / Trạch Nhật / Duyên Phận */}
+      {/* Popup yêu cầu nhập Hồ sơ lá số trước khi dùng tính năng Tử Vi / Trạch Nhật */}
       <BirthProfileRequiredModal
         isOpen={Boolean(birthProfileGate)}
         featureName={birthProfileGate?.featureName || 'Tử Vi'}

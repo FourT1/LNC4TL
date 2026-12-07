@@ -13,7 +13,6 @@ import {
 import type {
   TabId,
   CalendarSubView,
-  ChartSubView,
   PersonId,
   FamilyMember,
   AccountSpaceMode,
@@ -25,9 +24,7 @@ import profiles from '../data/profiles.json';
 interface TopWorkspaceBarProps {
   activeTab: TabId;
   calendarSubView: CalendarSubView;
-  chartSubView: ChartSubView;
   onCalendarSubViewChange: (sub: CalendarSubView) => void;
-  onChartSubViewChange: (sub: ChartSubView) => void;
   selectedDate: Date;
   onDateChange: (date: Date) => void;
   selectedPeople: PersonId[];
@@ -58,9 +55,7 @@ const isSameCalendarDay = (a: Date, b: Date): boolean =>
 const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
   activeTab,
   calendarSubView,
-  chartSubView,
   onCalendarSubViewChange,
-  onChartSubViewChange,
   selectedDate,
   onDateChange,
   selectedPeople,
@@ -97,15 +92,6 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
       };
     }
     if (activeTab === 'chart') {
-      if (chartSubView === 'synastry') {
-        return {
-          parentLabel: 'Tinh Bàn',
-          onBackParent: () => onChartSubViewChange('natal'),
-          title: 'Duyên Phận',
-          subtitle: 'Đối chiếu tương hợp Ngũ hành, Mệnh – Thê & Phi Tinh',
-          showDateNav: false,
-        };
-      }
       return {
         title: 'Tinh Bàn',
         subtitle: 'An sao 12 cung & Đại Sư Tử Vi AI',
@@ -124,7 +110,7 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
       subtitle: 'Biểu đồ & bảng giá vàng cập nhật theo phiên',
       showDateNav: false,
     };
-  }, [activeTab, calendarSubView, chartSubView, onCalendarSubViewChange, onChartSubViewChange]);
+  }, [activeTab, calendarSubView, onCalendarSubViewChange]);
   const profileT = profiles.T;
   const profileL = profiles.L;
   const hasT = selectedPeople.includes('T');
