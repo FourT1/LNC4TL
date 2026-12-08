@@ -15,6 +15,7 @@ export interface LoginFormPanelProps {
   onRemoveRemembered: (email: string, e: React.MouseEvent) => void;
   onSubmit: (e: React.FormEvent) => void;
   onSwitchToRegister: () => void;
+  onForgotPassword: () => void;
 }
 
 /** Form Đăng nhập bằng Email & danh sách tài khoản cá nhân đã ghi nhớ trên thiết bị */
@@ -31,6 +32,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
   onRemoveRemembered,
   onSubmit,
   onSwitchToRegister,
+  onForgotPassword,
 }) => {
   const [showPassword, setShowPassword] = useState(false);
 
@@ -106,7 +108,16 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
       </div>
 
       <div>
-        <label className="block text-xs font-medium text-slate-300 mb-1.5">Mật khẩu</label>
+        <div className="flex items-center justify-between mb-1.5">
+          <label className="block text-xs font-medium text-slate-300">Mật khẩu</label>
+          <button
+            type="button"
+            onClick={onForgotPassword}
+            className="text-xs font-medium text-amber-300 hover:text-amber-200 transition-colors focus-ring rounded px-1"
+          >
+            Quên mật khẩu?
+          </button>
+        </div>
         <div className="relative">
           <Lock
             className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2"

@@ -1,15 +1,24 @@
 import React, { useState, useEffect } from 'react';
 import { AlertCircle, CheckCircle2, KeyRound, UserPlus } from 'lucide-react';
 import type { AuthSession, RememberedAccount } from '../core/types';
-import { validateEmail, validatePassword } from '../core/auth';
+import {
+  isEmailNotConfirmedError,
+  normalizeEmail,
+  validateEmail,
+  validatePassword,
+} from '../core/auth';
 import {
   getRememberedAccounts,
   loginWithEmail,
   registerWithEmail,
   removeRememberedAccount,
+  resendSignupOtp,
+  verifySignupOtp,
 } from '../data/db';
 import LoginFormPanel from './auth/LoginFormPanel';
 import RegisterAccountPanel from './auth/RegisterAccountPanel';
+import OtpVerifyPanel from './auth/OtpVerifyPanel';
+import ForgotPasswordPanel from './auth/ForgotPasswordPanel';
 
 interface LoginScreenProps {
   onAuthenticated: (session: AuthSession) => void;
@@ -37,6 +46,11 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
 
+  // Luồng xác thực OTP đăng ký & Quên mật khẩu
+  const [pendingSignupOtpEmail, setPendingSignupOtpEmail] = useState<string | null>(null);
+  const [signupOtpBanner, setSignupOtpBanner] = useState<string | null>(null);
+  const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
+
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
@@ -53,6 +67,8 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
   useEffect(() => {
     if (initialRegisterPrompt) {
       setActiveTab('register');
+      setPendingSignupOtpEmail(null);
+      setForgotPasswordOpen(false);
       setErrorMsg(null);
       setInfoMsg(null);
     }
@@ -60,6 +76,9 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
 
   const switchAuthTab = (tab: AuthTab) => {
     setActiveTab(tab);
+    setPendingSignupOtpEmail(null);
+    setSignupOtpBanner(null);
+    setForgotPasswordOpen(false);
     setErrorMsg(null);
     if (tab === 'register') {
       setInfoMsg(null);
@@ -85,7 +104,8 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
     setErrorMsg(null);
     setInfoMsg(null);
 
-    const eErr = validateEmail(loginEmail);
+    const cleanEmail = normalizeEmail(loginEmail);
+    const eErr = validateEmail(cleanEmail);
     if (eErr) {
       setErrorMsg(eErr);
       return;
@@ -94,12 +114,25 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
     setBusy(true);
     try {
       const session = await loginWithEmail({
-        email: loginEmail,
+        email: cleanEmail,
         password: loginPassword,
         rememberMe,
       });
       onAuthenticated(session);
     } catch (err) {
+      if (isEmailNotConfirmedError(err)) {
+        try {
+          await resendSignupOtp(cleanEmail);
+        } catch {
+          // Bắt êm lỗi cooldown 60s nếu mã OTP vừa được gửi trước đó
+        }
+        setErrorMsg(null);
+        setSignupOtpBanner(
+          `Tài khoản ${cleanEmail} chưa xác thực email. Vui lòng nhập mã OTP 6 số đã gửi tới hộp thư để kích hoạt và vào ngay ứng dụng.`
+        );
+        setPendingSignupOtpEmail(cleanEmail);
+        return;
+      }
       setErrorMsg(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
@@ -111,7 +144,8 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
     setErrorMsg(null);
     setInfoMsg(null);
 
-    const eErr = validateEmail(regEmail);
+    const cleanEmail = normalizeEmail(regEmail);
+    const eErr = validateEmail(cleanEmail);
     if (eErr) {
       setErrorMsg(eErr);
       return;
@@ -131,7 +165,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
     setBusy(true);
     try {
       const res = await registerWithEmail({
-        email: regEmail,
+        email: cleanEmail,
         password: regPassword,
         rememberMe,
       });
@@ -139,20 +173,42 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
         onAuthenticated(res.session);
         return;
       }
+
       setLoginEmail(res.email);
-      setLoginPassword('');
       setRegPassword('');
       setRegConfirmPassword('');
-      setActiveTab('login');
-      setInfoMsg(
-        `Đã gửi email xác thực tới ${res.email}. Vui lòng kiểm tra hộp thư và bấm liên kết kích hoạt rồi đăng nhập.`
+      setSignupOtpBanner(
+        `Đã gửi mã xác thực OTP 6 số tới ${res.email}. Vui lòng kiểm tra hộp thư và nhập mã bên dưới để kích hoạt tài khoản.`
       );
+      setPendingSignupOtpEmail(res.email);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
     }
   };
+
+  const handleVerifySignupOtp = async (token: string) => {
+    if (!pendingSignupOtpEmail) return;
+    setBusy(true);
+    try {
+      const session = await verifySignupOtp({
+        email: pendingSignupOtpEmail,
+        token,
+        rememberMe,
+      });
+      onAuthenticated(session);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResendSignupOtp = async () => {
+    if (!pendingSignupOtpEmail) return;
+    await resendSignupOtp(pendingSignupOtpEmail);
+  };
+
+  const inSubFlow = Boolean(pendingSignupOtpEmail) || forgotPasswordOpen;
 
   return (
     <div className="h-screen w-full bg-[#090b10] text-slate-200 flex items-center justify-center p-4 overflow-y-auto">
@@ -172,9 +228,10 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
         <div className="grid grid-cols-2 gap-1.5 p-2 bg-[#090b10]/80 border-b border-slate-800 text-xs">
           <button
             type="button"
+            disabled={busy}
             onClick={() => switchAuthTab('login')}
-            className={`py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all focus-ring ${
-              activeTab === 'login'
+            className={`py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all focus-ring disabled:opacity-50 ${
+              !inSubFlow && activeTab === 'login'
                 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
                 : 'text-slate-400 hover:text-slate-200 border border-transparent'
             }`}
@@ -185,9 +242,10 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
 
           <button
             type="button"
+            disabled={busy}
             onClick={() => switchAuthTab('register')}
-            className={`py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all focus-ring ${
-              activeTab === 'register'
+            className={`py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all focus-ring disabled:opacity-50 ${
+              !inSubFlow && activeTab === 'register'
                 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
                 : 'text-slate-400 hover:text-slate-200 border border-transparent'
             }`}
@@ -199,7 +257,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
 
         {/* Nội dung chính */}
         <div className="p-6 max-h-[75vh] overflow-y-auto space-y-4">
-          {infoMsg && (
+          {!inSubFlow && infoMsg && (
             <div className="px-3.5 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 text-xs flex items-start gap-2 leading-relaxed">
               <CheckCircle2
                 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"
@@ -210,14 +268,45 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
             </div>
           )}
 
-          {errorMsg && (
+          {!inSubFlow && errorMsg && (
             <div className="px-3.5 py-2.5 rounded-xl bg-red-500/15 border border-red-500/40 text-red-300 text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
               <span>{errorMsg}</span>
             </div>
           )}
 
-          {activeTab === 'login' ? (
+          {pendingSignupOtpEmail ? (
+            <OtpVerifyPanel
+              purpose="signup"
+              email={pendingSignupOtpEmail}
+              busy={busy}
+              initialCooldownSec={60}
+              infoBanner={signupOtpBanner}
+              onVerifyCode={handleVerifySignupOtp}
+              onResendCode={handleResendSignupOtp}
+              onBack={() => {
+                setLoginEmail(pendingSignupOtpEmail);
+                setPendingSignupOtpEmail(null);
+                setSignupOtpBanner(null);
+                setErrorMsg(null);
+              }}
+              backLabel="Đổi email / Quay lại"
+            />
+          ) : forgotPasswordOpen ? (
+            <ForgotPasswordPanel
+              initialEmail={loginEmail}
+              rememberMe={rememberMe}
+              busy={busy}
+              onBusyChange={setBusy}
+              onAuthenticated={onAuthenticated}
+              onBackToLogin={(prefillEmail) => {
+                if (prefillEmail) setLoginEmail(prefillEmail);
+                setForgotPasswordOpen(false);
+                setActiveTab('login');
+                setErrorMsg(null);
+              }}
+            />
+          ) : activeTab === 'login' ? (
             <LoginFormPanel
               rememberedList={rememberedList}
               loginEmail={loginEmail}
@@ -231,6 +320,11 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
               onRemoveRemembered={handleRemoveRemembered}
               onSubmit={handleLoginSubmit}
               onSwitchToRegister={() => switchAuthTab('register')}
+              onForgotPassword={() => {
+                setErrorMsg(null);
+                setInfoMsg(null);
+                setForgotPasswordOpen(true);
+              }}
             />
           ) : (
             <RegisterAccountPanel
