@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, Lock, Sparkles, User } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, Sparkles } from 'lucide-react';
 
 export interface RegisterAccountPanelProps {
-  regUsername: string;
-  onRegUsernameChange: (val: string) => void;
+  regEmail: string;
+  onRegEmailChange: (val: string) => void;
   regPassword: string;
   onRegPasswordChange: (val: string) => void;
   regConfirmPassword: string;
@@ -16,11 +16,11 @@ export interface RegisterAccountPanelProps {
 }
 
 /**
- * Form Đăng ký tài khoản cá nhân tối giản (chỉ gồm Tên đăng nhập, Mật khẩu, Nhập lại mật khẩu & Ghi nhớ đăng nhập).
+ * Form Đăng ký tài khoản cá nhân bằng Email & Mật khẩu qua Supabase Auth.
  */
 const RegisterAccountPanel: React.FC<RegisterAccountPanelProps> = ({
-  regUsername,
-  onRegUsernameChange,
+  regEmail,
+  onRegEmailChange,
   regPassword,
   onRegPasswordChange,
   regConfirmPassword,
@@ -36,18 +36,19 @@ const RegisterAccountPanel: React.FC<RegisterAccountPanelProps> = ({
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
-        <label className="block text-xs font-medium text-slate-300 mb-1.5">Tên đăng nhập *</label>
+        <label className="block text-xs font-medium text-slate-300 mb-1.5">Email *</label>
         <div className="relative">
-          <User
+          <Mail
             className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2"
             strokeWidth={1.5}
             aria-hidden="true"
           />
           <input
-            type="text"
-            value={regUsername}
-            onChange={(e) => onRegUsernameChange(e.target.value)}
-            placeholder="Ít nhất 3 ký tự (chữ không dấu, số, _ hoặc .)"
+            type="email"
+            autoComplete="email"
+            value={regEmail}
+            onChange={(e) => onRegEmailChange(e.target.value)}
+            placeholder="Nhập địa chỉ email của bạn (VD: ten.ban@gmail.com)"
             className="input-field pl-10 text-sm"
             autoFocus
             required
@@ -66,6 +67,7 @@ const RegisterAccountPanel: React.FC<RegisterAccountPanelProps> = ({
             />
             <input
               type={showRegPassword ? 'text' : 'password'}
+              autoComplete="new-password"
               value={regPassword}
               onChange={(e) => onRegPasswordChange(e.target.value)}
               placeholder="Ít nhất 6 ký tự"
@@ -101,6 +103,7 @@ const RegisterAccountPanel: React.FC<RegisterAccountPanelProps> = ({
             />
             <input
               type={showRegPassword ? 'text' : 'password'}
+              autoComplete="new-password"
               value={regConfirmPassword}
               onChange={(e) => onRegConfirmPasswordChange(e.target.value)}
               placeholder="Nhập lại mật khẩu"
@@ -130,7 +133,7 @@ const RegisterAccountPanel: React.FC<RegisterAccountPanelProps> = ({
           aria-hidden="true"
         />
         <p>
-          Thông tin ngày giờ sinh sẽ được nhập nhanh ngay khi bạn mở các tính năng Tử Vi hoặc Trạch Nhật.
+          Thông tin ngày giờ sinh sẽ được nhập nhanh ngay khi bạn mở các tính năng Tử Vi hoặc Trạch Nhật, đồng thời tự động đồng bộ qua tài khoản Email của bạn.
         </p>
       </div>
 

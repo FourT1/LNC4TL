@@ -8,7 +8,7 @@ import type {
   PersonProfile,
   ProfileRequirementLevel,
 } from './core/types';
-import { hasFullNatalProfile, meetsProfileRequirement } from './core/auth';
+import { hasFullNatalProfile, isAdminRole, meetsProfileRequirement } from './core/auth';
 import { getUpcomingHolidays, type UpcomingHoliday } from './core/calendar_engine';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
@@ -21,6 +21,7 @@ import {
   getCurrentAuthSession,
   getCurrentPersonalProfile,
   logoutAuthSession,
+  syncUserDataFromSupabase,
   type UpcomingSpecialEvent,
 } from './data/db';
 import {
@@ -179,6 +180,16 @@ const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [authSession, toggleSidebar, handleTabChange]);
 
+  const refreshCloudSpecialEvents = useCallback(async (accountId: string) => {
+    try {
+      await syncUserDataFromSupabase(accountId);
+      const syncedSpecials = await getUpcomingSpecialEvents(7, new Date(), accountId);
+      setUpcomingSpecialEvents(syncedSpecials);
+    } catch {
+      // Giữ dữ liệu cache cục bộ khi mất mạng
+    }
+  }, []);
+
   const loadStartupReminders = useCallback(async (accountId?: string) => {
     const holidays = getUpcomingHolidays(new Date(), 7);
     let specialEvents: UpcomingSpecialEvent[] = [];
@@ -212,6 +223,7 @@ const App: React.FC = () => {
           setActiveProfile(profile);
           void notifyUpcomingEventsOnce(session.accountId);
           await loadStartupReminders(session.accountId);
+          void refreshCloudSpecialEvents(session.accountId);
         }
         setDbReady(true);
       })
@@ -223,10 +235,11 @@ const App: React.FC = () => {
           setAuthSession(session);
           setActiveProfile(getActiveProfile());
           await loadStartupReminders(session.accountId);
+          void refreshCloudSpecialEvents(session.accountId);
         }
         setDbReady(true);
       });
-  }, [loadStartupReminders]);
+  }, [loadStartupReminders, refreshCloudSpecialEvents]);
 
   const handleAuthenticated = async (session: AuthSession) => {
     setLoginRegisterPrompt(false);
@@ -238,6 +251,7 @@ const App: React.FC = () => {
     setActiveProfile(profile);
     void notifyUpcomingEventsOnce(session.accountId);
     await loadStartupReminders(session.accountId);
+    void refreshCloudSpecialEvents(session.accountId);
   };
 
   const handleLogout = async () => {
@@ -325,6 +339,8 @@ const App: React.FC = () => {
     );
   }
 
+  const isAdmin = isAdminRole(authSession.role);
+
   return (
     <div className="h-screen w-full flex overflow-hidden bg-[#090b10]">
       <Sidebar
@@ -342,10 +358,9 @@ const App: React.FC = () => {
           activeTab={activeTab}
           calendarSubView={calendarSubView}
           onCalendarSubViewChange={setCalendarSubView}
-          selectedDate={selectedDate}
-          onDateChange={setSelectedDate}
           onOpenReminder={() => setReminderOpen(true)}
           reminderCount={upcomingSpecialEvents.length + upcomingHolidays.length}
+          isAdmin={isAdmin}
         />
 
         <main className="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden">

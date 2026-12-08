@@ -1,27 +1,27 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, Lock, Trash2, User } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, Trash2 } from 'lucide-react';
 import type { RememberedAccount } from '../../core/types';
 
 export interface LoginFormPanelProps {
   rememberedList: RememberedAccount[];
-  loginUsername: string;
-  onLoginUsernameChange: (val: string) => void;
+  loginEmail: string;
+  onLoginEmailChange: (val: string) => void;
   loginPassword: string;
   onLoginPasswordChange: (val: string) => void;
   rememberMe: boolean;
   onRememberMeChange: (val: boolean) => void;
   busy: boolean;
   onSelectRemembered: (acc: RememberedAccount) => void;
-  onRemoveRemembered: (username: string, e: React.MouseEvent) => void;
+  onRemoveRemembered: (email: string, e: React.MouseEvent) => void;
   onSubmit: (e: React.FormEvent) => void;
   onSwitchToRegister: () => void;
 }
 
-/** Form Đăng nhập & danh sách tài khoản cá nhân đã ghi nhớ trên thiết bị */
+/** Form Đăng nhập bằng Email & danh sách tài khoản cá nhân đã ghi nhớ trên thiết bị */
 const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
   rememberedList,
-  loginUsername,
-  onLoginUsernameChange,
+  loginEmail,
+  onLoginEmailChange,
   loginPassword,
   onLoginPasswordChange,
   rememberMe,
@@ -43,11 +43,13 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {rememberedList.map((item) => {
+              const itemEmail = item.email || item.username || '';
               const isSelected =
-                loginUsername.trim().toLowerCase() === item.username.toLowerCase();
+                Boolean(itemEmail) &&
+                loginEmail.trim().toLowerCase() === itemEmail.toLowerCase();
               return (
                 <div
-                  key={item.accountId || item.username}
+                  key={item.accountId || itemEmail}
                   onClick={() => onSelectRemembered(item)}
                   className={`cursor-pointer p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all ${
                     isSelected
@@ -59,18 +61,18 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
                     <span className="text-xl shrink-0">{item.avatar || '🐉'}</span>
                     <div className="min-w-0">
                       <p className="text-xs font-bold truncate leading-normal py-[0.08em]">
-                        {item.displayName || item.username}
+                        {item.displayName || itemEmail}
                       </p>
                       <p className="text-[10px] text-slate-400 truncate leading-normal py-[0.08em]">
-                        @{item.username}
+                        {itemEmail}
                       </p>
                     </div>
                   </div>
                   <button
                     type="button"
-                    onClick={(e) => onRemoveRemembered(item.username, e)}
+                    onClick={(e) => onRemoveRemembered(itemEmail, e)}
                     title="Quên tài khoản này"
-                    aria-label={`Quên tài khoản ${item.username}`}
+                    aria-label={`Quên tài khoản ${itemEmail}`}
                     className="p-1.5 rounded-md text-slate-500 hover:text-red-400 transition-colors focus-ring shrink-0"
                   >
                     <Trash2 className="w-4 h-4" strokeWidth={1.5} />
@@ -83,18 +85,19 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
       )}
 
       <div>
-        <label className="block text-xs font-medium text-slate-300 mb-1.5">Tên đăng nhập</label>
+        <label className="block text-xs font-medium text-slate-300 mb-1.5">Email</label>
         <div className="relative">
-          <User
+          <Mail
             className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2"
             strokeWidth={1.5}
             aria-hidden="true"
           />
           <input
-            type="text"
-            value={loginUsername}
-            onChange={(e) => onLoginUsernameChange(e.target.value)}
-            placeholder="Nhập tên đăng nhập của bạn"
+            type="email"
+            autoComplete="email"
+            value={loginEmail}
+            onChange={(e) => onLoginEmailChange(e.target.value)}
+            placeholder="Nhập địa chỉ email của bạn"
             className="input-field pl-10 text-sm"
             autoFocus
             required
@@ -112,6 +115,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
           />
           <input
             type={showPassword ? 'text' : 'password'}
+            autoComplete="current-password"
             value={loginPassword}
             onChange={(e) => onLoginPasswordChange(e.target.value)}
             placeholder="Nhập mật khẩu"

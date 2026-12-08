@@ -18,7 +18,6 @@ import type {
 } from '../core/types';
 import {
   MASTER_QUICK_PROMPTS,
-  getAiGatewayConfig,
   buildSessionTitle,
   buildConversationSummary,
   getMasterModerationState,
@@ -28,6 +27,7 @@ import {
   type MasterModerationState,
 } from '../core/ai_chat_service';
 import {
+  getActiveAuthSessionSync,
   getAiChatMessages,
   appendAiChatMessage,
   clearAiChatMessages,
@@ -45,6 +45,7 @@ export interface MasterTuViChatModalProps {
   chart: NatalChart;
   horoscope: DailyHoroscope | null;
   selectedDate: Date;
+  isAdmin?: boolean;
 }
 
 interface ModalGatewayError {
@@ -78,7 +79,12 @@ const MasterTuViChatModal: React.FC<MasterTuViChatModalProps> = ({
   chart,
   horoscope,
   selectedDate,
+  isAdmin,
 }) => {
+  const resolvedIsAdmin =
+    typeof isAdmin === 'boolean'
+      ? isAdmin
+      : getActiveAuthSessionSync()?.role === 'admin';
   const accountId = profile.id;
   const moderationScopeKey = accountId || profile.name;
 
@@ -178,7 +184,7 @@ const MasterTuViChatModal: React.FC<MasterTuViChatModalProps> = ({
           horoscope,
           selectedDate,
         });
-        const currentModel = autoRes.modelUsed ?? getAiGatewayConfig().model;
+        const currentModel = autoRes.modelUsed || '';
 
         if (autoRes.ok && autoRes.content) {
           const savedMsg = await appendAiChatMessage(
@@ -209,7 +215,7 @@ const MasterTuViChatModal: React.FC<MasterTuViChatModalProps> = ({
         setGatewayError({
           message: err instanceof Error ? err.message : String(err),
           category: 'system',
-          model: getAiGatewayConfig().model,
+          model: '',
           retryAction: 'auto',
         });
       } finally {
@@ -287,7 +293,7 @@ const MasterTuViChatModal: React.FC<MasterTuViChatModalProps> = ({
         horoscope,
         selectedDate,
       });
-      const currentModel = res.modelUsed ?? getAiGatewayConfig().model;
+      const currentModel = res.modelUsed || '';
 
       if (res.ok && res.reply) {
         if (res.abuseDetected) {
@@ -322,7 +328,7 @@ const MasterTuViChatModal: React.FC<MasterTuViChatModalProps> = ({
       setGatewayError({
         message: err instanceof Error ? err.message : String(err),
         category: 'system',
-        model: getAiGatewayConfig().model,
+        model: '',
         retryAction: { question: text },
       });
     } finally {
@@ -359,7 +365,7 @@ const MasterTuViChatModal: React.FC<MasterTuViChatModalProps> = ({
       setGatewayError({
         message: err instanceof Error ? err.message : String(err),
         category: 'system',
-        model: getAiGatewayConfig().model,
+        model: '',
         retryAction: { question: text },
       });
     }
@@ -472,7 +478,7 @@ const MasterTuViChatModal: React.FC<MasterTuViChatModalProps> = ({
           <div className="mx-6 mt-3 p-3.5 rounded-xl bg-slate-950/85 border border-amber-500/35 space-y-2 shrink-0">
             <div className="flex items-center justify-between text-xs">
               <span className="font-bold text-amber-300">
-                📜 5 cuộc hội thoại gần nhất (lưu trong 7 ngày)
+                5 cuộc hội thoại gần nhất (lưu trong 7 ngày)
               </span>
               <button
                 type="button"
@@ -513,20 +519,24 @@ const MasterTuViChatModal: React.FC<MasterTuViChatModalProps> = ({
           </div>
         )}
         {gatewayError && (
-          <div className="mx-6 mt-3 px-4 py-3 rounded-xl bg-red-950/50 border border-red-500/45 flex items-start justify-between gap-3 text-xs text-red-100 shrink-0">
+          <div className="mx-6 mt-3 px-4 py-3 rounded-xl bg-red-950/50 border border-red-500/45 flex items-center justify-between gap-3 text-xs text-red-100 shrink-0">
             <div className="flex items-start gap-2.5 min-w-0">
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" strokeWidth={1.5} />
               <div className="min-w-0 space-y-1 leading-relaxed break-words">
-                {gatewayError.category === 'api_or_model' ? (
+                {!resolvedIsAdmin ? (
+                  <p className="font-semibold text-amber-200">
+                    Tính năng Đại Sư Tử Vi AI tạm thời gián đoạn. Vui lòng liên hệ Admin để khắc phục.
+                  </p>
+                ) : gatewayError.category === 'api_or_model' ? (
                   <>
                     <p className="font-bold text-amber-300">
-                      Lỗi API Key hoặc cấu hình kết nối AI
+                      Lỗi API Key trên Supabase Vault hoặc cấu hình Model AI
                     </p>
                     <p className="whitespace-pre-wrap text-red-200">{gatewayError.message}</p>
                     <p className="text-slate-300">
-                      Vui lòng kiểm tra lại API Key hoặc cấu hình kết nối tại{' '}
+                      Vui lòng kiểm tra lại API Key hoặc cấu hình Model tại{' '}
                       <strong className="text-amber-300">
-                        Cài Đặt Tài Khoản → Tài Khoản &amp; Gateway AI
+                        Cài Đặt Tài Khoản → AI Gateway
                       </strong>
                       .
                     </p>
@@ -534,13 +544,14 @@ const MasterTuViChatModal: React.FC<MasterTuViChatModalProps> = ({
                 ) : (
                   <>
                     <p className="font-bold text-red-300">
-                      Lỗi hệ thống / phản hồi từ Gateway
+                      Lỗi kết nối hệ thống / phản hồi từ Edge Function AI
                     </p>
-                    <p className="text-amber-200">
-                      Đã xảy ra lỗi không liên quan đến API Key hoặc Model. Vui lòng liên hệ
-                      tác giả qua email{' '}
-                      <strong className="underline text-amber-300">tuns2k@gmail.com</strong> để
-                      được hỗ trợ.
+                    <p className="text-slate-300">
+                      Vui lòng kiểm tra trạng thái Edge Function hoặc cấu hình nguồn AI đám mây tại{' '}
+                      <strong className="text-amber-300">
+                        Cài Đặt Tài Khoản → AI Gateway
+                      </strong>
+                      .
                     </p>
                     <p className="whitespace-pre-wrap text-[11px] text-slate-300 font-mono">
                       Chi tiết kỹ thuật: {gatewayError.message}

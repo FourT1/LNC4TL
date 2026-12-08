@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { AlertCircle, KeyRound, UserPlus } from 'lucide-react';
+import { AlertCircle, CheckCircle2, KeyRound, UserPlus } from 'lucide-react';
 import type { AuthSession, RememberedAccount } from '../core/types';
-import { validatePassword, validateUsername } from '../core/auth';
+import { validateEmail, validatePassword } from '../core/auth';
 import {
   getRememberedAccounts,
-  loginWithPassword,
-  registerPersonalAccount,
+  loginWithEmail,
+  registerWithEmail,
   removeRememberedAccount,
 } from '../data/db';
 import LoginFormPanel from './auth/LoginFormPanel';
@@ -27,24 +27,25 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
   );
   const [rememberedList, setRememberedList] = useState<RememberedAccount[]>([]);
 
-  // Đăng nhập
-  const [loginUsername, setLoginUsername] = useState('');
+  // Đăng nhập bằng Email
+  const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
 
-  // Đăng ký cá nhân tối giản
-  const [regUsername, setRegUsername] = useState('');
+  // Đăng ký bằng Email
+  const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
 
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
   useEffect(() => {
     const saved = getRememberedAccounts();
     setRememberedList(saved);
     if (saved.length > 0) {
-      setLoginUsername(saved[0].username);
+      setLoginEmail(saved[0].email || saved[0].username || '');
       setRememberMe(true);
     }
   }, []);
@@ -53,34 +54,47 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
     if (initialRegisterPrompt) {
       setActiveTab('register');
       setErrorMsg(null);
+      setInfoMsg(null);
     }
   }, [initialRegisterPrompt]);
 
   const switchAuthTab = (tab: AuthTab) => {
     setActiveTab(tab);
     setErrorMsg(null);
+    if (tab === 'register') {
+      setInfoMsg(null);
+    }
   };
 
   const handleSelectRemembered = (acc: RememberedAccount) => {
     setErrorMsg(null);
-    setLoginUsername(acc.username);
+    setInfoMsg(null);
+    setLoginEmail(acc.email || acc.username || '');
     setLoginPassword('');
     setRememberMe(true);
   };
 
-  const handleRemoveRemembered = (uname: string, e: React.MouseEvent) => {
+  const handleRemoveRemembered = (email: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    removeRememberedAccount(uname);
+    removeRememberedAccount(email);
     setRememberedList(getRememberedAccounts());
   };
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setInfoMsg(null);
+
+    const eErr = validateEmail(loginEmail);
+    if (eErr) {
+      setErrorMsg(eErr);
+      return;
+    }
+
     setBusy(true);
     try {
-      const session = await loginWithPassword({
-        username: loginUsername,
+      const session = await loginWithEmail({
+        email: loginEmail,
         password: loginPassword,
         rememberMe,
       });
@@ -95,10 +109,11 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setInfoMsg(null);
 
-    const uErr = validateUsername(regUsername);
-    if (uErr) {
-      setErrorMsg(uErr);
+    const eErr = validateEmail(regEmail);
+    if (eErr) {
+      setErrorMsg(eErr);
       return;
     }
 
@@ -115,12 +130,23 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
 
     setBusy(true);
     try {
-      const session = await registerPersonalAccount({
-        username: regUsername,
+      const res = await registerWithEmail({
+        email: regEmail,
         password: regPassword,
         rememberMe,
       });
-      onAuthenticated(session);
+      if (res.status === 'authenticated') {
+        onAuthenticated(res.session);
+        return;
+      }
+      setLoginEmail(res.email);
+      setLoginPassword('');
+      setRegPassword('');
+      setRegConfirmPassword('');
+      setActiveTab('login');
+      setInfoMsg(
+        `Đã gửi email xác thực tới ${res.email}. Vui lòng kiểm tra hộp thư và bấm liên kết kích hoạt rồi đăng nhập.`
+      );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
     } finally {
@@ -173,6 +199,17 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
 
         {/* Nội dung chính */}
         <div className="p-6 max-h-[75vh] overflow-y-auto space-y-4">
+          {infoMsg && (
+            <div className="px-3.5 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 text-xs flex items-start gap-2 leading-relaxed">
+              <CheckCircle2
+                className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+              <span>{infoMsg}</span>
+            </div>
+          )}
+
           {errorMsg && (
             <div className="px-3.5 py-2.5 rounded-xl bg-red-500/15 border border-red-500/40 text-red-300 text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
@@ -183,8 +220,8 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
           {activeTab === 'login' ? (
             <LoginFormPanel
               rememberedList={rememberedList}
-              loginUsername={loginUsername}
-              onLoginUsernameChange={setLoginUsername}
+              loginEmail={loginEmail}
+              onLoginEmailChange={setLoginEmail}
               loginPassword={loginPassword}
               onLoginPasswordChange={setLoginPassword}
               rememberMe={rememberMe}
@@ -197,8 +234,8 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
             />
           ) : (
             <RegisterAccountPanel
-              regUsername={regUsername}
-              onRegUsernameChange={setRegUsername}
+              regEmail={regEmail}
+              onRegEmailChange={setRegEmail}
               regPassword={regPassword}
               onRegPasswordChange={setRegPassword}
               regConfirmPassword={regConfirmPassword}

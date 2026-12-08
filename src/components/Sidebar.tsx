@@ -66,8 +66,16 @@ const Sidebar: React.FC<SidebarProps> = ({
     });
   }, []);
 
+  const isAdmin = authSession.role === 'admin';
   const displayAvatar = profile?.avatar || authSession.avatar || '🐉';
-  const displayName = profile?.name || authSession.displayName || authSession.username;
+  const displayName =
+    profile?.name || authSession.displayName || authSession.email || authSession.username;
+  const accountSubtitle = isAdmin
+    ? 'Quản trị • AI & Cài đặt'
+    : 'Hồ sơ cá nhân & Mật khẩu';
+  const accountButtonTitle = isAdmin
+    ? 'Quản trị Hồ sơ cá nhân, AI Gateway, Mật khẩu & Supabase'
+    : 'Quản lý Hồ sơ cá nhân & Mật khẩu';
 
   return (
     <aside
@@ -162,7 +170,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         <button
           type="button"
           onClick={onOpenAccountModal}
-          title="Quản lý Hồ sơ cá nhân, Mật khẩu & Cài đặt AI Gateway"
+          title={accountButtonTitle}
           className={`w-full ${
             collapsed ? 'p-2 justify-center' : 'px-2.5 py-2 justify-between'
           } rounded-xl bg-[#131722] hover:bg-[#191f2e] border border-slate-700/60 hover:border-amber-500/40 flex items-center gap-2 text-left transition-all focus-ring`}
@@ -171,11 +179,18 @@ const Sidebar: React.FC<SidebarProps> = ({
             <span className="text-base shrink-0">{displayAvatar}</span>
             {!collapsed && (
               <div className="min-w-0">
-                <p className="text-xs font-bold text-slate-200 truncate leading-normal py-[0.08em]">
-                  {displayName}
-                </p>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <p className="text-xs font-bold text-slate-200 truncate leading-normal py-[0.08em]">
+                    {displayName}
+                  </p>
+                  {isAdmin && (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-[9px] font-bold tracking-wider text-amber-300 shrink-0 leading-none">
+                      ADMIN
+                    </span>
+                  )}
+                </div>
                 <p className="text-[10px] text-amber-400/85 truncate leading-normal py-[0.08em]">
-                  Hồ sơ cá nhân • AI &amp; Cài đặt
+                  {accountSubtitle}
                 </p>
               </div>
             )}
