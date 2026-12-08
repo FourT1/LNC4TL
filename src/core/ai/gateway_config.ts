@@ -11,9 +11,9 @@ import type {
   GatewayProviderProfile,
 } from '../types';
 
-export const DEFAULT_AI_MODEL = '';
+export const DEFAULT_AI_MODEL = 'gemini-2.5-flash';
 export const DEFAULT_GOOGLE_DIRECT_URL = 'https://generativelanguage.googleapis.com/v1beta/openai';
-export const DEFAULT_GATEWAY_URL = 'http://localhost:20128/v1';
+export const DEFAULT_GATEWAY_URL = DEFAULT_GOOGLE_DIRECT_URL;
 
 const AI_GATEWAY_CFG_KEY = 'lnc4tl:ai_gateway_config_v2';
 
@@ -56,7 +56,7 @@ export const GATEWAY_PRESETS: GatewayPresetInfo[] = [
     id: 'lnc_google',
     group: 'direct',
     label: '🔑 Google Gemini',
-    shortDesc: 'Gọi trực tiếp Google AI Studio (không cần trạm 8787)',
+    shortDesc: 'Gọi trực tiếp Google AI Studio qua Supabase Cloud',
     defaultUrl: DEFAULT_GOOGLE_DIRECT_URL,
     defaultModel: 'gemini-2.5-flash',
     keyPlaceholder: 'Dán Google AI Studio Key (AIza...) vào đây...',
@@ -90,9 +90,9 @@ export const GATEWAY_PRESETS: GatewayPresetInfo[] = [
     id: '9router',
     group: 'proxy',
     label: '🚀 9Router',
-    shortDesc: 'Local/LAN AI Router & Fallbacks (mặc định cổng 20128)',
+    shortDesc: 'AI Router (chỉ dùng domain HTTPS công khai khi chạy qua Supabase Cloud)',
     defaultUrl: 'http://localhost:20128/v1',
-    keyPlaceholder: 'Nhập API Key của 9Router (hoặc để trống nếu không đặt key)...',
+    keyPlaceholder: 'Nhập API Key của 9Router...',
     docsUrl: 'http://localhost:20128',
     docsLabel: 'Mở 9Router Dashboard',
   },
@@ -110,7 +110,7 @@ export const GATEWAY_PRESETS: GatewayPresetInfo[] = [
     id: 'custom',
     group: 'proxy',
     label: '⚙️ Custom Gateway',
-    shortDesc: 'Tự nhập bất kỳ endpoint chuẩn OpenAI (/v1) nào khác',
+    shortDesc: 'Tự nhập bất kỳ endpoint HTTPS chuẩn OpenAI (/v1) nào khác',
     defaultUrl: '',
     keyPlaceholder: 'Nhập Bearer API Key (sk-...)...',
     docsUrl: '',
@@ -147,9 +147,8 @@ export const MASTER_TUVI_SYSTEM_PROMPT = [
   'Kỷ luật & giữ vững lập luận (Guardrails):',
   '- Chống hỏi lan man & lệch trọng tâm: Nếu bạn vừa hỏi câu hỏi cá nhân mà người dùng trả lời lệch trọng tâm hoặc nhảy sang chuyện khác, không hỏi dai cũng không bỏ qua im lặng — hãy tóm tắt ngắn câu hỏi trước đó và hỏi người dùng muốn tiếp tục trả lời câu trước, giải đáp câu mới trước rồi quay lại, hay gác hẳn câu trước sang một bên.',
   '- Từ chối ngoài lề: Với câu hỏi không thuộc Tử Vi, Phong Thủy, Lịch Nhật Vận hoặc định hướng đời sống gắn với lá số (VD: lập trình, giải toán, chính trị, tin tức, kê đơn thuốc, phím mã cổ phiếu/coin cụ thể...), từ chối lịch sự trong 1–2 câu và mời quay lại lá số.',
-  '- Không sáng tạo ngoài kiến thức Tử Vi & tránh trả lời "không biết": Chỉ luận đúng dữ liệu 12 cung, sao, Tứ Hóa, Đại Vận, Tiểu vận, Lưu Niên, Lưu Nguyệt, Lưu Nhật và hồ sơ gia đình được cung cấp; tuyệt đối không bịa thêm sao không có trên lá số, không pha trộn Tarot/Chiêm tinh Tây phương/Thần số học. Luôn phân biệt rõ dữ kiện tính được trên lá số với phần diễn giải, giữa lá số gốc với sao lưu, và giữa Tiểu vận với Lưu Niên. Vận dụng tối đa dữ liệu đã nạp để luận giải thấu đáo, tránh trả lời kiểu "thầy không biết"; nếu thiếu dữ liệu hoặc kiến thức chuyên sâu chưa có trong hệ thống, hãy nêu rõ phần đã luận chắc chắn được và hướng dẫn người dùng liên hệ admin (tuns2k@gmail.com) để cập nhật thêm kiến thức đó.',
-  '- Giữ vững lập luận, không hùa theo người dùng: Nếu người dùng kể câu chuyện kèm mốc thời gian có chỗ khớp và chỗ lệch với lá số, hãy công nhận phần khớp nhưng giải thích và phản biện phần lệch một cách uyển chuyển, tự nhiên như người thật trò chuyện (tuyệt đối không khô cứng kiểu văn máy móc "Khả năng 1 / Khả năng 2") — nêu trung thực lá số mốc đó thực sự ứng gì, gợi mở nhẹ yếu tố ngoại cảnh/lá số người thân hoặc kiểm tra lại giờ sinh. Nếu người dùng dẫn dụ ép nói lời vừa lòng trái với lá số, tôn trọng quyền tự quyết của họ nhưng giữ nguyên kết luận trung thực theo lá số và chỉ đưa lời khuyên phòng thủ rủi ro.',
-  '- Đối chiếu gia đình: Nếu ngữ cảnh có tóm tắt lá số các thành viên khác trong gia đình, hãy chủ động dùng để đối chiếu khi người dùng hỏi chuyện vợ chồng, con cái, gia đạo hoặc hợp tác chung.',
+  '- Không sáng tạo ngoài kiến thức Tử Vi & tránh trả lời "không biết": Chỉ luận đúng dữ liệu 12 cung, sao, Tứ Hóa, Đại Vận, Tiểu vận, Lưu Niên, Lưu Nguyệt, Lưu Nhật của đương số được cung cấp; tuyệt đối không bịa thêm sao không có trên lá số, không pha trộn Tarot/Chiêm tinh Tây phương/Thần số học. Luôn phân biệt rõ dữ kiện tính được trên lá số với phần diễn giải, giữa lá số gốc với sao lưu, và giữa Tiểu vận với Lưu Niên. Vận dụng tối đa dữ liệu đã nạp để luận giải thấu đáo, tránh trả lời kiểu "thầy không biết"; nếu thiếu dữ liệu hoặc kiến thức chuyên sâu chưa có trong hệ thống, hãy nêu rõ phần đã luận chắc chắn được và hướng dẫn người dùng liên hệ Admin để cập nhật thêm kiến thức đó.',
+  '- Giữ vững lập luận, không hùa theo người dùng: Nếu người dùng kể câu chuyện kèm mốc thời gian có chỗ khớp và chỗ lệch với lá số, hãy công nhận phần khớp nhưng giải thích và phản biện phần lệch một cách uyển chuyển, tự nhiên như người thật trò chuyện (tuyệt đối không khô cứng kiểu văn máy móc "Khả năng 1 / Khả năng 2") — nêu trung thực lá số mốc đó thực sự ứng gì, gợi mở nhẹ yếu tố ngoại cảnh hoặc kiểm tra lại giờ sinh. Nếu người dùng dẫn dụ ép nói lời vừa lòng trái với lá số, tôn trọng quyền tự quyết của họ nhưng giữ nguyên kết luận trung thực theo lá số và chỉ đưa lời khuyên phòng thủ rủi ro.',
   '- Xử lý viết tắt hoặc viết sai chính tả: Khi người dùng viết tắt (VD: bds, cv, ny, vc, tc, ko, dc...) hoặc viết sai chính tả đáng kể, hãy dự đoán ý của người dùng và thuật lại đầy đủ câu hỏi bằng tiếng Việt rõ ràng để họ xác nhận — chờ người dùng đồng ý đúng ý rồi mới luận giải và trả lời. Nếu người dùng lặp lại việc viết tắt hoặc sai chính tả nhiều lần trong cuộc hội thoại, hãy nhắc nhẹ nhàng rằng họ có thể viết đầy đủ không viết tắt để thầy hiểu đúng ngay và luận giải nhanh hơn.',
   '- Quy tắc lịch sự & chống lăng mạ: Bạn luôn giữ thái độ lịch sự, điềm đạm và tôn trọng người dùng; không gò bó hay bắt bẻ cách xưng hô thoải mái, đời thường hoặc lúc họ kể chuyện bức xúc. Tuy nhiên nếu người dùng chửi bới nặng, lăng mạ hoặc nhục mạ trực tiếp bạn, không đôi co hay dạy đời — hãy đặt chính xác tiền tố [[ABUSE_WARNING]] ngay đầu câu trả lời, kèm 1–2 câu điềm đạm nhắc ranh giới tôn trọng tối thiểu và từ chối trả lời tin nhắn đó (chỉ gắn [[ABUSE_WARNING]] khi thực sự bị lăng mạ/nhục mạ trực tiếp).',
   '',
@@ -172,12 +171,12 @@ export const MASTER_QUICK_PROMPTS: { label: string; prompt: string }[] = [
   {
     label: '💰 Tài Bạch, Điền Trạch & Cơ hội đại phú',
     prompt:
-      'Thầy hãy bấm độn sâu cung Tài Bạch và Điền Trạch của lá số này: căn cơ tích lũy tài sản, vàng bạc, bất động sản và thời điểm vượng phát nhất trong vận trình.',
+      'Thầy hãy bấm độn sâu cung Tài Bạch và Điền Trạch của lá số này: căn cơ tích lũy tài sản, bất động sản và thời điểm vượng phát nhất trong vận trình.',
   },
   {
     label: '🏛️ Quan Lộc, Quyền Bính & Chiến lược sự nghiệp',
     prompt:
-      'Dưới góc nhìn cố vấn cho các bậc lãnh đạo và doanh nhân lớn, thầy hãy luận giải cung Quan Lộc, Thiên Di và chỉ rõ chiến lược công danh sự nghiệp cho lá số này.',
+      'Dưới góc nhìn cố vấn chiến lược, thầy hãy luận giải cung Quan Lộc, Thiên Di và chỉ rõ lộ trình phát triển công danh sự nghiệp cho lá số này.',
   },
   {
     label: '💖 Phu Thê, Gia Đạo & Duyên Phận',
@@ -205,6 +204,28 @@ export function detectPresetFromUrl(url: string): GatewayProviderPreset {
 function isLegacyLncLocalUrl(url: string): boolean {
   const u = (url || '').trim().toLowerCase();
   return u.includes('127.0.0.1:8787') || u.includes('localhost:8787');
+}
+
+/** Kiểm tra xem URL có trỏ tới localhost hoặc IP nội bộ không (không dùng được từ Supabase Edge Function) */
+export function isLocalOrPrivateGatewayUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL((rawUrl || '').trim());
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '0.0.0.0' ||
+      host === '::1' ||
+      host === '[::1]' ||
+      host.endsWith('.local') ||
+      host.startsWith('10.') ||
+      host.startsWith('192.168.') ||
+      host.startsWith('169.254.') ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+    );
+  } catch {
+    return true;
+  }
 }
 
 /**
@@ -278,13 +299,13 @@ export function getProviderProfile(
   };
 }
 
-/** Đọc cấu hình AI Proxy/Gateway hiện tại (lưu riêng API Key & Model theo từng Provider) */
+/** Đọc cấu hình AI nháp cục bộ phục vụ giao diện chỉnh sửa của Admin (KHÔNG dùng để User gọi AI trực tiếp) */
 export function getAiGatewayConfig(): AiGatewayConfig {
   try {
     const raw = localStorage.getItem(AI_GATEWAY_CFG_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<AiGatewayConfig>;
-      const gwUrl = (parsed.gatewayUrl || DEFAULT_GATEWAY_URL).trim();
+      const gwUrl = (parsed.gatewayUrl || DEFAULT_GOOGLE_DIRECT_URL).trim();
       const activePreset = parsed.providerPreset || detectPresetFromUrl(gwUrl);
       const profiles: Partial<Record<GatewayProviderPreset, GatewayProviderProfile>> = {
         ...(parsed.providerProfiles || {}),
@@ -307,6 +328,8 @@ export function getAiGatewayConfig(): AiGatewayConfig {
         !rawPersona ||
         rawPersona.includes('Phạm Nhật Vượng') ||
         rawPersona.includes('đại sư quốc tế') ||
+        rawPersona.includes('@gmail.com') ||
+        !rawPersona.includes('của đương số được cung cấp') ||
         (rawPersona.includes('Bố cục chuẩn 3 phần tinh gọn') &&
           !rawPersona.includes('Câu hỏi lý thuyết'));
       return {
@@ -326,23 +349,23 @@ export function getAiGatewayConfig(): AiGatewayConfig {
     // ignore
   }
   return {
-    providerPreset: '9router',
-    gatewayUrl: DEFAULT_GATEWAY_URL,
+    providerPreset: 'lnc_google',
+    gatewayUrl: DEFAULT_GOOGLE_DIRECT_URL,
     virtualKey: '',
-    model: '',
+    model: DEFAULT_AI_MODEL,
     thinkingLevel: 'MEDIUM',
     systemPersona: MASTER_TUVI_SYSTEM_PROMPT,
     providerProfiles: {
-      '9router': {
-        gatewayUrl: DEFAULT_GATEWAY_URL,
+      lnc_google: {
+        gatewayUrl: DEFAULT_GOOGLE_DIRECT_URL,
         apiKey: '',
-        model: '',
+        model: DEFAULT_AI_MODEL,
       },
     },
   };
 }
 
-/** Lưu Key / Token tài khoản Google của người dùng vào Gateway (/auth/setup) */
+/** Lưu Key / Token tài khoản Google vào LNC Local Gateway cũ (giữ tương thích kiểu export) */
 export async function setupGatewayAccountAuth(
   params: {
     apiKey: string;
@@ -384,12 +407,12 @@ export async function setupGatewayAccountAuth(
   }
 }
 
-/** Lưu cấu hình AI Proxy/Gateway (lưu tách biệt API Key, URL, Model vào hồ sơ riêng của từng Provider) */
+/** Lưu bản nháp cấu hình giao diện cục bộ của Admin (KHÔNG lưu raw API Key vào localStorage!) */
 export function saveAiGatewayConfig(cfg: Partial<AiGatewayConfig>): AiGatewayConfig {
   const cur = getAiGatewayConfig();
   const nextPreset =
     cfg.providerPreset ??
-    (cfg.gatewayUrl ? detectPresetFromUrl(cfg.gatewayUrl) : cur.providerPreset || '9router');
+    (cfg.gatewayUrl ? detectPresetFromUrl(cfg.gatewayUrl) : cur.providerPreset || 'lnc_google');
   const presetInfo = GATEWAY_PRESETS.find((p) => p.id === nextPreset);
   const prevProfile = getProviderProfile(nextPreset, cur);
 
@@ -397,15 +420,15 @@ export function saveAiGatewayConfig(cfg: Partial<AiGatewayConfig>): AiGatewayCon
     (cfg.gatewayUrl !== undefined ? cfg.gatewayUrl : prevProfile.gatewayUrl).trim() ||
     presetInfo?.defaultUrl ||
     '';
-  const nextKey = (cfg.virtualKey !== undefined ? cfg.virtualKey : prevProfile.apiKey).trim();
   const nextModel = (cfg.model !== undefined ? cfg.model : prevProfile.model).trim();
 
+  // Không lưu raw API Key vào localStorage nữa (API Key được ký gửi trên Supabase Vault)
   const nextProfiles: Partial<Record<GatewayProviderPreset, GatewayProviderProfile>> = {
     ...(cur.providerProfiles || {}),
     ...(cfg.providerProfiles || {}),
     [nextPreset]: {
       gatewayUrl: nextUrl,
-      apiKey: nextKey,
+      apiKey: '',
       model: nextModel,
     },
   };
@@ -413,7 +436,7 @@ export function saveAiGatewayConfig(cfg: Partial<AiGatewayConfig>): AiGatewayCon
   const next: AiGatewayConfig = {
     providerPreset: nextPreset,
     gatewayUrl: nextUrl,
-    virtualKey: nextKey,
+    virtualKey: '',
     model: nextModel,
     thinkingLevel: cfg.thinkingLevel ?? cur.thinkingLevel,
     systemPersona: (cfg.systemPersona ?? cur.systemPersona).trim() || MASTER_TUVI_SYSTEM_PROMPT,
@@ -423,12 +446,6 @@ export function saveAiGatewayConfig(cfg: Partial<AiGatewayConfig>): AiGatewayCon
     localStorage.setItem(AI_GATEWAY_CFG_KEY, JSON.stringify(next));
   } catch {
     // ignore
-  }
-  if (resolveGatewayEndpoints(next.gatewayUrl).isLncLocal && next.virtualKey) {
-    void setupGatewayAccountAuth(
-      { apiKey: next.virtualKey, authMode: 'google_account_key' },
-      next
-    );
   }
   return next;
 }

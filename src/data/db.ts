@@ -1,5 +1,5 @@
 // ============================================================================
-// db.ts — Barrel Facade cho tầng cơ sở dữ liệu cá nhân 1–1 (src/data/db/*)
+// db.ts — Barrel Facade cho tầng cơ sở dữ liệu cá nhân 1–1 & Supabase Sync
 // ============================================================================
 
 export {
@@ -22,6 +22,7 @@ export {
   pruneAiChatSessions,
   getDailyAiCache,
   saveDailyAiCache,
+  syncAiDataWithSupabase,
 } from './db/ai_cache_repo';
 
 export {
@@ -42,6 +43,7 @@ export {
   getUpcomingSpecialEvents,
   getUpcomingAnniversaries,
   notifyAnniversaries,
+  syncEventsAndJournalsWithSupabase,
   type CalendarEventInput,
   type JournalEntryInput,
   type UpcomingSpecialEvent,
@@ -56,6 +58,8 @@ export {
 } from './db/auth_storage';
 
 export {
+  registerWithEmail,
+  loginWithEmail,
   registerPersonalAccount,
   loginWithPassword,
   loginWithCredentials,
@@ -65,4 +69,6 @@ export {
   changeAccountPassword,
   changeCurrentAccountPassword,
   logoutAuthSession,
+  syncUserDataFromSupabase,
+  syncAllUserDataFromSupabase,
 } from './db/auth_repo';

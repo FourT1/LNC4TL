@@ -1,42 +1,25 @@
 // ============================================================================
-// ai/gateway_transport.ts — Vận chuyển HTTP, xếp hạng, dò model & Auto-Failover
+// ai/gateway_transport.ts — Giao tiếp Supabase Edge Functions (`vault-key-escrow`
+// cho Admin & `master-ai-gateway` cho mọi User/Admin), xếp hạng và dò Model AI.
 // ============================================================================
 
-import { invoke } from '@tauri-apps/api/core';
+import { callSupabaseEdgeFunction } from '../auth';
 import type {
   AiGatewayConfig,
+  AiThinkingLevel,
   GatewayErrorCategory,
   GatewayHealthStatus,
   GatewayModelItem,
+  GatewayProviderPreset,
+  ServerAiGatewayPublicConfig,
 } from '../types';
 import {
+  DEFAULT_AI_MODEL,
+  DEFAULT_GOOGLE_DIRECT_URL,
   MASTER_TUVI_SYSTEM_PROMPT,
   detectPresetFromUrl,
   getAiGatewayConfig,
-  getPresetInfo,
-  isAiTauriRuntime,
-  resolveGatewayEndpoints,
-  saveAiGatewayConfig,
 } from './gateway_config';
-
-const TEST_CONN_MAX_TOKENS = 256;
-// Anthropic bắt buộc truyền max_tokens: đặt mức mở rộng 16384 để không bó trần suy luận & trả lời
-const ANTHROPIC_UNBOUNDED_MAX_TOKENS = 16384;
-const ANTHROPIC_FALLBACK_MAX_TOKENS = 8192;
-const ANTHROPIC_MEDIUM_THINKING_BUDGET = 2048;
-const ANTHROPIC_HIGH_THINKING_BUDGET = 4096;
-
-/** Tách mã HTTP cuối chuỗi do ai_http_request trả về */
-function splitHttpStatus(rawOutput: string): { status: number; body: string } {
-  const marker = '\n__HTTP_STATUS__:';
-  const idx = rawOutput.lastIndexOf(marker);
-  if (idx >= 0) {
-    const body = rawOutput.slice(0, idx).trim();
-    const code = parseInt(rawOutput.slice(idx + marker.length).trim(), 10) || 0;
-    return { status: code, body };
-  }
-  return { status: 200, body: rawOutput.trim() };
-}
 
 /** Lấy tiền tố nhà cung cấp (VD: "oc/" từ "oc/deepseek-v4.1-flash-free") */
 export function providerPrefixOf(modelId: string): string {
@@ -44,7 +27,7 @@ export function providerPrefixOf(modelId: string): string {
   return idx > 0 ? modelId.slice(0, idx + 1) : '';
 }
 
-/** Các mã HTTP được coi là lỗi tạm thời / hết hạn mức → nên tự động dò model khác */
+/** Các mã HTTP được coi là lỗi tạm thời / hết hạn mức */
 export const SWITCHABLE_HTTP_STATUSES = [402, 404, 429, 500, 502, 503, 504];
 
 export interface DetailedGatewayError {
@@ -55,7 +38,7 @@ export interface DetailedGatewayError {
 }
 
 /**
- * Bóc tách lỗi chi tiết từ mọi Gateway (OpenRouter / 9Router / LNC Local).
+ * Bóc tách lỗi chi tiết từ phản hồi Gateway.
  */
 export function extractDetailedGatewayError(
   statusCode: number,
@@ -170,169 +153,6 @@ export function rankModelsBestToWorst<T extends { id: string }>(models: T[]): T[
     .map((x) => x.m);
 }
 
-/** Kiểm tra trạng thái hoạt động & xác thực tài khoản trên Gateway (/health) */
-export async function checkGatewayHealth(
-  cfg: AiGatewayConfig = getAiGatewayConfig()
-): Promise<GatewayHealthStatus> {
-  try {
-    let raw = '';
-    if (isAiTauriRuntime()) {
-      raw = await invoke<string>('query_ai_gateway', {
-        gatewayBaseUrl: cfg.gatewayUrl,
-        virtualKey: cfg.virtualKey,
-        method: 'GET',
-        subPath: '/health',
-        bodyJson: '',
-      });
-    } else {
-      const base = cfg.gatewayUrl
-        .replace(/\/v1\/chat\/completions\/?$/, '')
-        .replace(/\/v1\/?$/, '');
-      const res = await fetch(`${base}/health`);
-      raw = await res.text();
-    }
-    const parsed = JSON.parse(raw);
-    return {
-      ok: Boolean(parsed.ok),
-      gateway: parsed.gateway,
-      listen: parsed.listen,
-      defaultModel: parsed.defaultModel || '',
-      mappedUpstreamModel: parsed.mappedUpstreamModel || '',
-      authConfigured: Boolean(parsed.authConfigured),
-      authMode: parsed.authMode,
-      maskedKey: parsed.maskedKey,
-      upstreamBaseUrl: parsed.upstreamBaseUrl,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err.message : String(err),
-    };
-  }
-}
-
-/** Tải danh sách Model từ mọi nguồn Gateway (9Router / OpenRouter / Groq / LNC Local / Custom) */
-export async function fetchAccountModelsFromGateway(
-  cfg: AiGatewayConfig = getAiGatewayConfig()
-): Promise<{
-  ok: boolean;
-  note?: string;
-  models: GatewayModelItem[];
-  error?: string;
-}> {
-  const endpoints = resolveGatewayEndpoints(cfg.gatewayUrl);
-
-  try {
-    if (endpoints.isLncLocal) {
-      let raw = '';
-      if (isAiTauriRuntime()) {
-        raw = await invoke<string>('query_ai_gateway', {
-          gatewayBaseUrl: cfg.gatewayUrl,
-          virtualKey: cfg.virtualKey || '',
-          method: 'GET',
-          subPath: '/v1/models',
-          bodyJson: '',
-        });
-      } else {
-        const res = await fetch(endpoints.modelsUrl);
-        raw = await res.text();
-      }
-      const parsed = JSON.parse(raw);
-      return {
-        ok: Boolean(parsed.ok),
-        note: parsed.note,
-        models: Array.isArray(parsed.models) ? rankModelsBestToWorst(parsed.models) : [],
-        error: parsed.error,
-      };
-    }
-
-    let rawBody = '';
-    let statusCode = 200;
-
-    if (isAiTauriRuntime()) {
-      const out = await invoke<string>('ai_http_request', {
-        url: endpoints.modelsUrl,
-        apiKey: cfg.virtualKey,
-        method: 'GET',
-        bodyJson: '',
-      });
-      const split = splitHttpStatus(out);
-      statusCode = split.status;
-      rawBody = split.body;
-    } else {
-      const headers: Record<string, string> = endpoints.isAnthropic
-        ? {
-            ...(cfg.virtualKey ? { 'x-api-key': cfg.virtualKey } : {}),
-            'anthropic-version': '2023-06-01',
-            'anthropic-dangerous-direct-browser-access': 'true',
-          }
-        : cfg.virtualKey
-        ? { Authorization: `Bearer ${cfg.virtualKey}` }
-        : {};
-      const res = await fetch(endpoints.modelsUrl, {
-        method: 'GET',
-        headers,
-      });
-      statusCode = res.status;
-      rawBody = await res.text();
-    }
-
-    if (statusCode >= 400 || !rawBody) {
-      const preset = cfg.providerPreset || detectPresetFromUrl(cfg.gatewayUrl);
-      const fallback = statusCode !== 401 && statusCode !== 403 ? getPresetInfo(preset)?.fallbackModels : undefined;
-      return {
-        ok: false,
-        models: fallback || [],
-        note: fallback?.length
-          ? 'Không tải được từ máy chủ — đang hiển thị danh sách model phổ biến dự phòng.'
-          : undefined,
-        error: `Gateway (${endpoints.modelsUrl}) trả lỗi HTTP ${statusCode}: ${rawBody.slice(0, 300)}`,
-      };
-    }
-
-    const parsed = JSON.parse(rawBody);
-    const rawList: any[] = Array.isArray(parsed?.data)
-      ? parsed.data
-      : Array.isArray(parsed?.models)
-      ? parsed.models
-      : Array.isArray(parsed)
-      ? parsed
-      : [];
-
-    const models: GatewayModelItem[] = rankModelsBestToWorst(
-      rawList
-        .map((item) => {
-          const id = String(item?.id || item?.name || '').replace(/^models\//, '').trim();
-          const displayName = String(
-            item?.display_name || item?.name || item?.displayName || item?.owned_by || id
-          ).trim();
-          const description = String(item?.description || '').trim();
-          return { id, displayName, description };
-        })
-        .filter((m) => Boolean(m.id))
-    );
-
-    return {
-      ok: true,
-      note: `Đã tải ${models.length} model/combo từ ${endpoints.modelsUrl} (đã sắp xếp từ mạnh nhất đến yếu nhất). Hãy chọn 1 model bên dưới!`,
-      models,
-    };
-  } catch (err) {
-    const preset = cfg.providerPreset || detectPresetFromUrl(cfg.gatewayUrl);
-    const fallback = getPresetInfo(preset)?.fallbackModels;
-    return {
-      ok: false,
-      models: fallback || [],
-      note: fallback?.length
-        ? 'Không kết nối được /models — đang hiển thị danh sách model phổ biến dự phòng.'
-        : undefined,
-      error: `Không tải được danh sách model từ ${endpoints.modelsUrl}: ${
-        err instanceof Error ? err.message : String(err)
-      }`,
-    };
-  }
-}
-
 export interface GatewayConnectionTestResult {
   ok: boolean;
   status?: number;
@@ -349,124 +169,31 @@ export interface GatewayConnectionTestResult {
   errorType?: string;
 }
 
-function buildSmartHint(status: number, errorType: string | undefined, model: string, url: string): string {
+function buildSmartHint(
+  status: number,
+  errorType: string | undefined,
+  model: string,
+  url: string
+): string {
   if (errorType === 'FreeUsageLimitError') {
-    return `Kết nối Gateway đã thông suốt, nhưng nhà cung cấp của model "${model}" đã hết hạn mức miễn phí. Hệ thống sẽ dò model khác đang hoạt động (ưu tiên model mạnh nhất).`;
+    return `Kết nối Gateway đã thông suốt, nhưng nhà cung cấp của model "${model}" đã hết hạn mức miễn phí. Hãy thử dò model khác đang hoạt động.`;
   }
   if (status === 429) {
-    return `Kết nối & API Key đã đúng, nhưng model "${model}" đang bị giới hạn tốc độ / hết hạn mức (HTTP 429). Hãy dùng nút "🔍 Tự Động Dò Model Tốt Nhất Đang Hoạt Động".`;
+    return `Kết nối & API Key trên Vault đã đúng, nhưng model "${model}" đang bị giới hạn tốc độ / hết hạn mức (HTTP 429). Hãy dùng nút "🔍 Tự Động Dò Model Tốt Nhất Đang Hoạt Động".`;
   }
   if (status === 502 || status === 503 || status === 504) {
-    return `Kết nối & API Key đã đúng, nhưng model "${model}" đang quá tải tạm thời (HTTP ${status}). Hãy dùng nút "🔍 Tự Động Dò Model Tốt Nhất Đang Hoạt Động".`;
+    return `Kết nối & API Key đã đúng, nhưng model "${model}" đang quá tải tạm thời (HTTP ${status}). Hãy thử lại hoặc dò model khác.`;
   }
   if (status === 401 || status === 403) {
-    return `API Key không hợp lệ hoặc không có quyền (HTTP ${status}). Hãy kiểm tra lại API Key.`;
+    return `API Key không hợp lệ hoặc không có quyền (HTTP ${status}). Hãy kiểm tra và cập nhật lại API Key lên Supabase Vault.`;
   }
   if (status === 402) {
     return `Tài khoản không đủ credit cho model "${model}" (HTTP 402). Hãy nạp thêm credit hoặc dò model miễn phí khác.`;
   }
   if (status === 404) {
-    return `Không tìm thấy model "${model}" trên Gateway (HTTP 404). Hãy tải lại danh sách model.`;
+    return `Không tìm thấy model "${model}" trên nhà cung cấp (HTTP 404). Hãy tải lại danh sách model.`;
   }
-  return `Hãy kiểm tra lại URL Gateway (${url}), API Key và tên Model "${model}".`;
-}
-
-/** Kiểm tra kết nối toàn diện tới Gateway đang chọn */
-export async function testAiGatewayConnection(
-  params?: { model?: string; thinkingLevel?: string; fastProbe?: boolean },
-  cfg: AiGatewayConfig = getAiGatewayConfig()
-): Promise<GatewayConnectionTestResult> {
-  const activeModel = (params?.model ?? cfg.model).trim();
-  const endpoints = resolveGatewayEndpoints(cfg.gatewayUrl);
-
-  if (!activeModel) {
-    return {
-      ok: false,
-      status: 400,
-      latencyMs: 0,
-      error: 'Bạn chưa chọn Model AI để kiểm tra.',
-      quotaHint:
-        'Hãy bấm "Tải Danh Sách Model (/models)" hoặc nhập tên model/combo trước khi bấm Kiểm Tra Kết Nối.',
-    };
-  }
-
-  if (endpoints.isLncLocal) {
-    try {
-      const bodyJson = JSON.stringify({
-        model: activeModel,
-        thinkingLevel: params?.thinkingLevel || cfg.thinkingLevel || 'LOW',
-        fastProbe: Boolean(params?.fastProbe),
-      });
-      let raw = '';
-      if (isAiTauriRuntime()) {
-        raw = await invoke<string>('query_ai_gateway', {
-          gatewayBaseUrl: cfg.gatewayUrl,
-          virtualKey: cfg.virtualKey || '',
-          method: 'POST',
-          subPath: '/v1/test-connection',
-          bodyJson,
-        });
-      } else {
-        const res = await fetch(`${endpoints.baseUrl}/test-connection`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: bodyJson,
-        });
-        raw = await res.text();
-      }
-      return JSON.parse(raw) as GatewayConnectionTestResult;
-    } catch (err) {
-      return {
-        ok: false,
-        error: `Không kết nối được LNC Local Gateway: ${
-          err instanceof Error ? err.message : String(err)
-        }`,
-      };
-    }
-  }
-
-  const startMs = Date.now();
-  const res = await callMasterGatewayCompletion({
-    messages: [
-      {
-        role: 'user',
-        content:
-          'Hãy trả lời đúng 1 câu ngắn bằng tiếng Việt: "Kết nối Đại Sư Tử Vi AI thông suốt!"',
-      },
-    ],
-    maxTokens: TEST_CONN_MAX_TOKENS,
-    skipSystemPrompt: true,
-    _noRetry: Boolean(params?.fastProbe),
-    cfg: {
-      ...cfg,
-      model: activeModel,
-    },
-  });
-  const latencyMs = Date.now() - startMs;
-
-  if (res.ok && res.content) {
-    return {
-      ok: true,
-      status: 200,
-      latencyMs,
-      requestedModel: activeModel,
-      targetModel: res.upstreamModel || activeModel,
-      sampleReply: res.content,
-      message: `Kết nối thành công tới ${endpoints.chatCompletionsUrl} (${latencyMs} ms).`,
-    };
-  }
-
-  const realStatus = res.status || 400;
-  return {
-    ok: false,
-    status: realStatus,
-    latencyMs,
-    requestedModel: activeModel,
-    targetModel: activeModel,
-    errorType: res.errorType,
-    error: res.error || `Không gọi được ${endpoints.chatCompletionsUrl}.`,
-    quotaHint: buildSmartHint(realStatus, res.errorType, activeModel, endpoints.chatCompletionsUrl),
-  };
+  return `Hãy kiểm tra lại nguồn AI đám mây (${url || 'HTTPS'}), API Key trên Vault và tên Model "${model}".`;
 }
 
 /** Lỗi có nên tự động dò & chuyển model khác không */
@@ -511,12 +238,12 @@ function interleaveByGroup<T>(items: T[], getGroup: (item: T) => string): T[] {
  */
 export function buildSmartProbeQueue(
   models: GatewayModelItem[],
-  cfg: AiGatewayConfig,
+  cfg: Pick<AiGatewayConfig, 'providerPreset' | 'gatewayUrl'>,
   opts?: { excludeModels?: string[]; skipProviderPrefix?: string; maxCandidates?: number }
 ): string[] {
   const exclude = new Set((opts?.excludeModels || []).map((m) => m.trim()).filter(Boolean));
   const skipPrefix = (opts?.skipProviderPrefix || '').trim();
-  const limit = opts?.maxCandidates ?? 18;
+  const limit = opts?.maxCandidates ?? 12;
   const preset = cfg.providerPreset || detectPresetFromUrl(cfg.gatewayUrl);
 
   const ranked = rankModelsBestToWorst(models)
@@ -551,8 +278,8 @@ export function buildSmartProbeQueue(
       (m) => /lite|gemma/i.test(m.id) && !/\bpro\b|-pro\b/i.test(m.id)
     );
     for (const m of pros.slice(0, 2)) pushUnique(m.id);
-    for (const m of flashes.slice(0, 6)) pushUnique(m.id);
-    for (const m of litesAndGemma.slice(0, 8)) pushUnique(m.id);
+    for (const m of flashes.slice(0, 5)) pushUnique(m.id);
+    for (const m of litesAndGemma.slice(0, 5)) pushUnique(m.id);
     for (const m of ranked) pushUnique(m.id);
     return out.slice(0, limit);
   }
@@ -560,101 +287,6 @@ export function buildSmartProbeQueue(
   const diverse = interleaveByGroup(ranked, (x) => providerPrefixOf(x.id) || '_root');
   for (const m of diverse) pushUnique(m.id);
   return out.slice(0, limit);
-}
-
-/**
- * Tự động dò model đang hoạt động, thử lần lượt từ tốt nhất đến tệ nhất kết hợp loại trừ động.
- */
-export async function findWorkingModelOnGateway(
-  cfg: AiGatewayConfig = getAiGatewayConfig(),
-  opts?: {
-    excludeModels?: string[];
-    skipProviderPrefix?: string;
-    maxCandidates?: number;
-    onProgress?: (info: { index: number; total: number; model: string }) => void;
-  }
-): Promise<FindWorkingModelResult> {
-  const tried: FindWorkingModelResult['tried'] = [];
-  const listRes = await fetchAccountModelsFromGateway(cfg);
-  if (!listRes.ok || listRes.models.length === 0) {
-    return {
-      ok: false,
-      tried,
-      error: listRes.error || 'Không tải được danh sách model để dò.',
-    };
-  }
-
-  const preset = cfg.providerPreset || detectPresetFromUrl(cfg.gatewayUrl);
-  const maxCandidates = opts?.maxCandidates ?? 18;
-  const queue = buildSmartProbeQueue(listRes.models, cfg, { ...opts, maxCandidates });
-
-  let skipPaidOpenRouter = false;
-  let skipGooglePro = false;
-  const deadPrefixes = new Set<string>();
-  if (opts?.skipProviderPrefix) deadPrefixes.add(opts.skipProviderPrefix);
-
-  let attempted = 0;
-  for (let i = 0; i < queue.length; i++) {
-    const modelId = queue[i];
-    const pfx = providerPrefixOf(modelId);
-
-    if (skipPaidOpenRouter && !/:free\b/i.test(modelId) && modelId !== 'openrouter/free') {
-      continue;
-    }
-    if (skipGooglePro && /\bpro\b|-pro\b/i.test(modelId)) {
-      continue;
-    }
-    if (pfx && deadPrefixes.has(pfx)) {
-      continue;
-    }
-
-    attempted++;
-    opts?.onProgress?.({ index: attempted, total: queue.length, model: modelId });
-    const r = await testAiGatewayConnection(
-      { model: modelId, thinkingLevel: 'LOW', fastProbe: true },
-      { ...cfg, model: modelId }
-    );
-    if (r.ok) {
-      return { ok: true, model: modelId, testResult: r, tried };
-    }
-    tried.push({ model: modelId, status: r.status, error: r.error });
-
-    if (
-      r.status === 401 &&
-      (preset === 'claude' || preset === 'openrouter' || preset === 'groq' || preset === 'lnc_google')
-    ) {
-      return {
-        ok: false,
-        tried,
-        error: `API Key của ${preset.toUpperCase()} không hợp lệ hoặc đã hết hạn (HTTP 401). Hãy kiểm tra lại API Key.`,
-      };
-    }
-
-    if (preset === 'openrouter' && r.status === 402) {
-      skipPaidOpenRouter = true;
-    }
-
-    if (preset === 'lnc_google' && r.isZeroQuotaLimit && /\bpro\b|-pro\b/i.test(modelId)) {
-      skipGooglePro = true;
-    }
-
-    if (
-      pfx &&
-      preset !== 'openrouter' &&
-      (r.errorType === 'FreeUsageLimitError' ||
-        r.status === 401 ||
-        r.status === 402 ||
-        r.status === 403)
-    ) {
-      deadPrefixes.add(pfx);
-    }
-  }
-
-  return {
-    ok: false,
-    tried,
-    error: `Đã thử ${tried.length} model (từ mạnh nhất đến yếu nhất, đã tự động lọc nhánh lỗi) nhưng chưa có model nào phản hồi trên ${preset.toUpperCase()}. Hãy xem bảng chi tiết bên dưới hoặc chuyển sang nguồn thay thế (như ⚡ Groq Free).`,
-  };
 }
 
 /** Phân loại lỗi Gateway thành nhóm API Key/Model hoặc lỗi hệ thống */
@@ -666,12 +298,12 @@ export function classifyGatewayError(
   if (status && [401, 402, 403, 404, 429].includes(status)) {
     return 'api_or_model';
   }
-  if (errorType === 'FreeUsageLimitError') {
+  if (errorType === 'FreeUsageLimitError' || errorType === 'AI_NOT_CONFIGURED') {
     return 'api_or_model';
   }
   const msg = (errorMsg || '').toLowerCase();
   if (
-    /(chưa chọn model|api key|x-api-key|unauthorized|forbidden|invalid.*key|incorrect.*key|authentication|permission|quota|rate.?limit|credit|billing|insufficient|model.*not.*found|does not exist|unknown model)/.test(
+    /(chưa thiết lập api key|chưa chọn model|api key|x-api-key|unauthorized|forbidden|invalid.*key|incorrect.*key|authentication|permission|quota|rate.?limit|credit|billing|insufficient|model.*not.*found|does not exist|unknown model)/.test(
       msg
     )
   ) {
@@ -680,431 +312,453 @@ export function classifyGatewayError(
   return 'system';
 }
 
-function extractContentBlocks(value: unknown): string {
-  if (typeof value === 'string') return value;
-  if (!Array.isArray(value)) return '';
-  const parts: string[] = [];
-  for (const item of value) {
-    if (typeof item === 'string') {
-      parts.push(item);
+// ============================================================================
+// 1. ADMIN VAULT KEY ESCROW CLIENT (`/functions/v1/vault-key-escrow`)
+// ============================================================================
+
+function normalizePublicVaultConfig(raw: any): ServerAiGatewayPublicConfig {
+  const gatewayUrl = String(raw?.gatewayUrl || DEFAULT_GOOGLE_DIRECT_URL).trim();
+  const rawPreset = String(raw?.providerPreset || detectPresetFromUrl(gatewayUrl)) as GatewayProviderPreset;
+  const rawThinking = String(raw?.thinkingLevel || 'MEDIUM').toUpperCase();
+  const thinkingLevel: AiThinkingLevel =
+    rawThinking === 'LOW' || rawThinking === 'HIGH' ? rawThinking : 'MEDIUM';
+  const rawPersona = typeof raw?.systemPersona === 'string' ? raw.systemPersona.trim() : '';
+
+  return {
+    providerPreset: rawPreset,
+    gatewayUrl,
+    model: String(raw?.model ?? DEFAULT_AI_MODEL).trim(),
+    thinkingLevel,
+    systemPersona: rawPersona || MASTER_TUVI_SYSTEM_PROMPT,
+    hasApiKey: Boolean(raw?.hasApiKey),
+    keyHint: String(raw?.keyHint || ''),
+    updatedAt: raw?.updatedAt ? String(raw.updatedAt) : undefined,
+  };
+}
+
+/** [Admin] Đọc trạng thái cấu hình AI Gateway từ Supabase (`vault-key-escrow` -> `status`) */
+export async function fetchVaultAiGatewayStatus(): Promise<{
+  ok: boolean;
+  config?: ServerAiGatewayPublicConfig;
+  error?: string;
+}> {
+  const res = await callSupabaseEdgeFunction<{
+    ok?: boolean;
+    config?: any;
+    error?: string;
+  }>('vault-key-escrow', { action: 'status' });
+
+  if (!res.ok || !res.data?.ok || !res.data?.config) {
+    return {
+      ok: false,
+      error: res.data?.error || res.error || 'Không tải được trạng thái cấu hình AI từ Supabase.',
+    };
+  }
+
+  return {
+    ok: true,
+    config: normalizePublicVaultConfig(res.data.config),
+  };
+}
+
+/** [Admin] Lưu cấu hình AI & ký gửi API Key lên Supabase Vault (`vault-key-escrow` -> `save`) */
+export async function saveVaultAiGatewayConfig(payload: {
+  providerPreset: GatewayProviderPreset;
+  gatewayUrl: string;
+  model: string;
+  thinkingLevel: AiThinkingLevel;
+  systemPersona: string;
+  apiKey?: string;
+}): Promise<{
+  ok: boolean;
+  config?: ServerAiGatewayPublicConfig;
+  error?: string;
+}> {
+  const cleanKey = typeof payload.apiKey === 'string' ? payload.apiKey.trim() : '';
+  const res = await callSupabaseEdgeFunction<{
+    ok?: boolean;
+    config?: any;
+    error?: string;
+  }>('vault-key-escrow', {
+    action: 'save',
+    providerPreset: payload.providerPreset,
+    gatewayUrl: payload.gatewayUrl.trim(),
+    model: payload.model.trim(),
+    thinkingLevel: payload.thinkingLevel,
+    systemPersona: payload.systemPersona.trim() || MASTER_TUVI_SYSTEM_PROMPT,
+    ...(cleanKey && !cleanKey.includes('••••') ? { apiKey: cleanKey } : {}),
+  });
+
+  if (!res.ok || !res.data?.ok || !res.data?.config) {
+    return {
+      ok: false,
+      error: res.data?.error || res.error || 'Không thể lưu cấu hình AI Gateway lên Supabase Vault.',
+    };
+  }
+
+  return {
+    ok: true,
+    config: normalizePublicVaultConfig(res.data.config),
+  };
+}
+
+/** [Admin] Kiểm tra kết nối AI từ server bằng key trong Vault hoặc key đang nhập (`vault-key-escrow` -> `test`) */
+export async function testVaultAiGateway(payload?: {
+  providerPreset?: GatewayProviderPreset;
+  gatewayUrl?: string;
+  model?: string;
+  thinkingLevel?: AiThinkingLevel;
+  apiKey?: string;
+}): Promise<GatewayConnectionTestResult> {
+  const cleanKey = typeof payload?.apiKey === 'string' ? payload.apiKey.trim() : '';
+  const res = await callSupabaseEdgeFunction<any>('vault-key-escrow', {
+    action: 'test',
+    ...(payload?.providerPreset ? { providerPreset: payload.providerPreset } : {}),
+    ...(payload?.gatewayUrl ? { gatewayUrl: payload.gatewayUrl.trim() } : {}),
+    ...(payload?.model !== undefined ? { model: payload.model.trim() } : {}),
+    ...(payload?.thinkingLevel ? { thinkingLevel: payload.thinkingLevel } : {}),
+    ...(cleanKey && !cleanKey.includes('••••') ? { apiKey: cleanKey } : {}),
+  });
+
+  const data = res.data || {};
+  const modelName = String(data.targetModel || data.model || payload?.model || '').trim();
+  const status = Number(data.status) || res.status || (data.ok ? 200 : 400);
+
+  if (res.ok && data.ok) {
+    return {
+      ok: true,
+      status: 200,
+      latencyMs: typeof data.latencyMs === 'number' ? data.latencyMs : undefined,
+      requestedModel: String(data.requestedModel || payload?.model || modelName),
+      targetModel: modelName,
+      sampleReply: String(data.sampleReply || data.replyPreview || ''),
+      message:
+        data.message ||
+        `Kết nối thành công từ Supabase Edge Function tới model "${modelName}"${
+          typeof data.latencyMs === 'number' ? ` (${data.latencyMs} ms)` : ''
+        }.`,
+    };
+  }
+
+  const errMsg = String(
+    data.error || res.error || 'Không kiểm tra được kết nối tới nhà cung cấp AI.'
+  );
+  return {
+    ok: false,
+    status,
+    latencyMs: typeof data.latencyMs === 'number' ? data.latencyMs : undefined,
+    requestedModel: payload?.model || modelName,
+    targetModel: modelName,
+    errorType: data.errorType,
+    error: errMsg,
+    quotaHint: buildSmartHint(
+      status,
+      data.errorType,
+      modelName || '(chưa chọn)',
+      payload?.gatewayUrl || ''
+    ),
+  };
+}
+
+/** [Admin] Tải danh sách model từ nhà cung cấp thông qua server (`vault-key-escrow` -> `list_models`) */
+export async function fetchVaultAiGatewayModels(payload?: {
+  providerPreset?: GatewayProviderPreset;
+  gatewayUrl?: string;
+  apiKey?: string;
+}): Promise<{
+  ok: boolean;
+  note?: string;
+  models: GatewayModelItem[];
+  error?: string;
+}> {
+  const cleanKey = typeof payload?.apiKey === 'string' ? payload.apiKey.trim() : '';
+  const res = await callSupabaseEdgeFunction<{
+    ok?: boolean;
+    models?: GatewayModelItem[];
+    note?: string;
+    error?: string;
+  }>('vault-key-escrow', {
+    action: 'list_models',
+    ...(payload?.providerPreset ? { providerPreset: payload.providerPreset } : {}),
+    ...(payload?.gatewayUrl ? { gatewayUrl: payload.gatewayUrl.trim() } : {}),
+    ...(cleanKey && !cleanKey.includes('••••') ? { apiKey: cleanKey } : {}),
+  });
+
+  const data = res.data;
+  const models = Array.isArray(data?.models) ? rankModelsBestToWorst(data!.models!) : [];
+
+  if (res.ok && data?.ok) {
+    return {
+      ok: true,
+      models,
+      note: data.note,
+    };
+  }
+
+  return {
+    ok: false,
+    models,
+    note: data?.note,
+    error: data?.error || res.error || 'Không tải được danh sách model từ máy chủ.',
+  };
+}
+
+/** [Admin] Tự động dò model tốt nhất đang hoạt động qua server (`vault-key-escrow`) */
+export async function autoFindVaultWorkingModel(payload?: {
+  providerPreset?: GatewayProviderPreset;
+  gatewayUrl?: string;
+  apiKey?: string;
+  excludeModels?: string[];
+  skipProviderPrefix?: string;
+  maxCandidates?: number;
+  onProgress?: (info: { index: number; total: number; model: string }) => void;
+}): Promise<FindWorkingModelResult> {
+  const tried: FindWorkingModelResult['tried'] = [];
+  const gatewayUrl = (payload?.gatewayUrl || DEFAULT_GOOGLE_DIRECT_URL).trim();
+  const preset = payload?.providerPreset || detectPresetFromUrl(gatewayUrl);
+
+  // Khi UI không cần callback tiến trình từng bước, ưu tiên gọi thẳng action `auto_find_model` trên Edge Function
+  if (!payload?.onProgress) {
+    const cleanKey = typeof payload?.apiKey === 'string' ? payload.apiKey.trim() : '';
+    const directRes = await callSupabaseEdgeFunction<FindWorkingModelResult>('vault-key-escrow', {
+      action: 'auto_find_model',
+      providerPreset: preset,
+      gatewayUrl,
+      ...(payload?.excludeModels ? { excludeModels: payload.excludeModels } : {}),
+      ...(payload?.maxCandidates ? { maxCandidates: payload.maxCandidates } : {}),
+      ...(cleanKey && !cleanKey.includes('••••') ? { apiKey: cleanKey } : {}),
+    });
+    if (directRes.data && Array.isArray(directRes.data.tried)) {
+      return directRes.data;
+    }
+  }
+
+  const listRes = await fetchVaultAiGatewayModels({
+    providerPreset: preset,
+    gatewayUrl,
+    apiKey: payload?.apiKey,
+  });
+
+  if (!listRes.ok || listRes.models.length === 0) {
+    return {
+      ok: false,
+      tried,
+      error: listRes.error || 'Không tải được danh sách model từ máy chủ để dò.',
+    };
+  }
+
+  const queue = buildSmartProbeQueue(
+    listRes.models,
+    { providerPreset: preset, gatewayUrl },
+    {
+      excludeModels: payload?.excludeModels,
+      skipProviderPrefix: payload?.skipProviderPrefix,
+      maxCandidates: payload?.maxCandidates ?? 10,
+    }
+  );
+
+  let skipPaidOpenRouter = false;
+  const deadPrefixes = new Set<string>();
+  if (payload?.skipProviderPrefix) deadPrefixes.add(payload.skipProviderPrefix);
+
+  let attempted = 0;
+  for (const modelId of queue) {
+    const pfx = providerPrefixOf(modelId);
+    if (skipPaidOpenRouter && !/:free\b/i.test(modelId) && modelId !== 'openrouter/free') {
       continue;
     }
-    if (!item || typeof item !== 'object') continue;
-    const obj = item as Record<string, unknown>;
-    const blockType = typeof obj.type === 'string' ? obj.type.toLowerCase() : '';
-    if (blockType === 'thinking' || blockType === 'reasoning' || blockType === 'redacted_thinking') {
+    if (pfx && deadPrefixes.has(pfx)) {
       continue;
     }
-    if (typeof obj.text === 'string') {
-      parts.push(obj.text);
-    } else if (typeof obj.content === 'string') {
-      parts.push(obj.content);
+
+    attempted++;
+    payload?.onProgress?.({ index: attempted, total: queue.length, model: modelId });
+
+    const r = await testVaultAiGateway({
+      providerPreset: preset,
+      gatewayUrl,
+      apiKey: payload?.apiKey,
+      model: modelId,
+      thinkingLevel: 'LOW',
+    });
+
+    if (r.ok) {
+      return { ok: true, model: modelId, testResult: r, tried };
+    }
+    tried.push({ model: modelId, status: r.status, error: r.error });
+
+    if (r.status === 401) {
+      return {
+        ok: false,
+        tried,
+        error: `API Key không hợp lệ hoặc đã hết hạn (HTTP 401). Vui lòng kiểm tra lại API Key.`,
+      };
+    }
+    if (preset === 'openrouter' && r.status === 402) {
+      skipPaidOpenRouter = true;
+    }
+    if (pfx && preset !== 'openrouter' && (r.status === 401 || r.status === 402 || r.status === 403)) {
+      deadPrefixes.add(pfx);
     }
   }
-  return parts.join('');
+
+  return {
+    ok: false,
+    tried,
+    error: `Đã thử ${tried.length} model nhưng chưa có model nào phản hồi thành công trên ${preset.toUpperCase()}.`,
+  };
 }
 
-function extractBlockTypes(value: unknown): string[] | undefined {
-  if (!Array.isArray(value)) return undefined;
-  if (value.length === 0) return ['empty_array'];
-  const types: string[] = [];
-  for (const item of value.slice(0, 6)) {
-    if (item && typeof item === 'object' && typeof (item as Record<string, unknown>).type === 'string') {
-      types.push(String((item as Record<string, unknown>).type));
-    } else {
-      types.push(typeof item);
-    }
+// Bí danh tương thích tên hàm cho tầng UI Admin
+export const fetchServerAiGatewayStatus = fetchVaultAiGatewayStatus;
+export const saveServerAiGatewayConfig = saveVaultAiGatewayConfig;
+export const testServerAiGateway = testVaultAiGateway;
+export const fetchServerGatewayModels = fetchVaultAiGatewayModels;
+export const autoFindServerWorkingModel = autoFindVaultWorkingModel;
+
+// Các wrapper giữ tương thích chữ ký cũ trên `AiGatewaySettingsSection.tsx`
+export async function checkGatewayHealth(): Promise<GatewayHealthStatus> {
+  const st = await fetchVaultAiGatewayStatus();
+  if (!st.ok || !st.config) {
+    return { ok: false, error: st.error };
   }
-  return types;
+  return {
+    ok: true,
+    gateway: 'Supabase Vault Gateway',
+    defaultModel: st.config.model,
+    authConfigured: st.config.hasApiKey,
+    maskedKey: st.config.keyHint,
+    upstreamBaseUrl: st.config.gatewayUrl,
+  };
 }
 
-/** Bóc tách văn bản an toàn từ mọi chuẩn phản hồi Gateway (OpenAI / Anthropic / Responses / Gemini) */
-export function extractTextFromGatewayResponse(parsed: any): {
-  text: string;
-  finishReason?: string;
-  contentTypes?: string[];
-  outputTokens?: number;
-} {
-  const finishReasonRaw =
-    parsed?.choices?.[0]?.finish_reason ??
-    parsed?.stop_reason ??
-    parsed?.candidates?.[0]?.finishReason;
-  const finishReason = typeof finishReasonRaw === 'string' ? finishReasonRaw : undefined;
-  const contentTypes =
-    extractBlockTypes(parsed?.content) ??
-    extractBlockTypes(parsed?.choices?.[0]?.message?.content);
-  const outputTokensRaw =
-    parsed?.usage?.output_tokens ??
-    parsed?.usage?.completion_tokens ??
-    parsed?.usageMetadata?.candidatesTokenCount;
-  const outputTokens =
-    typeof outputTokensRaw === 'number' && Number.isFinite(outputTokensRaw)
-      ? outputTokensRaw
-      : undefined;
-
-  const candidates: string[] = [];
-
-  // 1. OpenAI Chat Completions (string hoặc array content parts)
-  candidates.push(extractContentBlocks(parsed?.choices?.[0]?.message?.content));
-  // 2. OpenAI legacy completions
-  if (typeof parsed?.choices?.[0]?.text === 'string') {
-    candidates.push(parsed.choices[0].text);
-  }
-  // 3. Delta fallback
-  candidates.push(extractContentBlocks(parsed?.choices?.[0]?.delta?.content));
-  // 4. Anthropic Messages API
-  candidates.push(extractContentBlocks(parsed?.content));
-  // 5. OpenAI Responses API
-  if (typeof parsed?.output_text === 'string') {
-    candidates.push(parsed.output_text);
-  }
-  if (Array.isArray(parsed?.output)) {
-    const outText = parsed.output.map((item: any) => extractContentBlocks(item?.content)).join('');
-    candidates.push(outText);
-  }
-  // 6. Google Gemini native
-  if (Array.isArray(parsed?.candidates?.[0]?.content?.parts)) {
-    const geminiText = parsed.candidates[0].content.parts
-      .filter((p: any) => !p?.thought && typeof p?.text === 'string')
-      .map((p: any) => p.text)
-      .join('');
-    candidates.push(geminiText);
-  }
-  // 7. Wrapper dự phòng
-  candidates.push(extractContentBlocks(parsed?.message?.content));
-  if (typeof parsed?.response === 'string') candidates.push(parsed.response);
-  if (typeof parsed?.result === 'string') candidates.push(parsed.result);
-
-  for (const c of candidates) {
-    if (typeof c === 'string' && c.trim()) {
-      return { text: c.trim(), finishReason, contentTypes, outputTokens };
-    }
-  }
-  return { text: '', finishReason, contentTypes, outputTokens };
+export async function fetchAccountModelsFromGateway(
+  cfg: AiGatewayConfig = getAiGatewayConfig()
+): Promise<{
+  ok: boolean;
+  note?: string;
+  models: GatewayModelItem[];
+  error?: string;
+}> {
+  return fetchVaultAiGatewayModels({
+    providerPreset: cfg.providerPreset,
+    gatewayUrl: cfg.gatewayUrl,
+    apiKey: cfg.virtualKey,
+  });
 }
 
-/**
- * Gửi yêu cầu hoàn thành hội thoại tới AI Gateway (hỗ trợ co giãn max_tokens 402 & retry 503).
- */
+export async function testAiGatewayConnection(
+  params?: { model?: string; thinkingLevel?: string; fastProbe?: boolean },
+  cfg: AiGatewayConfig = getAiGatewayConfig()
+): Promise<GatewayConnectionTestResult> {
+  const levelRaw = String(params?.thinkingLevel || cfg.thinkingLevel || 'MEDIUM').toUpperCase();
+  const thinkingLevel: AiThinkingLevel =
+    levelRaw === 'LOW' || levelRaw === 'HIGH' ? levelRaw : 'MEDIUM';
+  return testVaultAiGateway({
+    providerPreset: cfg.providerPreset,
+    gatewayUrl: cfg.gatewayUrl,
+    model: params?.model ?? cfg.model,
+    thinkingLevel,
+    apiKey: cfg.virtualKey,
+  });
+}
+
+export async function findWorkingModelOnGateway(
+  cfg: AiGatewayConfig = getAiGatewayConfig(),
+  opts?: {
+    excludeModels?: string[];
+    skipProviderPrefix?: string;
+    maxCandidates?: number;
+    onProgress?: (info: { index: number; total: number; model: string }) => void;
+  }
+): Promise<FindWorkingModelResult> {
+  return autoFindVaultWorkingModel({
+    providerPreset: cfg.providerPreset,
+    gatewayUrl: cfg.gatewayUrl,
+    apiKey: cfg.virtualKey,
+    excludeModels: opts?.excludeModels,
+    skipProviderPrefix: opts?.skipProviderPrefix,
+    maxCandidates: opts?.maxCandidates,
+    onProgress: opts?.onProgress,
+  });
+}
+
+// ============================================================================
+// 2. MASTER AI GATEWAY CLIENT (`/functions/v1/master-ai-gateway`)
+//    Dùng cho mọi User và Admin bằng JWT phiên đăng nhập — KHÔNG đọc key/model cục bộ!
+// ============================================================================
+
 export async function callMasterGatewayCompletion(params: {
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
   cfg?: AiGatewayConfig;
   maxTokens?: number;
   skipSystemPrompt?: boolean;
-  _retried402?: boolean;
-  _noRetry?: boolean;
-  _retried503?: boolean;
-  _omitThinkingParam?: boolean;
-  _retriedMaxTokensLimit?: boolean;
 }): Promise<{
   ok: boolean;
   content?: string;
   upstreamModel?: string;
+  code?: string;
   error?: string;
   status?: number;
   errorType?: string;
   errorCategory?: GatewayErrorCategory;
 }> {
-  const cfg = params.cfg || getAiGatewayConfig();
-  if (!cfg.model || !cfg.model.trim()) {
+  const res = await callSupabaseEdgeFunction<{
+    ok?: boolean;
+    content?: string;
+    upstreamModel?: string;
+    status?: number;
+    code?: string;
+    errorType?: string;
+    errorCategory?: GatewayErrorCategory;
+    error?: string;
+  }>('master-ai-gateway', {
+    messages: params.messages,
+    ...(params.maxTokens && params.maxTokens > 0 ? { maxTokens: params.maxTokens } : {}),
+    ...(params.skipSystemPrompt ? { skipSystemPrompt: true } : {}),
+  });
+
+  const data = res.data;
+  if (res.ok && data?.ok && typeof data.content === 'string' && data.content.trim()) {
     return {
-      ok: false,
-      errorCategory: 'api_or_model',
-      error:
-        'Chưa chọn Model AI. Hãy mở phần "Cài Đặt Tài Khoản" (ở thanh bên trái) -> mục "✨ Tài Khoản & Gateway AI" để chọn 1 model.',
+      ok: true,
+      content: data.content.trim(),
+      upstreamModel: data.upstreamModel || '',
     };
   }
 
-  const endpoints = resolveGatewayEndpoints(cfg.gatewayUrl);
-  const systemText = (cfg.systemPersona || MASTER_TUVI_SYSTEM_PROMPT).trim();
-  const explicitMaxTokens =
-    params.maxTokens && params.maxTokens > 0 ? params.maxTokens : undefined;
+  const status = Number(data?.status) || res.status || 500;
+  const errorType = data?.errorType || data?.code;
+  const errMsg = String(
+    data?.error || res.error || 'Không thể kết nối tới Đại Sư Tử Vi AI trên đám mây.'
+  );
+  const errorCategory: GatewayErrorCategory =
+    data?.errorCategory || classifyGatewayError(status, errorType, errMsg);
 
-  const hasSystemMsg = params.messages.some((m) => m.role === 'system');
-  const openAiMessages =
-    hasSystemMsg || params.skipSystemPrompt
-      ? params.messages
-      : [{ role: 'system' as const, content: systemText }, ...params.messages];
-
-  let payload: Record<string, unknown>;
-  if (endpoints.isAnthropic) {
-    // Chuẩn Anthropic Messages API: tách role "system" và giữ nguyên thinking theo lựa chọn người dùng
-    const inlineSystem = params.messages
-      .filter((m) => m.role === 'system')
-      .map((m) => m.content.trim())
-      .filter(Boolean)
-      .join('\n\n');
-    const anthropicSystem = inlineSystem || (!params.skipSystemPrompt ? systemText : '');
-    const anthropicMessages = params.messages
-      .filter((m): m is { role: 'user' | 'assistant'; content: string } => m.role !== 'system')
-      .map((m) => ({ role: m.role, content: m.content }));
-
-    const level = cfg.thinkingLevel || 'MEDIUM';
-    let anthropicMaxTokens = explicitMaxTokens ?? ANTHROPIC_UNBOUNDED_MAX_TOKENS;
-    let thinkingField: Record<string, unknown> | undefined;
-
-    if (!params._omitThinkingParam) {
-      if (params.skipSystemPrompt || level === 'LOW') {
-        thinkingField = { type: 'disabled' };
-      } else if (level === 'HIGH') {
-        thinkingField = { type: 'enabled', budget_tokens: ANTHROPIC_HIGH_THINKING_BUDGET };
-      } else {
-        thinkingField = { type: 'enabled', budget_tokens: ANTHROPIC_MEDIUM_THINKING_BUDGET };
-      }
-      if (
-        thinkingField.type === 'enabled' &&
-        typeof thinkingField.budget_tokens === 'number' &&
-        anthropicMaxTokens <= thinkingField.budget_tokens
-      ) {
-        anthropicMaxTokens = thinkingField.budget_tokens + 1024;
-      }
-    }
-
-    payload = {
-      model: cfg.model.trim(),
-      max_tokens: anthropicMaxTokens,
-      stream: false,
-      ...(thinkingField ? { thinking: thinkingField } : {}),
-      ...(anthropicSystem ? { system: anthropicSystem } : {}),
-      messages: anthropicMessages,
-    };
-  } else if (endpoints.isLncLocal) {
-    payload = {
-      model: cfg.model.trim(),
-      thinking_level: cfg.thinkingLevel || 'MEDIUM',
-      system_prompt: systemText,
-      ...(explicitMaxTokens ? { max_tokens: explicitMaxTokens } : {}),
-      messages: openAiMessages,
-    };
-  } else {
-    payload = {
-      model: cfg.model.trim(),
-      ...(explicitMaxTokens ? { max_tokens: explicitMaxTokens } : {}),
-      stream: false,
-      messages: openAiMessages,
-    };
-  }
-
-  try {
-    let rawBody = '';
-    let statusCode = 200;
-
-    if (endpoints.isLncLocal) {
-      if (isAiTauriRuntime()) {
-        rawBody = await invoke<string>('call_ai_gateway', {
-          gatewayUrl: endpoints.chatCompletionsUrl,
-          virtualKey: cfg.virtualKey || '',
-          payloadJson: JSON.stringify(payload),
-        });
-      } else {
-        const res = await fetch(endpoints.chatCompletionsUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(cfg.virtualKey ? { Authorization: `Bearer ${cfg.virtualKey}` } : {}),
-          },
-          body: JSON.stringify(payload),
-        });
-        statusCode = res.status;
-        rawBody = await res.text();
-      }
-    } else if (isAiTauriRuntime()) {
-      const out = await invoke<string>('ai_http_request', {
-        url: endpoints.chatCompletionsUrl,
-        apiKey: cfg.virtualKey,
-        method: 'POST',
-        bodyJson: JSON.stringify(payload),
-      });
-      const split = splitHttpStatus(out);
-      statusCode = split.status;
-      rawBody = split.body;
-    } else {
-      const fetchHeaders: Record<string, string> = endpoints.isAnthropic
-        ? {
-            'Content-Type': 'application/json',
-            ...(cfg.virtualKey ? { 'x-api-key': cfg.virtualKey } : {}),
-            'anthropic-version': '2023-06-01',
-            'anthropic-dangerous-direct-browser-access': 'true',
-          }
-        : {
-            'Content-Type': 'application/json',
-            ...(cfg.virtualKey ? { Authorization: `Bearer ${cfg.virtualKey}` } : {}),
-          };
-      const res = await fetch(endpoints.chatCompletionsUrl, {
-        method: 'POST',
-        headers: fetchHeaders,
-        body: JSON.stringify(payload),
-      });
-      statusCode = res.status;
-      rawBody = await res.text();
-    }
-
-    let parsed: any = null;
-    try {
-      parsed = JSON.parse(rawBody);
-    } catch {
-      return {
-        ok: false,
-        errorCategory: 'system',
-        error: `Gateway (${endpoints.chatCompletionsUrl}) trả về dữ liệu không phải JSON (HTTP ${statusCode}): ${rawBody.slice(
-          0,
-          250
-        )}`,
-      };
-    }
-
-    if (statusCode >= 400 || parsed?.error) {
-      const detail = extractDetailedGatewayError(statusCode, parsed, rawBody);
-      const errMsg = detail.message;
-
-      const affordMatch = /can only afford\s+(\d+)/i.exec(String(errMsg));
-      if (affordMatch && !params._retried402) {
-        const affordTokens = parseInt(affordMatch[1], 10);
-        const baseMax = explicitMaxTokens ?? ANTHROPIC_UNBOUNDED_MAX_TOKENS;
-        if (affordTokens >= 96) {
-          const adjustedMax = Math.max(64, Math.min(baseMax, affordTokens - 64));
-          if (adjustedMax < baseMax) {
-            return callMasterGatewayCompletion({
-              ...params,
-              maxTokens: adjustedMax,
-              _retried402: true,
-            });
-          }
-        }
-      }
-
-      if (
-        detail.status === 400 &&
-        endpoints.isAnthropic &&
-        !params._retriedMaxTokensLimit &&
-        /max_tokens/i.test(String(errMsg))
-      ) {
-        const limitMatch =
-          /\b(4096|8192|16384|32768)\b/.exec(String(errMsg)) ??
-          /(?:maximum|max|exceeds?)[^0-9]*(\d{3,5})/i.exec(String(errMsg));
-        const parsedLimit = limitMatch ? parseInt(limitMatch[1], 10) : ANTHROPIC_FALLBACK_MAX_TOKENS;
-        const fallbackMax =
-          parsedLimit >= 1024 && parsedLimit < (explicitMaxTokens ?? ANTHROPIC_UNBOUNDED_MAX_TOKENS)
-            ? parsedLimit
-            : ANTHROPIC_FALLBACK_MAX_TOKENS;
-        return callMasterGatewayCompletion({
-          ...params,
-          maxTokens: fallbackMax,
-          _retriedMaxTokensLimit: true,
-        });
-      }
-
-      if (
-        detail.status === 400 &&
-        !params._omitThinkingParam &&
-        /(thinking|budget_tokens)/i.test(String(errMsg))
-      ) {
-        return callMasterGatewayCompletion({
-          ...params,
-          _omitThinkingParam: true,
-        });
-      }
-
-      if (
-        [502, 503, 504].includes(detail.status) &&
-        !endpoints.isLncLocal &&
-        !params._noRetry &&
-        !params._retried503
-      ) {
-        await new Promise((r) => setTimeout(r, 1500));
-        return callMasterGatewayCompletion({ ...params, _retried503: true });
-      }
-
-      return {
-        ok: false,
-        status: detail.status,
-        errorType: detail.errorType,
-        errorCategory: classifyGatewayError(detail.status, detail.errorType, errMsg),
-        error: `Lỗi từ Gateway (${endpoints.chatCompletionsUrl}, HTTP ${detail.status}): ${errMsg}`,
-      };
-    }
-
-    const extracted = extractTextFromGatewayResponse(parsed);
-    if (extracted.text) {
-      return {
-        ok: true,
-        content: extracted.text,
-        upstreamModel: parsed?.model || parsed?.upstream_model || cfg.model,
-      };
-    }
-
-    const hitLengthCap = ['length', 'max_tokens', 'MAX_TOKENS'].includes(
-      String(extracted.finishReason || '')
-    );
-    const protocol = endpoints.isAnthropic
-      ? 'anthropic'
-      : endpoints.isLncLocal
-      ? 'lnc_local'
-      : 'openai';
-    const topKeys =
-      parsed && typeof parsed === 'object' ? Object.keys(parsed).slice(0, 6).join(', ') : '';
-    const diagParts = [
-      `protocol: ${protocol}`,
-      extracted.finishReason ? `finish_reason: ${extracted.finishReason}` : '',
-      typeof extracted.outputTokens === 'number' ? `output_tokens: ${extracted.outputTokens}` : '',
-      extracted.contentTypes?.length ? `content_types: ${extracted.contentTypes.join(', ')}` : '',
-      topKeys ? `keys: ${topKeys}` : '',
-    ].filter(Boolean);
-
-    if (hitLengthCap) {
-      return {
-        ok: false,
-        errorCategory: 'api_or_model',
-        error: `Model đã dùng hết giới hạn token cho bước suy luận nội bộ (max_tokens) nên chưa xuất được nội dung văn bản. Hãy hạ Cấp độ suy luận về LOW hoặc đổi model khác${
-          diagParts.length > 0 ? ` (${diagParts.join('; ')})` : ''
-        }.`,
-      };
-    }
-
-    return {
-      ok: false,
-      errorCategory: 'system',
-      error: `Gateway phản hồi nhưng không có nội dung văn bản${
-        diagParts.length > 0 ? ` (${diagParts.join('; ')})` : ''
-      }.`,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      errorCategory: 'system',
-      error: err instanceof Error ? err.message : String(err),
-    };
-  }
+  return {
+    ok: false,
+    status,
+    code: data?.code,
+    errorType,
+    errorCategory,
+    upstreamModel: data?.upstreamModel,
+    error: errMsg,
+  };
 }
 
-/** Gọi AI kèm tự động dò & chuyển model khi lỗi 429/503/hết hạn mức */
+/** Gọi Đại Sư Tử Vi AI qua Edge Function `master-ai-gateway` (trả `upstreamModel` từ server) */
 export async function callWithAutoFailover(params: {
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
 }): Promise<{
   ok: boolean;
   content?: string;
+  upstreamModel?: string;
+  code?: string;
   error?: string;
   status?: number;
   errorCategory?: GatewayErrorCategory;
   switchedFrom?: string;
   switchedTo?: string;
 }> {
-  const cfg = getAiGatewayConfig();
-  const first = await callMasterGatewayCompletion({ messages: params.messages, cfg });
-  if (first.ok && first.content) return first;
-  if (!cfg.model || !isSwitchableModelError(first.status, first.errorType)) return first;
-
-  const found = await findWorkingModelOnGateway(cfg, {
-    excludeModels: [cfg.model],
-    skipProviderPrefix: first.errorType === 'FreeUsageLimitError' ? providerPrefixOf(cfg.model) : '',
-    maxCandidates: 6,
-  });
-  if (!found.ok || !found.model) return first;
-
-  const newCfg = saveAiGatewayConfig({ model: found.model });
-  const second = await callMasterGatewayCompletion({ messages: params.messages, cfg: newCfg });
-  if (second.ok && second.content) {
-    return { ...second, switchedFrom: cfg.model, switchedTo: found.model };
-  }
-  return second;
+  return callMasterGatewayCompletion({ messages: params.messages });
 }

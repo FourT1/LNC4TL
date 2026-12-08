@@ -1,5 +1,6 @@
 // ============================================================================
 // ai/master_tuvi_prompts.ts — Đóng gói ngữ cảnh 12 cung & Luận giải Đại Sư AI
+// (Gọi qua Supabase Edge Function `master-ai-gateway`, không đọc key/model cục bộ)
 // ============================================================================
 
 import type {
@@ -12,7 +13,6 @@ import type {
 } from '../types';
 import { getLunarDateInfo } from '../calendar_engine';
 import { formatDMY } from '../date_utils';
-import { getAiGatewayConfig } from './gateway_config';
 import { callWithAutoFailover } from './gateway_transport';
 import { getBirthAstroMeta } from './tuvi_birth_meta';
 import {
@@ -272,7 +272,7 @@ export async function autoGenerateMasterChartReading(params: {
     const res = await callWithAutoFailover({
       messages: [{ role: 'user', content: autoPrompt }],
     });
-    const modelUsed = getAiGatewayConfig().model;
+    const modelUsed = res.upstreamModel || '';
 
     if (res.ok && res.content) {
       return {
@@ -286,7 +286,7 @@ export async function autoGenerateMasterChartReading(params: {
     return {
       ok: false,
       fromGateway: false,
-      gatewayError: res.error || 'Không thể kết nối AI Gateway.',
+      gatewayError: res.error || 'Không thể kết nối Đại Sư Tử Vi AI.',
       errorCategory: res.errorCategory || 'system',
       modelUsed,
     };
@@ -309,7 +309,7 @@ export function buildSessionTitle(firstText: string): string {
 
 /**
  * Tóm tắt ngầm nội dung cuộc hội thoại bằng thuật toán thuần TS (0 token AI)
- * để nạp vào system message khi người dùng chat nối tiếp vào cuộc hội thoại cũ.
+ * để nạp vào ngữ cảnh khi người dùng chat nối tiếp vào cuộc hội thoại cũ.
  */
 export function buildConversationSummary(
   messages: Array<{ role: 'user' | 'assistant'; content: string }>
@@ -345,7 +345,7 @@ export function buildConversationSummary(
   return joined.length > 900 ? `${joined.slice(0, 897)}...` : joined;
 }
 
-/** Gửi câu hỏi tương tác của người dùng trong khung Chat ở Tab 4 tới Đại Sư Tử Vi AI. */
+/** Gửi câu hỏi tương tác của người dùng trong khung Chat tới Đại Sư Tử Vi AI qua Edge Function. */
 export async function sendChatToMasterAi(params: {
   question: string;
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
@@ -395,33 +395,32 @@ export async function sendChatToMasterAi(params: {
   const knowledgeCtx = selectKnowledgeSnippets(question, recentUserTexts);
   const summaryBlock =
     priorSummary && priorSummary.trim()
-      ? `\n\n=== TÓM TẮT NGỮ CẢNH CUỘC HỘI THOẠI TRƯỚC ĐÓ (CHỈ ĐỂ THAM KHẢO NGẦM) ===\n${priorSummary.trim()}`
+      ? `=== TÓM TẮT NGỮ CẢNH CUỘC HỘI THOẠI TRƯỚC ĐÓ (THAM KHẢO NGẦM) ===\n${priorSummary.trim()}`
       : '';
 
-  const systemParts = [
-    getAiGatewayConfig().systemPersona,
+  // Không đính kèm `role: 'system'` từ client để Edge Function `master-ai-gateway`
+  // luôn sử dụng `system_persona` chuẩn do Admin cấu hình trên Supabase Cloud.
+  const contextParts = [
     astroCtx,
     mentionedStarsCtx,
     palaceAnalysisCtx,
     dynamicTimeCtx,
     birthTimeCtx,
     knowledgeCtx,
+    summaryBlock,
+    `=== CÂU HỎI HIỆN TẠI CỦA GIA CHỦ ===\n${question}`,
   ].filter((p) => Boolean(p && p.trim()));
 
   const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
-    {
-      role: 'system',
-      content: `${systemParts.join('\n\n')}${summaryBlock}`,
-    },
     ...recentHistory,
     {
       role: 'user',
-      content: question,
+      content: contextParts.join('\n\n'),
     },
   ];
 
   const res = await callWithAutoFailover({ messages });
-  const modelUsed = getAiGatewayConfig().model;
+  const modelUsed = res.upstreamModel || '';
   if (res.ok && res.content) {
     const abuseDetected = ABUSE_TAG_REGEX.test(res.content);
     const cleanReply =
@@ -439,7 +438,7 @@ export async function sendChatToMasterAi(params: {
   return {
     ok: false,
     fromGateway: false,
-    gatewayError: res.error || 'Không thể kết nối AI Gateway.',
+    gatewayError: res.error || 'Không thể kết nối Đại Sư Tử Vi AI.',
     errorCategory: res.errorCategory || 'system',
     modelUsed,
   };

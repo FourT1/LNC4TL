@@ -1,15 +1,16 @@
 // ============================================================================
-// db/ai_cache_repo.ts — Lưu & đọc lịch sử Chuyên Gia Tử Vi AI + Cache AI cá nhân
+// db/ai_cache_repo.ts — Lưu & đọc lịch sử Chuyên Gia Tử Vi AI + Đồng bộ Supabase
 // ============================================================================
 
+import { callSupabaseRest } from '../../core/auth';
 import type { AiChatMessage, AiChatSession, PersonProfile } from '../../core/types';
 import { buildNatalMonthlyReading, type NatalAiReadingPayload } from '../natal_ai_readings';
-import { getProfileFingerprint } from '../profile_store';
-import { getDb, isTauriRuntime } from './connection';
+import { getActiveProfile, getProfileFingerprint } from '../profile_store';
+import { getCurrentAccountId, getDb, isTauriRuntime } from './connection';
 
-const LOCAL_AI_CHAT_FALLBACK_KEY = 'lnc4tl:ai_chat_messages_fallback_v2';
-const LOCAL_AI_SESSIONS_FALLBACK_KEY = 'lnc4tl:ai_chat_sessions_fallback_v2';
-const LOCAL_AI_DAILY_CACHE_KEY = 'lnc4tl:ai_daily_cache_fallback_v2';
+const LOCAL_AI_CHAT_FALLBACK_KEY = 'lnc4tl:ai_chat_messages_fallback_v3';
+const LOCAL_AI_SESSIONS_FALLBACK_KEY = 'lnc4tl:ai_chat_sessions_fallback_v3';
+const LOCAL_AI_DAILY_CACHE_KEY = 'lnc4tl:ai_daily_cache_fallback_v3';
 
 const MAX_RECENT_AI_SESSIONS = 5;
 const AI_SESSION_RETENTION_DAYS = 7;
@@ -32,8 +33,215 @@ interface AiChatSessionRow {
   updated_at: string;
 }
 
+interface RemoteAiReadingRow {
+  reading_type: string;
+  period_key: string;
+  profile_hash?: string;
+  title?: string;
+  content: string;
+  updated_at?: string;
+}
+
+interface RemoteAiChatSessionRow {
+  id: string;
+  title: string;
+  summary?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+interface RemoteAiChatMessageRow {
+  id: number;
+  session_id: string;
+  role: string;
+  content: string;
+  created_at: string;
+}
+
+// ---------------------------------------------------------------------------
+// Supabase Cloud Sync Helpers (`ai_readings`, `ai_chat_sessions`, `ai_chat_messages`)
+// ---------------------------------------------------------------------------
+
+async function pushAiReadingToSupabase(
+  userId: string,
+  payload: {
+    readingType: string;
+    periodKey: string;
+    profileHash: string;
+    title: string;
+    content: string;
+  }
+): Promise<void> {
+  if (!userId) return;
+  await callSupabaseRest('ai_readings?on_conflict=user_id,reading_type,period_key', {
+    method: 'POST',
+    prefer: 'resolution=merge-duplicates,return=minimal',
+    body: {
+      user_id: userId,
+      reading_type: payload.readingType,
+      period_key: payload.periodKey,
+      profile_hash: payload.profileHash,
+      title: payload.title,
+      content: payload.content,
+      updated_at: new Date().toISOString(),
+    },
+  }).catch(() => {});
+}
+
+async function pushAiChatSessionToSupabase(session: AiChatSession): Promise<void> {
+  if (!session.accountId || !session.id) return;
+  await callSupabaseRest('ai_chat_sessions?on_conflict=user_id,id', {
+    method: 'POST',
+    prefer: 'resolution=merge-duplicates,return=minimal',
+    body: {
+      id: session.id,
+      user_id: session.accountId,
+      title: session.title,
+      summary: session.summary || '',
+      created_at: session.createdAt,
+      updated_at: session.updatedAt,
+    },
+  }).catch(() => {});
+}
+
+async function pushAiChatMessageToSupabase(msg: {
+  accountId: string;
+  sessionId: string;
+  role: 'user' | 'assistant';
+  content: string;
+  createdAt: string;
+}): Promise<void> {
+  if (!msg.accountId) return;
+  await callSupabaseRest('ai_chat_messages', {
+    method: 'POST',
+    prefer: 'return=minimal',
+    body: {
+      user_id: msg.accountId,
+      session_id: msg.sessionId || '',
+      role: msg.role,
+      content: msg.content,
+      created_at: msg.createdAt,
+    },
+  }).catch(() => {});
+}
+
+async function deleteAiChatFromSupabase(userId: string, sessionId?: string): Promise<void> {
+  if (!userId) return;
+  const uid = encodeURIComponent(userId);
+  if (sessionId) {
+    const sid = encodeURIComponent(sessionId);
+    await Promise.all([
+      callSupabaseRest(`ai_chat_messages?user_id=eq.${uid}&session_id=eq.${sid}`, {
+        method: 'DELETE',
+      }).catch(() => {}),
+      callSupabaseRest(`ai_chat_sessions?user_id=eq.${uid}&id=eq.${sid}`, {
+        method: 'DELETE',
+      }).catch(() => {}),
+    ]);
+    return;
+  }
+  await Promise.all([
+    callSupabaseRest(`ai_chat_messages?user_id=eq.${uid}`, {
+      method: 'DELETE',
+    }).catch(() => {}),
+    callSupabaseRest(`ai_chat_sessions?user_id=eq.${uid}`, {
+      method: 'DELETE',
+    }).catch(() => {}),
+  ]);
+}
+
 /**
- * Đọc bản luận giải lá số AI theo tháng của hồ sơ cá nhân từ SQLite.
+ * Đồng bộ `ai_readings`, `ai_chat_sessions` và `ai_chat_messages` từ Supabase về SQLite khi đăng nhập.
+ */
+export async function syncAiDataWithSupabase(userId?: string): Promise<void> {
+  const accId = userId || getActiveProfile()?.id || getCurrentAccountId();
+  if (!accId || !isTauriRuntime()) return;
+
+  try {
+    const database = await getDb();
+    const uid = encodeURIComponent(accId);
+    const cutoffIso = new Date(Date.now() - AI_SESSION_RETENTION_DAYS * 86400_000).toISOString();
+
+    // 1. Đồng bộ ai_readings
+    const readingsRes = await callSupabaseRest<RemoteAiReadingRow[]>(
+      `ai_readings?user_id=eq.${uid}&select=reading_type,period_key,profile_hash,title,content,updated_at`
+    );
+    if (readingsRes.ok && Array.isArray(readingsRes.data)) {
+      for (const r of readingsRes.data) {
+        if (!r.reading_type || !r.period_key || !r.content) continue;
+        await database.execute(
+          `INSERT INTO ai_readings
+           (account_id, reading_type, period_key, profile_hash, title, content, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(account_id, reading_type, period_key)
+           DO UPDATE SET
+             profile_hash = excluded.profile_hash,
+             title = excluded.title,
+             content = excluded.content,
+             updated_at = excluded.updated_at`,
+          [
+            accId,
+            r.reading_type,
+            r.period_key,
+            r.profile_hash || '',
+            r.title || '',
+            r.content,
+            r.updated_at || new Date().toISOString(),
+          ]
+        );
+      }
+    }
+
+    // 2. Đồng bộ ai_chat_sessions gần nhất trong 7 ngày
+    const sessionsRes = await callSupabaseRest<RemoteAiChatSessionRow[]>(
+      `ai_chat_sessions?user_id=eq.${uid}&updated_at=gte.${encodeURIComponent(
+        cutoffIso
+      )}&select=id,title,summary,created_at,updated_at&order=updated_at.desc&limit=${MAX_RECENT_AI_SESSIONS}`
+    );
+    if (sessionsRes.ok && Array.isArray(sessionsRes.data) && sessionsRes.data.length > 0) {
+      for (const s of sessionsRes.data) {
+        if (!s.id) continue;
+        await database.execute(
+          `INSERT INTO ai_chat_sessions (id, account_id, title, summary, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET
+             account_id = excluded.account_id,
+             title = excluded.title,
+             summary = excluded.summary,
+             updated_at = excluded.updated_at`,
+          [s.id, accId, s.title, s.summary || '', s.created_at, s.updated_at]
+        );
+
+        // Nếu trên máy chưa có tin nhắn nào của session này thì tải về từ Supabase
+        const localMsgCount = await database.select<{ cnt: number }[]>(
+          'SELECT COUNT(*) as cnt FROM ai_chat_messages WHERE account_id = ? AND session_id = ?',
+          [accId, s.id]
+        );
+        if ((localMsgCount[0]?.cnt || 0) === 0) {
+          const msgsRes = await callSupabaseRest<RemoteAiChatMessageRow[]>(
+            `ai_chat_messages?user_id=eq.${uid}&session_id=eq.${encodeURIComponent(
+              s.id
+            )}&select=id,session_id,role,content,created_at&order=id.asc&limit=100`
+          );
+          if (msgsRes.ok && Array.isArray(msgsRes.data)) {
+            for (const m of msgsRes.data) {
+              await database.execute(
+                `INSERT INTO ai_chat_messages (account_id, session_id, role, content, created_at)
+                 VALUES (?, ?, ?, ?, ?)`,
+                [accId, m.session_id || s.id, m.role, m.content, m.created_at]
+              );
+            }
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[Sync] syncAiDataWithSupabase warning:', err);
+  }
+}
+
+/**
+ * Đọc bản luận giải lá số AI theo tháng của hồ sơ cá nhân từ SQLite (kèm đồng bộ Supabase).
  * Lưu kèm `profile_hash = getProfileFingerprint(profile)` để tự động làm mới ngay khi sửa ngày/giờ sinh.
  */
 export async function getNatalAiReadingFromDb(
@@ -63,6 +271,10 @@ export async function getNatalAiReadingFromDb(
     }
 
     const fresh = fallback();
+    const contentJson = JSON.stringify(fresh);
+    const finalPeriod = fresh.periodKey || periodKey;
+    const finalTitle = fresh.title || '';
+
     await database.execute(
       `INSERT INTO ai_readings
        (account_id, reading_type, period_key, profile_hash, title, content, updated_at)
@@ -73,8 +285,17 @@ export async function getNatalAiReadingFromDb(
          title = excluded.title,
          content = excluded.content,
          updated_at = datetime('now')`,
-      [accountId, fresh.periodKey || periodKey, profileHash, fresh.title || '', JSON.stringify(fresh)]
+      [accountId, finalPeriod, profileHash, finalTitle, contentJson]
     );
+
+    void pushAiReadingToSupabase(accountId, {
+      readingType: 'natal_monthly',
+      periodKey: finalPeriod,
+      profileHash,
+      title: finalTitle,
+      content: contentJson,
+    });
+
     return fresh;
   } catch (err) {
     console.error('[DB] Failed to read ai_readings, using fallback:', err);
@@ -204,6 +425,7 @@ export async function upsertAiChatSession(session: AiChatSession): Promise<void>
       // ignore
     }
     await pruneAiChatSessions(session.accountId);
+    void pushAiChatSessionToSupabase(session);
     return;
   }
 
@@ -213,6 +435,7 @@ export async function upsertAiChatSession(session: AiChatSession): Promise<void>
       `INSERT INTO ai_chat_sessions (id, account_id, title, summary, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
+         account_id = excluded.account_id,
          title = excluded.title,
          summary = excluded.summary,
          updated_at = excluded.updated_at`,
@@ -226,6 +449,7 @@ export async function upsertAiChatSession(session: AiChatSession): Promise<void>
       ]
     );
     await pruneAiChatSessions(session.accountId);
+    void pushAiChatSessionToSupabase(session);
   } catch (err) {
     console.error('[DB] Failed to upsert ai_chat_session:', err);
   }
@@ -281,7 +505,7 @@ export async function getAiChatMessages(
   }
 }
 
-/** Thêm một tin nhắn mới vào lịch sử Chuyên Gia Tử Vi AI */
+/** Thêm một tin nhắn mới vào lịch sử Chuyên Gia Tử Vi AI (đồng bộ ngầm lên Supabase) */
 export async function appendAiChatMessage(
   accountId: string,
   role: 'user' | 'assistant',
@@ -307,6 +531,13 @@ export async function appendAiChatMessage(
     } catch {
       // ignore
     }
+    void pushAiChatMessageToSupabase({
+      accountId,
+      sessionId,
+      role,
+      content,
+      createdAt: nowIso,
+    });
     return item;
   }
 
@@ -316,6 +547,14 @@ export async function appendAiChatMessage(
      VALUES (?, ?, ?, ?, ?)`,
     [accountId, sessionId, role, content, nowIso]
   );
+
+  void pushAiChatMessageToSupabase({
+    accountId,
+    sessionId,
+    role,
+    content,
+    createdAt: nowIso,
+  });
 
   return {
     id: Number(res.lastInsertId || Date.now()),
@@ -327,7 +566,7 @@ export async function appendAiChatMessage(
   };
 }
 
-/** Xoá lịch sử trò chuyện Chuyên Gia Tử Vi AI (theo phiên hoặc toàn bộ tài khoản) */
+/** Xoá lịch sử trò chuyện Chuyên Gia Tử Vi AI (cả SQLite cục bộ và Supabase Cloud) */
 export async function clearAiChatMessages(
   accountId: string,
   sessionId?: string
@@ -357,6 +596,7 @@ export async function clearAiChatMessages(
     } catch {
       // ignore
     }
+    void deleteAiChatFromSupabase(accountId, sessionId);
     return;
   }
 
@@ -375,6 +615,7 @@ export async function clearAiChatMessages(
       await database.execute('DELETE FROM ai_chat_messages WHERE account_id = ?', [accountId]);
       await database.execute('DELETE FROM ai_chat_sessions WHERE account_id = ?', [accountId]);
     }
+    void deleteAiChatFromSupabase(accountId, sessionId);
   } catch (err) {
     console.error('[DB] Failed to clear ai_chat_messages:', err);
   }

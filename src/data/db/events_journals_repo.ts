@@ -1,6 +1,6 @@
 // ============================================================================
-// db/events_journals_repo.ts — CRUD Sự kiện, Nhật ký & Nhắc nhở sắp tới
-// (Cách ly tuyệt đối theo `account_id` của tài khoản cá nhân đang đăng nhập)
+// db/events_journals_repo.ts — CRUD Sự kiện, Nhật ký & Đồng bộ 2 chiều Supabase
+// (Cách ly theo `user_id` uuid của phiên đăng nhập cá nhân hiện tại)
 // ============================================================================
 
 import {
@@ -8,6 +8,7 @@ import {
   requestPermission,
   sendNotification,
 } from '@tauri-apps/plugin-notification';
+import { callSupabaseRest } from '../../core/auth';
 import type { CalendarEvent, JournalEntry } from '../../core/types';
 import { getActiveProfile } from '../profile_store';
 import { getCurrentAccountId, getDb, isTauriRuntime, pad2 } from './connection';
@@ -15,17 +16,20 @@ import { getCurrentAccountId, getDb, isTauriRuntime, pad2 } from './connection';
 interface EventRow {
   id: number;
   account_id: string;
+  client_id: string;
   title: string;
   description: string;
   solar_date: string;
   type: string;
   is_recurring: number;
   created_at: string;
+  updated_at?: string;
 }
 
 interface JournalRow {
   id: number;
   account_id: string;
+  client_id: string;
   solar_date: string;
   content: string;
   mood: string;
@@ -34,8 +38,37 @@ interface JournalRow {
   updated_at: string;
 }
 
+interface RemoteEventRow {
+  client_id: string;
+  title: string;
+  description?: string;
+  solar_date: string;
+  type?: string;
+  is_recurring?: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+interface RemoteJournalRow {
+  client_id: string;
+  solar_date: string;
+  content?: string;
+  mood?: string;
+  tags?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export type CalendarEventInput = Omit<CalendarEvent, 'accountId'> & { accountId?: string };
 export type JournalEntryInput = Omit<JournalEntry, 'accountId'> & { accountId?: string };
+
+function generateClientId(prefix: 'ev' | 'jn'): string {
+  const rand =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  return `${prefix}_${rand}`;
+}
 
 function resolveActiveAccountId(explicitAccountId?: string): string | null {
   const id = explicitAccountId || getActiveProfile()?.id || getCurrentAccountId();
@@ -53,6 +86,7 @@ function requireActiveAccountId(explicitAccountId?: string): string {
 function mapRowToEvent(row: EventRow): CalendarEvent {
   return {
     id: row.id,
+    clientId: row.client_id || undefined,
     accountId: row.account_id,
     title: row.title,
     description: row.description,
@@ -60,12 +94,14 @@ function mapRowToEvent(row: EventRow): CalendarEvent {
     type: row.type as CalendarEvent['type'],
     isRecurring: row.is_recurring === 1,
     createdAt: row.created_at,
+    updatedAt: row.updated_at,
   };
 }
 
 function mapRowToJournal(row: JournalRow): JournalEntry {
   return {
     id: row.id,
+    clientId: row.client_id || undefined,
     accountId: row.account_id,
     solarDate: row.solar_date,
     content: row.content,
@@ -74,6 +110,244 @@ function mapRowToJournal(row: JournalRow): JournalEntry {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Supabase Background Sync Helpers (`public.events` & `public.journals`)
+// ---------------------------------------------------------------------------
+
+async function pushEventToSupabase(
+  userId: string,
+  payload: {
+    clientId: string;
+    title: string;
+    description: string;
+    solarDate: string;
+    type: string;
+    isRecurring: boolean;
+  }
+): Promise<void> {
+  if (!userId || !payload.clientId) return;
+  await callSupabaseRest('events?on_conflict=user_id,client_id', {
+    method: 'POST',
+    prefer: 'resolution=merge-duplicates,return=minimal',
+    body: {
+      user_id: userId,
+      client_id: payload.clientId,
+      title: payload.title,
+      description: payload.description || '',
+      solar_date: payload.solarDate,
+      type: payload.type || 'event',
+      is_recurring: Boolean(payload.isRecurring),
+      updated_at: new Date().toISOString(),
+    },
+  }).catch(() => {});
+}
+
+async function deleteEventFromSupabase(userId: string, clientId: string): Promise<void> {
+  if (!userId || !clientId) return;
+  const uid = encodeURIComponent(userId);
+  const cid = encodeURIComponent(clientId);
+  await callSupabaseRest(`events?user_id=eq.${uid}&client_id=eq.${cid}`, {
+    method: 'DELETE',
+  }).catch(() => {});
+}
+
+async function pushJournalToSupabase(
+  userId: string,
+  payload: {
+    clientId: string;
+    solarDate: string;
+    content: string;
+    mood: string;
+    tags: string;
+  }
+): Promise<void> {
+  if (!userId || !payload.clientId) return;
+  await callSupabaseRest('journals?on_conflict=user_id,client_id', {
+    method: 'POST',
+    prefer: 'resolution=merge-duplicates,return=minimal',
+    body: {
+      user_id: userId,
+      client_id: payload.clientId,
+      solar_date: payload.solarDate,
+      content: payload.content,
+      mood: payload.mood || '',
+      tags: payload.tags || '',
+      updated_at: new Date().toISOString(),
+    },
+  }).catch(() => {});
+}
+
+async function deleteJournalFromSupabase(userId: string, clientId: string): Promise<void> {
+  if (!userId || !clientId) return;
+  const uid = encodeURIComponent(userId);
+  const cid = encodeURIComponent(clientId);
+  await callSupabaseRest(`journals?user_id=eq.${uid}&client_id=eq.${cid}`, {
+    method: 'DELETE',
+  }).catch(() => {});
+}
+
+/**
+ * Đồng bộ 2 chiều `events` và `journals` giữa SQLite cục bộ và Supabase Cloud cho `userId`.
+ */
+export async function syncEventsAndJournalsWithSupabase(userId?: string): Promise<void> {
+  const accId = resolveActiveAccountId(userId);
+  if (!accId || !isTauriRuntime()) return;
+
+  try {
+    const database = await getDb();
+    const uid = encodeURIComponent(accId);
+
+    // 1. Đồng bộ Events
+    const remoteEventsRes = await callSupabaseRest<RemoteEventRow[]>(
+      `events?user_id=eq.${uid}&select=client_id,title,description,solar_date,type,is_recurring,created_at,updated_at&order=solar_date.asc`
+    );
+    if (remoteEventsRes.ok && Array.isArray(remoteEventsRes.data)) {
+      const remoteMap = new Map<string, RemoteEventRow>();
+      for (const r of remoteEventsRes.data) {
+        if (r.client_id) remoteMap.set(r.client_id, r);
+      }
+
+      const localEvents = await database.select<EventRow[]>(
+        'SELECT * FROM events WHERE account_id = ?',
+        [accId]
+      );
+      for (const loc of localEvents) {
+        let cid = loc.client_id;
+        if (!cid) {
+          cid = `local_ev_${loc.id}`;
+          await database.execute('UPDATE events SET client_id = ? WHERE id = ?', [cid, loc.id]);
+        }
+        if (!remoteMap.has(cid)) {
+          void pushEventToSupabase(accId, {
+            clientId: cid,
+            title: loc.title,
+            description: loc.description,
+            solarDate: loc.solar_date,
+            type: loc.type,
+            isRecurring: loc.is_recurring === 1,
+          });
+        }
+      }
+
+      for (const rem of remoteEventsRes.data) {
+        if (!rem.client_id) continue;
+        const existing = await database.select<{ id: number }[]>(
+          'SELECT id FROM events WHERE account_id = ? AND client_id = ? LIMIT 1',
+          [accId, rem.client_id]
+        );
+        if (existing.length > 0) {
+          await database.execute(
+            `UPDATE events
+             SET title = ?, description = ?, solar_date = ?, type = ?, is_recurring = ?, updated_at = ?
+             WHERE id = ? AND account_id = ?`,
+            [
+              rem.title,
+              rem.description || '',
+              rem.solar_date,
+              rem.type || 'event',
+              rem.is_recurring ? 1 : 0,
+              rem.updated_at || new Date().toISOString(),
+              existing[0].id,
+              accId,
+            ]
+          );
+        } else {
+          await database.execute(
+            `INSERT INTO events
+             (account_id, client_id, title, description, solar_date, type, is_recurring, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              accId,
+              rem.client_id,
+              rem.title,
+              rem.description || '',
+              rem.solar_date,
+              rem.type || 'event',
+              rem.is_recurring ? 1 : 0,
+              rem.created_at || new Date().toISOString(),
+              rem.updated_at || new Date().toISOString(),
+            ]
+          );
+        }
+      }
+    }
+
+    // 2. Đồng bộ Journals
+    const remoteJournalsRes = await callSupabaseRest<RemoteJournalRow[]>(
+      `journals?user_id=eq.${uid}&select=client_id,solar_date,content,mood,tags,created_at,updated_at&order=solar_date.desc`
+    );
+    if (remoteJournalsRes.ok && Array.isArray(remoteJournalsRes.data)) {
+      const remoteJMap = new Map<string, RemoteJournalRow>();
+      for (const r of remoteJournalsRes.data) {
+        if (r.client_id) remoteJMap.set(r.client_id, r);
+      }
+
+      const localJournals = await database.select<JournalRow[]>(
+        'SELECT * FROM journals WHERE account_id = ?',
+        [accId]
+      );
+      for (const loc of localJournals) {
+        let cid = loc.client_id;
+        if (!cid) {
+          cid = `local_jn_${loc.id}`;
+          await database.execute('UPDATE journals SET client_id = ? WHERE id = ?', [cid, loc.id]);
+        }
+        if (!remoteJMap.has(cid)) {
+          void pushJournalToSupabase(accId, {
+            clientId: cid,
+            solarDate: loc.solar_date,
+            content: loc.content,
+            mood: loc.mood,
+            tags: loc.tags,
+          });
+        }
+      }
+
+      for (const rem of remoteJournalsRes.data) {
+        if (!rem.client_id) continue;
+        const existing = await database.select<{ id: number }[]>(
+          'SELECT id FROM journals WHERE account_id = ? AND client_id = ? LIMIT 1',
+          [accId, rem.client_id]
+        );
+        if (existing.length > 0) {
+          await database.execute(
+            `UPDATE journals
+             SET solar_date = ?, content = ?, mood = ?, tags = ?, updated_at = ?
+             WHERE id = ? AND account_id = ?`,
+            [
+              rem.solar_date,
+              rem.content || '',
+              rem.mood || '',
+              rem.tags || '',
+              rem.updated_at || new Date().toISOString(),
+              existing[0].id,
+              accId,
+            ]
+          );
+        } else {
+          await database.execute(
+            `INSERT INTO journals
+             (account_id, client_id, solar_date, content, mood, tags, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              accId,
+              rem.client_id,
+              rem.solar_date,
+              rem.content || '',
+              rem.mood || '',
+              rem.tags || '',
+              rem.created_at || new Date().toISOString(),
+              rem.updated_at || new Date().toISOString(),
+            ]
+          );
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[Sync] syncEventsAndJournalsWithSupabase warning:', err);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -147,23 +421,40 @@ export async function getEventsByMonth(
   }
 }
 
-/** Thêm sự kiện mới gắn vào `account_id` hiện tại. Trả về ID của sự kiện vừa tạo. */
+/** Thêm sự kiện mới gắn vào `account_id` hiện tại và đồng bộ ngầm lên Supabase. */
 export async function addEvent(event: CalendarEventInput): Promise<number> {
   const accId = requireActiveAccountId(event.accountId);
+  const clientId = event.clientId || generateClientId('ev');
+  const nowIso = new Date().toISOString();
+
   try {
     const database = await getDb();
     const result = await database.execute(
-      `INSERT INTO events (account_id, title, description, solar_date, type, is_recurring)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO events
+       (account_id, client_id, title, description, solar_date, type, is_recurring, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         accId,
+        clientId,
         event.title,
         event.description || '',
         event.solarDate,
         event.type,
         event.isRecurring ? 1 : 0,
+        nowIso,
+        nowIso,
       ]
     );
+
+    void pushEventToSupabase(accId, {
+      clientId,
+      title: event.title,
+      description: event.description || '',
+      solarDate: event.solarDate,
+      type: event.type,
+      isRecurring: Boolean(event.isRecurring),
+    });
+
     return result.lastInsertId ?? -1;
   } catch (error) {
     console.error('[DB] Failed to add event:', error);
@@ -171,37 +462,65 @@ export async function addEvent(event: CalendarEventInput): Promise<number> {
   }
 }
 
-/** Cập nhật sự kiện theo ID (giới hạn trong `account_id` hiện tại). */
+/** Cập nhật sự kiện theo ID và đồng bộ ngầm lên Supabase. */
 export async function updateEvent(event: CalendarEventInput): Promise<void> {
   const accId = requireActiveAccountId(event.accountId);
   try {
     const database = await getDb();
+    const existing = await database.select<{ client_id: string }[]>(
+      'SELECT client_id FROM events WHERE id = ? AND account_id = ? LIMIT 1',
+      [event.id, accId]
+    );
+    const clientId =
+      event.clientId || existing[0]?.client_id || (event.id ? `local_ev_${event.id}` : generateClientId('ev'));
+
     await database.execute(
       `UPDATE events
-       SET title = ?, description = ?, solar_date = ?, type = ?, is_recurring = ?
+       SET client_id = ?, title = ?, description = ?, solar_date = ?, type = ?, is_recurring = ?, updated_at = ?
        WHERE id = ? AND account_id = ?`,
       [
+        clientId,
         event.title,
         event.description || '',
         event.solarDate,
         event.type,
         event.isRecurring ? 1 : 0,
+        new Date().toISOString(),
         event.id,
         accId,
       ]
     );
+
+    void pushEventToSupabase(accId, {
+      clientId,
+      title: event.title,
+      description: event.description || '',
+      solarDate: event.solarDate,
+      type: event.type,
+      isRecurring: Boolean(event.isRecurring),
+    });
   } catch (error) {
     console.error('[DB] Failed to update event:', error);
     throw error;
   }
 }
 
-/** Xóa sự kiện theo ID (giới hạn trong `account_id` hiện tại). */
+/** Xóa sự kiện theo ID và đồng bộ xoá ngầm trên Supabase. */
 export async function deleteEvent(id: number, accountId?: string): Promise<void> {
   const accId = requireActiveAccountId(accountId);
   try {
     const database = await getDb();
+    const existing = await database.select<{ client_id: string }[]>(
+      'SELECT client_id FROM events WHERE id = ? AND account_id = ? LIMIT 1',
+      [id, accId]
+    );
+    const clientId = existing[0]?.client_id || '';
+
     await database.execute('DELETE FROM events WHERE id = ? AND account_id = ?', [id, accId]);
+
+    if (clientId) {
+      void deleteEventFromSupabase(accId, clientId);
+    }
   } catch (error) {
     console.error('[DB] Failed to delete event:', error);
     throw error;
@@ -296,16 +615,28 @@ export async function getJournalsByMonth(
   }
 }
 
-/** Thêm nhật ký mới gắn vào `account_id` hiện tại. Trả về ID của nhật ký vừa tạo. */
+/** Thêm nhật ký mới gắn vào `account_id` hiện tại và đồng bộ ngầm lên Supabase. */
 export async function addJournal(entry: JournalEntryInput): Promise<number> {
   const accId = requireActiveAccountId(entry.accountId);
+  const clientId = entry.clientId || generateClientId('jn');
+  const nowIso = new Date().toISOString();
+
   try {
     const database = await getDb();
     const result = await database.execute(
-      `INSERT INTO journals (account_id, solar_date, content, mood, tags)
-       VALUES (?, ?, ?, ?, ?)`,
-      [accId, entry.solarDate, entry.content, entry.mood || '', entry.tags || '']
+      `INSERT INTO journals (account_id, client_id, solar_date, content, mood, tags, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [accId, clientId, entry.solarDate, entry.content, entry.mood || '', entry.tags || '', nowIso, nowIso]
     );
+
+    void pushJournalToSupabase(accId, {
+      clientId,
+      solarDate: entry.solarDate,
+      content: entry.content,
+      mood: entry.mood || '',
+      tags: entry.tags || '',
+    });
+
     return result.lastInsertId ?? -1;
   } catch (error) {
     console.error('[DB] Failed to add journal:', error);
@@ -313,17 +644,41 @@ export async function addJournal(entry: JournalEntryInput): Promise<number> {
   }
 }
 
-/** Cập nhật nhật ký theo ID (giới hạn trong `account_id` hiện tại). */
+/** Cập nhật nhật ký theo ID và đồng bộ ngầm lên Supabase. */
 export async function updateJournal(entry: JournalEntryInput): Promise<void> {
   const accId = requireActiveAccountId(entry.accountId);
   try {
     const database = await getDb();
+    const existing = await database.select<{ client_id: string }[]>(
+      'SELECT client_id FROM journals WHERE id = ? AND account_id = ? LIMIT 1',
+      [entry.id, accId]
+    );
+    const clientId =
+      entry.clientId || existing[0]?.client_id || (entry.id ? `local_jn_${entry.id}` : generateClientId('jn'));
+
     await database.execute(
       `UPDATE journals
-       SET solar_date = ?, content = ?, mood = ?, tags = ?, updated_at = datetime('now')
+       SET client_id = ?, solar_date = ?, content = ?, mood = ?, tags = ?, updated_at = ?
        WHERE id = ? AND account_id = ?`,
-      [entry.solarDate, entry.content, entry.mood || '', entry.tags || '', entry.id, accId]
+      [
+        clientId,
+        entry.solarDate,
+        entry.content,
+        entry.mood || '',
+        entry.tags || '',
+        new Date().toISOString(),
+        entry.id,
+        accId,
+      ]
     );
+
+    void pushJournalToSupabase(accId, {
+      clientId,
+      solarDate: entry.solarDate,
+      content: entry.content,
+      mood: entry.mood || '',
+      tags: entry.tags || '',
+    });
   } catch (error) {
     console.error('[DB] Failed to update journal:', error);
     throw error;
@@ -339,12 +694,22 @@ export async function saveJournal(entry: JournalEntryInput): Promise<number> {
   return addJournal(entry);
 }
 
-/** Xóa nhật ký theo ID (giới hạn trong `account_id` hiện tại). */
+/** Xóa nhật ký theo ID và đồng bộ xoá ngầm trên Supabase. */
 export async function deleteJournal(id: number, accountId?: string): Promise<void> {
   const accId = requireActiveAccountId(accountId);
   try {
     const database = await getDb();
+    const existing = await database.select<{ client_id: string }[]>(
+      'SELECT client_id FROM journals WHERE id = ? AND account_id = ? LIMIT 1',
+      [id, accId]
+    );
+    const clientId = existing[0]?.client_id || '';
+
     await database.execute('DELETE FROM journals WHERE id = ? AND account_id = ?', [id, accId]);
+
+    if (clientId) {
+      void deleteJournalFromSupabase(accId, clientId);
+    }
   } catch (error) {
     console.error('[DB] Failed to delete journal:', error);
     throw error;

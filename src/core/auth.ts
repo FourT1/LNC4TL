@@ -1,18 +1,63 @@
 // ============================================================================
-// auth.ts — Engine thuần TypeScript xử lý Xác thực Cá nhân 1–1, Mã hóa Mật khẩu,
-// Kiểm tra Hồ sơ Sinh (Trạch Nhật / Lá Số Tử Vi) & Đồng bộ Supabase `lnc_accounts`.
+// auth.ts — Engine thuần TypeScript xử lý Xác thực Email Supabase, Phân quyền
+// Admin/User, Kiểm tra Hồ sơ Sinh & Đồng bộ bảng `public.profiles`.
 // Không import React.
 // ============================================================================
 
 import {
+  DEFAULT_SUPABASE_ANON_KEY,
+  DEFAULT_SUPABASE_URL,
+  SUPABASE_CFG_KEY,
+  callSupabaseEdgeFunction,
+  callSupabaseRest,
+  getSupabaseConfig,
+  getSupabaseTokenBundle,
+  getValidSupabaseAccessToken,
+  saveSupabaseConfig,
+  setSupabaseTokenBundle,
+  subscribeSupabaseTokenChanges,
+  supabaseRefreshAccessToken,
+  supabaseSignInWithPassword,
+  supabaseSignOut,
+  supabaseSignUpWithEmail,
+  supabaseUpdateUserPassword,
+  translateSupabaseAuthError,
+  type SupabaseAuthUserPayload,
+  type SupabaseHttpResult,
+  type SupabaseTokenBundle,
+} from './supabase_client';
+import {
   UNKNOWN_BIRTH_TIME_INDEX,
+  type AccountRole,
   type AuthAccount,
   type PersonProfile,
   type ProfileRequirementLevel,
   type SupabaseAuthConfig,
 } from './types';
 
-export { UNKNOWN_BIRTH_TIME_INDEX };
+export {
+  UNKNOWN_BIRTH_TIME_INDEX,
+  DEFAULT_SUPABASE_URL,
+  DEFAULT_SUPABASE_ANON_KEY,
+  SUPABASE_CFG_KEY,
+  getSupabaseConfig,
+  saveSupabaseConfig,
+  setSupabaseTokenBundle,
+  getSupabaseTokenBundle,
+  subscribeSupabaseTokenChanges,
+  getValidSupabaseAccessToken,
+  callSupabaseRest,
+  callSupabaseEdgeFunction,
+  supabaseSignUpWithEmail,
+  supabaseSignInWithPassword,
+  supabaseRefreshAccessToken,
+  supabaseUpdateUserPassword,
+  supabaseSignOut,
+  translateSupabaseAuthError,
+  type SupabaseAuthUserPayload,
+  type SupabaseTokenBundle,
+  type SupabaseHttpResult,
+};
 
 /** Danh sách 13 khung giờ sinh Âm lịch (0..12) dùng trong form hồ sơ cá nhân */
 export const BIRTH_HOUR_OPTIONS: { index: number; label: string }[] = [
@@ -47,146 +92,54 @@ export const SUGGESTED_AVATARS: string[] = [
   '🍀',
 ];
 
-/** Chuẩn hóa username để so sánh không phân biệt chữ hoa/thường */
-export function normalizeUsername(username: string): string {
-  return (username || '').trim().toLowerCase();
+/** Chuẩn hóa địa chỉ email (viết thường & cắt khoảng trắng) */
+export function normalizeEmail(email: string): string {
+  return (email || '').trim().toLowerCase();
 }
 
-const PBKDF2_ITERATIONS = 100_000;
-
-function bytesToHex(bytes: Uint8Array): string {
-  return Array.from(bytes)
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
+/** Chuẩn hóa chuỗi định danh đăng nhập không phân biệt hoa/thường */
+export function normalizeUsername(usernameOrEmail: string): string {
+  return (usernameOrEmail || '').trim().toLowerCase();
 }
 
-function hexToBytes(hex: string): Uint8Array {
-  const clean = hex.trim();
-  const out = new Uint8Array(Math.floor(clean.length / 2));
-  for (let i = 0; i < out.length; i++) {
-    out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16) || 0;
+/** Kiểm tra tính hợp lệ của địa chỉ Email */
+export function validateEmail(email: string): string | null {
+  const trimmed = (email || '').trim();
+  if (!trimmed) {
+    return 'Vui lòng nhập địa chỉ Email.';
   }
-  return out;
-}
-
-/** So sánh 2 chuỗi hash theo thời gian hằng (chống timing attack) */
-function constantTimeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  }
-  return diff === 0;
-}
-
-/** Băm mật khẩu dự phòng khi môi trường thiếu WebCrypto PBKDF2 */
-async function hashPasswordLegacy(password: string, salt: string): Promise<string> {
-  const raw = `lnc4tl_v1:${normalizeUsername(salt)}:${password}`;
-  if (typeof crypto !== 'undefined' && crypto.subtle) {
-    const encoded = new TextEncoder().encode(raw);
-    const buffer = await crypto.subtle.digest('SHA-256', encoded);
-    return bytesToHex(new Uint8Array(buffer));
-  }
-  let h1 = 0xdeadbeef ^ raw.length;
-  let h2 = 0x41c6ce57 ^ raw.length;
-  for (let i = 0; i < raw.length; i++) {
-    const ch = raw.charCodeAt(i);
-    h1 = Math.imul(h1 ^ ch, 2654435761);
-    h2 = Math.imul(h2 ^ ch, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
-}
-
-async function derivePbkdf2Hex(
-  password: string,
-  saltBytes: Uint8Array,
-  iterations: number
-): Promise<string> {
-  const keyMaterial = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(password),
-    'PBKDF2',
-    false,
-    ['deriveBits']
-  );
-  const derivedBits = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', salt: saltBytes as BufferSource, iterations, hash: 'SHA-256' },
-    keyMaterial,
-    256
-  );
-  return bytesToHex(new Uint8Array(derivedBits));
-}
-
-/**
- * Băm mật khẩu an toàn bằng PBKDF2-SHA256 (100.000 vòng + salt ngẫu nhiên 16 byte).
- * Định dạng lưu trữ: pbkdf2_sha256:100000:<saltHex>:<hashHex>
- */
-export async function hashPassword(password: string, saltFallback: string): Promise<string> {
-  if (typeof crypto !== 'undefined' && crypto.subtle && typeof crypto.getRandomValues === 'function') {
-    const saltBytes = new Uint8Array(16);
-    crypto.getRandomValues(saltBytes);
-    const derivedHex = await derivePbkdf2Hex(password, saltBytes, PBKDF2_ITERATIONS);
-    return `pbkdf2_sha256:${PBKDF2_ITERATIONS}:${bytesToHex(saltBytes)}:${derivedHex}`;
-  }
-  return hashPasswordLegacy(password, saltFallback);
-}
-
-/**
- * Xác minh mật khẩu (hỗ trợ cả PBKDF2-SHA256 mới lẫn SHA-256 cũ).
- * Trả về needsRehash = true nếu tài khoản vẫn đang dùng hash cũ để tự động nâng cấp lên PBKDF2.
- */
-export async function verifyPassword(
-  password: string,
-  username: string,
-  storedHash: string
-): Promise<{ valid: boolean; needsRehash: boolean }> {
-  const hashStr = (storedHash || '').trim();
-  if (!hashStr) return { valid: false, needsRehash: false };
-
-  if (hashStr.startsWith('pbkdf2_sha256:')) {
-    const parts = hashStr.split(':');
-    if (parts.length !== 4) return { valid: false, needsRehash: false };
-    const iterations = parseInt(parts[1], 10);
-    const saltHex = parts[2];
-    const expectedHex = parts[3];
-    if (!iterations || iterations < 10_000 || !saltHex || !expectedHex) {
-      return { valid: false, needsRehash: false };
-    }
-    if (typeof crypto === 'undefined' || !crypto.subtle) {
-      return { valid: false, needsRehash: false };
-    }
-    const derivedHex = await derivePbkdf2Hex(password, hexToBytes(saltHex), iterations);
-    return {
-      valid: constantTimeEqual(derivedHex, expectedHex),
-      needsRehash: iterations < PBKDF2_ITERATIONS,
-    };
-  }
-
-  const legacyCandidate = await hashPasswordLegacy(password, username);
-  const valid = constantTimeEqual(legacyCandidate, hashStr);
-  return { valid, needsRehash: valid };
-}
-
-/** Kiểm tra tính hợp lệ của tên đăng nhập (>= 3 ký tự, chỉ chữ/số/_/.) */
-export function validateUsername(username: string): string | null {
-  const trimmed = (username || '').trim();
-  if (trimmed.length < 3) {
-    return 'Tên đăng nhập phải có ít nhất 3 ký tự.';
-  }
-  if (!/^[a-zA-Z0-9_.]+$/.test(trimmed)) {
-    return 'Tên đăng nhập chỉ được gồm chữ cái không dấu, số, dấu gạch dưới (_) hoặc dấu chấm (.).';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmed)) {
+    return 'Địa chỉ Email không hợp lệ (VD: tenban@gmail.com).';
   }
   return null;
 }
 
-/** Kiểm tra tính hợp lệ của mật khẩu (>= 6 ký tự) */
+/** Kiểm tra tên đăng nhập hoặc email (giữ tương thích cho các lời gọi cũ) */
+export function validateUsername(usernameOrEmail: string): string | null {
+  const trimmed = (usernameOrEmail || '').trim();
+  if (trimmed.includes('@')) return validateEmail(trimmed);
+  if (trimmed.length < 3) {
+    return 'Tên đăng nhập phải có ít nhất 3 ký tự.';
+  }
+  return null;
+}
+
+/** Kiểm tra tính hợp lệ của mật khẩu (>= 6 ký tự theo chuẩn Supabase Auth) */
 export function validatePassword(password: string): string | null {
   if (!password || password.length < 6) {
     return 'Mật khẩu phải có ít nhất 6 ký tự.';
   }
   return null;
+}
+
+/** Kiểm tra quyền Quản trị viên (`role === 'admin'`) */
+export function isAdminRole(role: unknown): role is 'admin' {
+  return role === 'admin';
+}
+
+/** Chuẩn hóa chuỗi `role` về `'admin' | 'user'` */
+export function normalizeAccountRole(role: unknown): AccountRole {
+  return role === 'admin' ? 'admin' : 'user';
 }
 
 /** Kiểm tra chuỗi ngày sinh dương lịch định dạng dd/mm/yyyy hợp lệ */
@@ -270,90 +223,139 @@ export function accountToPersonProfile(
 }
 
 // ---------------------------------------------------------------------------
-// Supabase Auth & Postgres Cloud Adapter (Cá nhân 1–1 trên bảng `lnc_accounts`)
+// Supabase Schema SQL Reference & `public.profiles` Cloud Helpers
 // ---------------------------------------------------------------------------
 
-export const SUPABASE_CFG_KEY = 'lnc4tl:supabase_auth_config_v1';
-
-/** Đọc cấu hình Supabase từ localStorage hoặc biến môi trường Vite */
-export function getSupabaseConfig(): SupabaseAuthConfig {
-  try {
-    const raw = localStorage.getItem(SUPABASE_CFG_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<SupabaseAuthConfig>;
-      const url = (parsed.url || '').trim().replace(/\/+$/, '');
-      const anonKey = (parsed.anonKey || '').trim();
-      return {
-        url,
-        anonKey,
-        enabled: Boolean(url && anonKey && parsed.enabled !== false),
-        lastSyncedAt: parsed.lastSyncedAt,
-      };
-    }
-  } catch {
-    // ignore
-  }
-
-  const envUrl = ((import.meta as any).env?.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '');
-  const envKey = ((import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '').trim();
-  return {
-    url: envUrl,
-    anonKey: envKey,
-    enabled: Boolean(envUrl && envKey),
-  };
-}
-
-/** Lưu cấu hình Supabase */
-export function saveSupabaseConfig(cfg: SupabaseAuthConfig): SupabaseAuthConfig {
-  const normalized: SupabaseAuthConfig = {
-    url: (cfg.url || '').trim().replace(/\/+$/, ''),
-    anonKey: (cfg.anonKey || '').trim(),
-    enabled: Boolean(cfg.url && cfg.anonKey && cfg.enabled),
-    lastSyncedAt: cfg.lastSyncedAt,
-  };
-  try {
-    localStorage.setItem(SUPABASE_CFG_KEY, JSON.stringify(normalized));
-  } catch {
-    // ignore
-  }
-  return normalized;
-}
-
 /**
- * SQL Script chuẩn để tạo bảng `lnc_accounts` cá nhân 1–1 trên Supabase (PostgreSQL).
+ * SQL Script tham khảo của hạ tầng Supabase Cloud (Auth + RLS + Triggers bảo vệ `role` + Vault).
+ * Hiển thị trong tab `Supabase` dành cho Admin.
  */
-export const SUPABASE_SCHEMA_SQL = `-- Schema Lưu Nhật Các (Cá nhân 1–1) trên Supabase PostgreSQL
-CREATE TABLE IF NOT EXISTS public.lnc_accounts (
-  id TEXT PRIMARY KEY,
-  username_norm TEXT UNIQUE NOT NULL,
-  username TEXT NOT NULL,
-  password_hash TEXT NOT NULL,
-  display_name TEXT NOT NULL,
-  gender TEXT NOT NULL DEFAULT '男',
-  solar_birth_date TEXT NOT NULL DEFAULT '',
-  birth_time_index INTEGER NOT NULL DEFAULT -1,
-  avatar TEXT NOT NULL DEFAULT '🐉',
-  created_at TIMESTAMPTZ DEFAULT now(),
-  updated_at TIMESTAMPTZ DEFAULT now()
+export const SUPABASE_SCHEMA_SQL = `-- Hạ tầng Lưu Nhật Các trên Supabase PostgreSQL (Auth Email + RLS + Vault)
+CREATE SCHEMA IF NOT EXISTS private;
+REVOKE ALL ON SCHEMA private FROM PUBLIC, anon, authenticated;
+
+CREATE TABLE IF NOT EXISTS public.profiles (
+  user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  email text NOT NULL DEFAULT '',
+  display_name text NOT NULL DEFAULT '',
+  gender text NOT NULL DEFAULT '男',
+  solar_birth_date text NOT NULL DEFAULT '',
+  birth_time_index integer NOT NULL DEFAULT -1,
+  avatar text NOT NULL DEFAULT '🐉',
+  role text NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'user')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-ALTER TABLE public.lnc_accounts ENABLE ROW LEVEL SECURITY;
+CREATE TABLE IF NOT EXISTS public.ai_gateway_settings (
+  id text PRIMARY KEY DEFAULT 'default' CHECK (id = 'default'),
+  provider_preset text NOT NULL DEFAULT 'lnc_google',
+  gateway_url text NOT NULL DEFAULT 'https://generativelanguage.googleapis.com/v1beta/openai',
+  model text NOT NULL DEFAULT 'gemini-2.5-flash',
+  thinking_level text NOT NULL DEFAULT 'MEDIUM',
+  system_persona text NOT NULL DEFAULT '',
+  secret_name text NOT NULL DEFAULT 'lnc_ai_gateway_api_key',
+  has_api_key boolean NOT NULL DEFAULT false,
+  key_hint text NOT NULL DEFAULT '',
+  updated_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
 
--- LƯU Ý BẢO MẬT:
--- Mặc định RLS khóa truy cập anon. Khi triển khai thực tế, hãy cấu hình Supabase Auth hoặc RPC xác thực phù hợp:
-CREATE POLICY "Authenticated access lnc_accounts" ON public.lnc_accounts FOR ALL TO authenticated USING (true) WITH CHECK (true);`;
+CREATE TABLE IF NOT EXISTS public.events (
+  id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  client_id text NOT NULL,
+  title text NOT NULL,
+  description text NOT NULL DEFAULT '',
+  solar_date text NOT NULL,
+  type text NOT NULL DEFAULT 'event',
+  is_recurring boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, client_id)
+);
 
-function buildSupabaseHeaders(cfg: SupabaseAuthConfig, prefer?: string): Record<string, string> {
-  const headers: Record<string, string> = {
-    apikey: cfg.anonKey,
-    Authorization: `Bearer ${cfg.anonKey}`,
-    'Content-Type': 'application/json',
-  };
-  if (prefer) headers['Prefer'] = prefer;
-  return headers;
+CREATE TABLE IF NOT EXISTS public.journals (
+  id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  client_id text NOT NULL,
+  solar_date text NOT NULL,
+  content text NOT NULL DEFAULT '',
+  mood text NOT NULL DEFAULT '',
+  tags text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, client_id)
+);
+
+CREATE TABLE IF NOT EXISTS public.ai_readings (
+  id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  reading_type text NOT NULL,
+  period_key text NOT NULL,
+  profile_hash text NOT NULL DEFAULT '',
+  title text NOT NULL DEFAULT '',
+  content text NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, reading_type, period_key)
+);
+
+CREATE TABLE IF NOT EXISTS public.ai_chat_sessions (
+  id text NOT NULL,
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  title text NOT NULL,
+  summary text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, id)
+);
+
+CREATE TABLE IF NOT EXISTS public.ai_chat_messages (
+  id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  session_id text NOT NULL DEFAULT '',
+  role text NOT NULL,
+  content text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Bật RLS trên toàn bộ các bảng public (chỉ cho phép (select auth.uid()) = user_id)
+-- Riêng public.ai_gateway_settings chỉ cho phép ((select (auth.jwt() -> 'app_metadata' ->> 'role')) = 'admin').
+-- Quyền 'admin' chỉ được cấp trực tiếp từ Supabase Dashboard -> Table Editor -> profiles.`;
+
+interface RemoteProfileRow {
+  user_id: string;
+  email?: string;
+  display_name?: string;
+  gender?: string;
+  solar_birth_date?: string;
+  birth_time_index?: number;
+  avatar?: string;
+  role?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
-/** Kiểm tra kết nối tới bảng `lnc_accounts` trên Supabase */
+function mapRemoteProfileToAccount(row: RemoteProfileRow, fallbackEmail = ''): AuthAccount {
+  const email = normalizeEmail(row.email || fallbackEmail);
+  const rawIdx = Number(row.birth_time_index);
+  const defaultName = email ? email.split('@')[0] : 'Người dùng';
+  return {
+    id: String(row.user_id),
+    email,
+    username: email,
+    displayName: String(row.display_name || defaultName).trim() || defaultName,
+    gender: row.gender === '女' ? '女' : '男',
+    solarBirthDate: typeof row.solar_birth_date === 'string' ? row.solar_birth_date : '',
+    birthTimeIndex: isValidBirthTimeIndex(rawIdx) ? rawIdx : UNKNOWN_BIRTH_TIME_INDEX,
+    avatar: String(row.avatar || '🐉'),
+    role: normalizeAccountRole(row.role),
+    createdAt: row.created_at ? String(row.created_at) : undefined,
+    updatedAt: row.updated_at ? String(row.updated_at) : undefined,
+  };
+}
+
+/** Kiểm tra kết nối tới bảng `public.profiles` trên Supabase Cloud */
 export async function testSupabaseConnection(
   customCfg?: SupabaseAuthConfig
 ): Promise<{ ok: boolean; error?: string }> {
@@ -365,8 +367,12 @@ export async function testSupabaseConnection(
   }
 
   try {
-    const res = await fetch(`${url}/rest/v1/lnc_accounts?select=id&limit=1`, {
-      headers: buildSupabaseHeaders({ ...cfg, url, anonKey }),
+    const token = (await getValidSupabaseAccessToken(false)) || anonKey;
+    const res = await fetch(`${url}/rest/v1/profiles?select=user_id&limit=1`, {
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${token}`,
+      },
     });
     if (!res.ok) {
       return { ok: false, error: `Supabase phản hồi mã HTTP ${res.status}.` };
@@ -380,80 +386,91 @@ export async function testSupabaseConnection(
   }
 }
 
-/** Đồng bộ tài khoản & hồ sơ cá nhân lên bảng `lnc_accounts` của Supabase */
-export async function syncAccountToSupabase(
-  account: AuthAccount & { passwordHash: string }
-): Promise<boolean> {
-  const cfg = getSupabaseConfig();
-  if (!cfg.enabled || !cfg.url || !cfg.anonKey) return false;
-
-  const nowIso = new Date().toISOString();
-  try {
-    const accRes = await fetch(`${cfg.url}/rest/v1/lnc_accounts?on_conflict=username_norm`, {
-      method: 'POST',
-      headers: buildSupabaseHeaders(cfg, 'resolution=merge-duplicates,return=minimal'),
-      body: JSON.stringify({
-        id: account.id,
-        username_norm: normalizeUsername(account.username),
-        username: account.username,
-        password_hash: account.passwordHash,
-        display_name: account.displayName,
-        gender: account.gender === '女' ? '女' : '男',
-        solar_birth_date: account.solarBirthDate || '',
-        birth_time_index: isValidBirthTimeIndex(account.birthTimeIndex)
-          ? account.birthTimeIndex
-          : UNKNOWN_BIRTH_TIME_INDEX,
-        avatar: account.avatar || '🐉',
-        created_at: account.createdAt || nowIso,
-        updated_at: account.updatedAt || nowIso,
-      }),
-    });
-    if (!accRes.ok) {
-      console.warn('[Supabase] Upsert lnc_accounts failed:', accRes.status);
-      return false;
-    }
-
-    saveSupabaseConfig({ ...cfg, lastSyncedAt: nowIso });
-    return true;
-  } catch (err) {
-    console.warn('[Supabase] Sync account warning:', err);
-    return false;
-  }
-}
-
-/** Tải tài khoản & hồ sơ cá nhân từ bảng `lnc_accounts` của Supabase khi đăng nhập trên máy mới */
-export async function fetchAccountFromSupabase(
-  username: string
-): Promise<(AuthAccount & { passwordHash: string }) | null> {
-  const cfg = getSupabaseConfig();
-  if (!cfg.enabled || !cfg.url || !cfg.anonKey) return null;
-
-  try {
-    const norm = encodeURIComponent(normalizeUsername(username));
-    const accRes = await fetch(
-      `${cfg.url}/rest/v1/lnc_accounts?username_norm=eq.${norm}&select=*&limit=1`,
-      { headers: buildSupabaseHeaders(cfg) }
-    );
-    if (!accRes.ok) return null;
-    const accRows = (await accRes.json()) as any[];
-    if (!Array.isArray(accRows) || accRows.length === 0) return null;
-    const row = accRows[0];
-    const rawTimeIdx = Number(row.birth_time_index);
-
-    return {
-      id: String(row.id),
-      username: String(row.username),
-      passwordHash: String(row.password_hash),
-      displayName: String(row.display_name || row.username),
-      gender: row.gender === '女' ? '女' : '男',
-      solarBirthDate: typeof row.solar_birth_date === 'string' ? row.solar_birth_date : '',
-      birthTimeIndex: isValidBirthTimeIndex(rawTimeIdx) ? rawTimeIdx : UNKNOWN_BIRTH_TIME_INDEX,
-      avatar: String(row.avatar || '🐉'),
-      createdAt: row.created_at ? String(row.created_at) : undefined,
-      updatedAt: row.updated_at ? String(row.updated_at) : undefined,
-    };
-  } catch (err) {
-    console.warn('[Supabase] Fetch account warning:', err);
+/** Đọc hồ sơ cá nhân & `role` mới nhất của tài khoản đang đăng nhập từ `public.profiles` */
+export async function fetchOwnProfileFromSupabase(
+  userId: string,
+  fallbackEmail = '',
+  accessToken?: string
+): Promise<AuthAccount | null> {
+  if (!userId) return null;
+  const uid = encodeURIComponent(userId);
+  const res = await callSupabaseRest<RemoteProfileRow[]>(
+    `profiles?user_id=eq.${uid}&select=*&limit=1`,
+    { method: 'GET', accessToken }
+  );
+  if (!res.ok || !Array.isArray(res.data) || res.data.length === 0) {
     return null;
   }
+  saveSupabaseConfig({ ...getSupabaseConfig(), lastSyncedAt: new Date().toISOString() });
+  return mapRemoteProfileToAccount(res.data[0], fallbackEmail);
+}
+
+/**
+ * Cập nhật thông tin hồ sơ cá nhân lên `public.profiles` (KHÔNG gửi cột `role` từ client
+ * để tuân thủ tuyệt đối trigger bảo mật `private.guard_profile_role_change`).
+ */
+export async function upsertOwnProfileToSupabase(
+  params: {
+    userId: string;
+    email: string;
+    displayName: string;
+    gender: '男' | '女';
+    solarBirthDate: string;
+    birthTimeIndex: number;
+    avatar: string;
+  },
+  accessToken?: string
+): Promise<AuthAccount | null> {
+  if (!params.userId) return null;
+  const nowIso = new Date().toISOString();
+  const cleanEmail = normalizeEmail(params.email);
+  const safeIdx = isValidBirthTimeIndex(params.birthTimeIndex)
+    ? params.birthTimeIndex
+    : UNKNOWN_BIRTH_TIME_INDEX;
+
+  // 1. Ưu tiên PATCH dòng đã có (không đụng cột `role` để giữ nguyên quyền 'admin' hoặc 'user')
+  const uid = encodeURIComponent(params.userId);
+  const patchRes = await callSupabaseRest<RemoteProfileRow[]>(`profiles?user_id=eq.${uid}`, {
+    method: 'PATCH',
+    prefer: 'return=representation',
+    accessToken,
+    body: {
+      ...(cleanEmail ? { email: cleanEmail } : {}),
+      display_name: params.displayName,
+      gender: params.gender === '女' ? '女' : '男',
+      solar_birth_date: params.solarBirthDate || '',
+      birth_time_index: safeIdx,
+      avatar: params.avatar || '🐉',
+      updated_at: nowIso,
+    },
+  });
+
+  if (patchRes.ok && Array.isArray(patchRes.data) && patchRes.data.length > 0) {
+    saveSupabaseConfig({ ...getSupabaseConfig(), lastSyncedAt: nowIso });
+    return mapRemoteProfileToAccount(patchRes.data[0], cleanEmail);
+  }
+
+  // 2. Chỉ INSERT nếu dòng chưa tồn tại (không gửi `role`, trigger tự gán 'user')
+  const insertRes = await callSupabaseRest<RemoteProfileRow[]>('profiles', {
+    method: 'POST',
+    prefer: 'return=representation',
+    accessToken,
+    body: {
+      user_id: params.userId,
+      email: cleanEmail,
+      display_name: params.displayName,
+      gender: params.gender === '女' ? '女' : '男',
+      solar_birth_date: params.solarBirthDate || '',
+      birth_time_index: safeIdx,
+      avatar: params.avatar || '🐉',
+      updated_at: nowIso,
+    },
+  });
+
+  if (insertRes.ok && Array.isArray(insertRes.data) && insertRes.data.length > 0) {
+    saveSupabaseConfig({ ...getSupabaseConfig(), lastSyncedAt: nowIso });
+    return mapRemoteProfileToAccount(insertRes.data[0], cleanEmail);
+  }
+
+  return null;
 }

@@ -560,6 +560,7 @@ export async function fetchMasterDailyAiReading(
 
     const res = await callMasterGatewayCompletion({
       messages: [{ role: 'user', content: prompt }],
+      skipSystemPrompt: true,
     });
 
     if (res.ok && res.content) {

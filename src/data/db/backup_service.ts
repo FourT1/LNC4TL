@@ -1,11 +1,11 @@
 // ============================================================================
-// db/backup_service.ts — Xuất / Nhập file SQLite cá nhân an toàn trong AppConfig
+// db/backup_service.ts — Xuất / Nhập file SQLite an toàn (Chỉ dành cho Admin)
 // ============================================================================
 
 import Database from '@tauri-apps/plugin-sql';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { BaseDirectory, copyFile, exists, readDir, remove, rename } from '@tauri-apps/plugin-fs';
-import { closeMainDb, getDb } from './connection';
+import { closeMainDb, getActiveAuthSessionSync, getDb } from './connection';
 import { initDatabase } from './init';
 
 const DB_FILE = 'lnc4tl.db';
@@ -14,22 +14,22 @@ const BAK_FILE = 'lnc4tl.db.bak';
 const APPCFG = { baseDir: BaseDirectory.AppConfig };
 
 const REQUIRED_SCHEMA: Record<string, string[]> = {
-  accounts: [
-    'id',
-    'username_norm',
-    'username',
-    'password_hash',
+  profiles_cache: [
+    'user_id',
+    'email',
     'display_name',
     'gender',
     'solar_birth_date',
     'birth_time_index',
     'avatar',
+    'role',
     'created_at',
     'updated_at',
   ],
   events: [
     'id',
     'account_id',
+    'client_id',
     'title',
     'description',
     'solar_date',
@@ -40,6 +40,7 @@ const REQUIRED_SCHEMA: Record<string, string[]> = {
   journals: [
     'id',
     'account_id',
+    'client_id',
     'solar_date',
     'content',
     'mood',
@@ -48,6 +49,14 @@ const REQUIRED_SCHEMA: Record<string, string[]> = {
     'updated_at',
   ],
 };
+
+function requireAdminBackupPrivilege(): void {
+  if (getActiveAuthSessionSync()?.role !== 'admin') {
+    throw new Error(
+      'Chỉ tài khoản Quản trị viên (Admin) mới có quyền sao lưu hoặc khôi phục cơ sở dữ liệu cục bộ.'
+    );
+  }
+}
 
 /**
  * Dọn sạch các tệp sao lưu SQLite cũ (`lnc4tl.backup-*.db`, `lnc4tl.db.bak`) trong AppConfig.
@@ -75,8 +84,10 @@ export async function cleanupLegacyBackupFiles(): Promise<void> {
   }
 }
 
-/** Xuất DB an toàn ra file người dùng chọn (ghi file tạm trước để không mất bản sao lưu cũ nếu lỗi). */
+/** Xuất DB an toàn ra file người dùng chọn (chỉ cho phép tài khoản `role === 'admin'`). */
 export async function exportDatabase(): Promise<boolean> {
+  requireAdminBackupPrivilege();
+
   const target = await save({
     defaultPath: `lnc4tl-${new Date().toISOString().slice(0, 10)}.db`,
     filters: [{ name: 'SQLite', extensions: ['db', 'sqlite'] }],
@@ -112,8 +123,10 @@ async function validateImportFile(): Promise<void> {
   }
 }
 
-/** Nhập DB từ file. Trả về false nếu huỷ; throw nếu file không hợp lệ (DB cũ giữ nguyên). */
+/** Nhập DB từ file (chỉ cho phép tài khoản `role === 'admin'`). Trả về false nếu huỷ. */
 export async function importDatabase(): Promise<boolean> {
+  requireAdminBackupPrivilege();
+
   const picked = await open({
     multiple: false,
     directory: false,

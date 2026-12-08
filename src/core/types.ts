@@ -12,7 +12,10 @@ export const UNKNOWN_BIRTH_TIME_INDEX = -1;
 /** Cấp độ yêu cầu thông tin hồ sơ sinh cho từng tính năng */
 export type ProfileRequirementLevel = 'birth_date' | 'full_chart';
 
-/** Hồ sơ cá nhân gắn 1–1 với tài khoản đang đăng nhập (`id` chính là `accountId`) */
+/** Quyền hạn tài khoản trên hệ thống (chỉ nâng lên 'admin' từ Supabase Dashboard) */
+export type AccountRole = 'admin' | 'user';
+
+/** Hồ sơ cá nhân gắn 1–1 với tài khoản đang đăng nhập (`id` chính là Supabase `user.id` uuid) */
 export interface PersonProfile {
   id: string;
   name: string;
@@ -201,6 +204,8 @@ export interface DayScore {
 /** Sự kiện kỷ niệm cá nhân */
 export interface CalendarEvent {
   id?: number;
+  /** Định danh đồng bộ幂等 (idempotent) với `public.events` trên Supabase */
+  clientId?: string;
   accountId: string;
   title: string;
   description: string;
@@ -208,11 +213,14 @@ export interface CalendarEvent {
   type: 'anniversary' | 'birthday' | 'event' | 'note';
   isRecurring: boolean; // Lặp hằng năm
   createdAt?: string;
+  updatedAt?: string;
 }
 
 /** Nhật ký nghiệm lý cá nhân */
 export interface JournalEntry {
   id?: number;
+  /** Định danh đồng bộ幂等 (idempotent) với `public.journals` trên Supabase */
+  clientId?: string;
   accountId: string;
   solarDate: string; // 'YYYY-MM-DD'
   content: string;
@@ -261,38 +269,56 @@ export interface WuxingRelation {
 }
 
 // ---------------------------------------------------------------------------
-// Personal Authentication (1 Tài khoản = 1 Hồ sơ cá nhân)
+// Supabase Email Authentication & Role-Based Authorization (1–1)
 // ---------------------------------------------------------------------------
 
-/** Tài khoản cá nhân kèm thông tin hồ sơ sinh */
+/** Tài khoản cá nhân gắn với Supabase Auth (`id` là `auth.users.id` uuid) */
 export interface AuthAccount {
   id: string;
+  email: string;
+  /** Bí danh đồng bộ từ `email` để tương thích hiển thị */
   username: string;
   displayName: string;
   gender: '男' | '女';
   solarBirthDate: string;
   birthTimeIndex: number;
   avatar: string;
+  role: AccountRole;
   createdAt?: string;
   updatedAt?: string;
 }
 
-/** Phiên đăng nhập cá nhân hiện tại trên thiết bị */
+/** Phiên đăng nhập cá nhân hiện tại trên thiết bị (kèm vai trò `admin` / `user`) */
 export interface AuthSession {
   accountId: string;
+  email: string;
+  /** Bí danh đồng bộ từ `email` để tương thích hiển thị */
   username: string;
   displayName: string;
   avatar: string;
+  role: AccountRole;
   rememberMe: boolean;
   loggedInAt: string;
+  accessToken?: string;
+  refreshToken?: string;
+  /** Thời điểm hết hạn `accessToken` (epoch giây UTC) */
+  expiresAt?: number;
 }
 
-/** Thông tin tài khoản đã lưu khi tích chọn "Nhớ tài khoản" (KHÔNG lưu mật khẩu dạng rõ) */
+/** Kết quả đăng ký tài khoản Email trên Supabase Auth (hỗ trợ cả bật và tắt Confirm Email) */
+export type EmailRegisterResult =
+  | { status: 'authenticated'; session: AuthSession }
+  | { status: 'email_confirmation_required'; email: string };
+
+/** Thông tin tài khoản đã lưu khi tích chọn "Ghi nhớ đăng nhập" (KHÔNG lưu mật khẩu) */
 export interface RememberedAccount {
-  accountId: string;
-  username: string;
+  accountId?: string;
+  email: string;
+  /** Bí danh đồng bộ từ `email` */
+  username?: string;
   displayName: string;
   avatar: string;
+  role?: AccountRole;
   lastLoginAt: string;
 }
 
@@ -305,7 +331,7 @@ export interface SupabaseAuthConfig {
 }
 
 // ---------------------------------------------------------------------------
-// Chuyên Gia Tử Vi AI & Proxy / Gateway Types
+// Chuyên Gia Tử Vi AI, Supabase Vault & Edge Gateway Types
 // ---------------------------------------------------------------------------
 
 export type AiThinkingLevel = 'LOW' | 'MEDIUM' | 'HIGH';
@@ -330,7 +356,7 @@ export interface GatewayProviderProfile {
   model: string;
 }
 
-/** Cấu hình kết nối AI Proxy / Gateway cho Chuyên Gia Tử Vi AI */
+/** Cấu hình kết nối AI Proxy / Gateway cục bộ hoặc chỉnh sửa trên giao diện Admin */
 export interface AiGatewayConfig {
   providerPreset?: GatewayProviderPreset;
   gatewayUrl: string;
@@ -340,6 +366,18 @@ export interface AiGatewayConfig {
   systemPersona: string;
   /** Lưu riêng URL, API Key và Model cho từng Provider (claude, lnc_google, groq, 9router, openrouter, custom) */
   providerProfiles?: Partial<Record<GatewayProviderPreset, GatewayProviderProfile>>;
+}
+
+/** Cấu hình công khai của AI Gateway trên Supabase (`vault-key-escrow` trả về cho Admin, KHÔNG chứa raw API Key) */
+export interface ServerAiGatewayPublicConfig {
+  providerPreset: GatewayProviderPreset;
+  gatewayUrl: string;
+  model: string;
+  thinkingLevel: AiThinkingLevel;
+  systemPersona: string;
+  hasApiKey: boolean;
+  keyHint: string;
+  updatedAt?: string;
 }
 
 /** Một tin nhắn trong lịch sử luận giải & trò chuyện với Chuyên Gia Tử Vi AI */
@@ -362,7 +400,7 @@ export interface AiChatSession {
   updatedAt: string;
 }
 
-/** Thông tin một model trả về từ tài khoản Google qua Gateway (/v1/models) */
+/** Thông tin một model trả về từ nhà cung cấp AI (/v1/models) */
 export interface GatewayModelItem {
   id: string;
   displayName: string;

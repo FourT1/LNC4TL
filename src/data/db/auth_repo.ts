@@ -1,38 +1,48 @@
 // ============================================================================
-// db/auth_repo.ts — Xác thực Cá nhân 1–1, Phiên đăng nhập & Cập nhật Hồ sơ Sinh
+// db/auth_repo.ts — Xác thực Email Supabase, Đồng bộ `role` Admin/User & Hồ sơ
 // ============================================================================
 
 import {
   UNKNOWN_BIRTH_TIME_INDEX,
   accountToPersonProfile,
-  fetchAccountFromSupabase,
-  hashPassword,
+  fetchOwnProfileFromSupabase,
+  getSupabaseTokenBundle,
+  getValidSupabaseAccessToken,
   isValidBirthTimeIndex,
+  normalizeAccountRole,
+  normalizeEmail,
   normalizeSolarBirthDate,
-  normalizeUsername,
-  syncAccountToSupabase,
+  setSupabaseTokenBundle,
+  subscribeSupabaseTokenChanges,
+  supabaseSignInWithPassword,
+  supabaseSignOut,
+  supabaseSignUpWithEmail,
+  supabaseUpdateUserPassword,
+  upsertOwnProfileToSupabase,
+  validateEmail,
   validatePassword,
   validateSolarBirthDate,
-  validateUsername,
-  verifyPassword,
+  type SupabaseTokenBundle,
 } from '../../core/auth';
 import type {
   AuthAccount,
   AuthSession,
+  EmailRegisterResult,
   PersonProfile,
   ProfileRequirementLevel,
 } from '../../core/types';
 import { getActiveProfile, setActiveProfile } from '../profile_store';
+import { syncAiDataWithSupabase } from './ai_cache_repo';
 import {
   AUTH_SESSION_STORAGE_KEY,
   AUTH_SESSION_TEMP_KEY,
-  LOCAL_ACCOUNTS_FALLBACK_KEY,
+  LOCAL_PROFILES_CACHE_KEY,
   getRememberedAccounts,
-  mapRowToAuthAccount,
+  mapProfileRowToAuthAccount,
   removeRememberedAccount,
   saveRememberedAccount,
-  type AccountRow,
   type AuthSessionRow,
+  type ProfileCacheRow,
 } from './auth_storage';
 import {
   getActiveAuthSessionSync,
@@ -40,12 +50,15 @@ import {
   isTauriRuntime,
   setCachedAuthSession,
 } from './connection';
+import { syncEventsAndJournalsWithSupabase } from './events_journals_repo';
 
-type StoredAccount = AuthAccount & { passwordHash: string };
+// ---------------------------------------------------------------------------
+// Bộ đệm hồ sơ cục bộ (`profiles_cache` trên SQLite / localStorage fallback)
+// ---------------------------------------------------------------------------
 
-function readBrowserAccounts(): StoredAccount[] {
+function readBrowserProfilesCache(): AuthAccount[] {
   try {
-    const raw = localStorage.getItem(LOCAL_ACCOUNTS_FALLBACK_KEY);
+    const raw = localStorage.getItem(LOCAL_PROFILES_CACHE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -54,122 +67,106 @@ function readBrowserAccounts(): StoredAccount[] {
   }
 }
 
-function writeBrowserAccounts(list: StoredAccount[]): void {
+function writeBrowserProfilesCache(list: AuthAccount[]): void {
   try {
-    localStorage.setItem(LOCAL_ACCOUNTS_FALLBACK_KEY, JSON.stringify(list));
+    localStorage.setItem(LOCAL_PROFILES_CACHE_KEY, JSON.stringify(list));
   } catch {
     // ignore
   }
 }
 
-async function findLocalAccountByUsername(username: string): Promise<StoredAccount | null> {
-  const norm = normalizeUsername(username);
-  if (!norm) return null;
+async function readCachedAccountById(userId: string): Promise<AuthAccount | null> {
+  if (!userId) return null;
 
   if (isTauriRuntime()) {
-    const database = await getDb();
-    const rows = await database.select<AccountRow[]>(
-      'SELECT * FROM accounts WHERE username_norm = ? LIMIT 1',
-      [norm]
-    );
-    return rows.length > 0 ? mapRowToAuthAccount(rows[0]) : null;
+    try {
+      const database = await getDb();
+      const rows = await database.select<ProfileCacheRow[]>(
+        'SELECT * FROM profiles_cache WHERE user_id = ? LIMIT 1',
+        [userId]
+      );
+      return rows.length > 0 ? mapProfileRowToAuthAccount(rows[0]) : null;
+    } catch {
+      return null;
+    }
   }
 
-  const found = readBrowserAccounts().find((a) => normalizeUsername(a.username) === norm);
-  return found || null;
+  return readBrowserProfilesCache().find((p) => p.id === userId) || null;
 }
 
-async function findLocalAccountById(accountId: string): Promise<StoredAccount | null> {
-  if (!accountId) return null;
-
-  if (isTauriRuntime()) {
-    const database = await getDb();
-    const rows = await database.select<AccountRow[]>(
-      'SELECT * FROM accounts WHERE id = ? LIMIT 1',
-      [accountId]
-    );
-    return rows.length > 0 ? mapRowToAuthAccount(rows[0]) : null;
-  }
-
-  const found = readBrowserAccounts().find((a) => a.id === accountId);
-  return found || null;
-}
-
-async function upsertLocalAccount(account: StoredAccount): Promise<void> {
+async function upsertCachedAccount(account: AuthAccount): Promise<void> {
   const nowIso = new Date().toISOString();
-  const createdAt = account.createdAt || nowIso;
-  const updatedAt = account.updatedAt || nowIso;
+  const email = normalizeEmail(account.email || account.username);
+  const defaultName = email ? email.split('@')[0] : 'Người dùng';
+  const displayName = (account.displayName || defaultName).trim() || defaultName;
+  const gender = account.gender === '女' ? '女' : '男';
+  const solarBirthDate = (account.solarBirthDate || '').trim();
   const birthTimeIndex = isValidBirthTimeIndex(account.birthTimeIndex)
     ? account.birthTimeIndex
     : UNKNOWN_BIRTH_TIME_INDEX;
-  const gender = account.gender === '女' ? '女' : '男';
   const avatar = account.avatar || '🐉';
-  const displayName = (account.displayName || account.username).trim();
-  const solarBirthDate = (account.solarBirthDate || '').trim();
+  const role = normalizeAccountRole(account.role);
+  const createdAt = account.createdAt || nowIso;
+  const updatedAt = account.updatedAt || nowIso;
 
   if (isTauriRuntime()) {
-    const database = await getDb();
-    await database.execute(
-      `INSERT INTO accounts
-       (id, username_norm, username, password_hash, display_name, gender, solar_birth_date, birth_time_index, avatar, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(username_norm) DO UPDATE SET
-         username = excluded.username,
-         password_hash = excluded.password_hash,
-         display_name = excluded.display_name,
-         gender = excluded.gender,
-         solar_birth_date = excluded.solar_birth_date,
-         birth_time_index = excluded.birth_time_index,
-         avatar = excluded.avatar,
-         updated_at = excluded.updated_at`,
-      [
-        account.id,
-        normalizeUsername(account.username),
-        account.username,
-        account.passwordHash,
-        displayName,
-        gender,
-        solarBirthDate,
-        birthTimeIndex,
-        avatar,
-        createdAt,
-        updatedAt,
-      ]
-    );
-    return;
+    try {
+      const database = await getDb();
+      await database.execute(
+        `INSERT INTO profiles_cache
+         (user_id, email, display_name, gender, solar_birth_date, birth_time_index, avatar, role, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(user_id) DO UPDATE SET
+           email = excluded.email,
+           display_name = excluded.display_name,
+           gender = excluded.gender,
+           solar_birth_date = excluded.solar_birth_date,
+           birth_time_index = excluded.birth_time_index,
+           avatar = excluded.avatar,
+           role = excluded.role,
+           updated_at = excluded.updated_at`,
+        [
+          account.id,
+          email,
+          displayName,
+          gender,
+          solarBirthDate,
+          birthTimeIndex,
+          avatar,
+          role,
+          createdAt,
+          updatedAt,
+        ]
+      );
+      return;
+    } catch (err) {
+      console.warn('[Auth] Save profiles_cache warning:', err);
+    }
   }
 
-  const list = readBrowserAccounts();
-  const norm = normalizeUsername(account.username);
-  const nextItem: StoredAccount = {
+  const list = readBrowserProfilesCache();
+  const nextItem: AuthAccount = {
     id: account.id,
-    username: account.username,
-    passwordHash: account.passwordHash,
+    email,
+    username: email,
     displayName,
     gender,
     solarBirthDate,
     birthTimeIndex,
     avatar,
+    role,
     createdAt,
     updatedAt,
   };
-  const idx = list.findIndex(
-    (a) => a.id === account.id || normalizeUsername(a.username) === norm
-  );
-  if (idx >= 0) {
-    list[idx] = nextItem;
-  } else {
-    list.push(nextItem);
-  }
-  writeBrowserAccounts(list);
+  const idx = list.findIndex((p) => p.id === account.id);
+  if (idx >= 0) list[idx] = nextItem;
+  else list.push(nextItem);
+  writeBrowserProfilesCache(list);
 }
 
-async function persistAndActivateSession(
-  session: AuthSession,
-  profile: PersonProfile
-): Promise<AuthSession> {
+/** Lưu phiên đăng nhập vào bộ nhớ, Web Storage & SQLite `auth_session` */
+async function persistSessionRecord(session: AuthSession): Promise<void> {
   setCachedAuthSession(session);
-  setActiveProfile(profile);
 
   try {
     sessionStorage.setItem(AUTH_SESSION_TEMP_KEY, JSON.stringify(session));
@@ -188,20 +185,28 @@ async function persistAndActivateSession(
       if (session.rememberMe) {
         await database.execute(
           `INSERT INTO auth_session
-           (id, account_id, username, display_name, avatar, remember_me, logged_in_at)
-           VALUES (1, ?, ?, ?, ?, 1, ?)
+           (id, user_id, email, display_name, avatar, role, access_token, refresh_token, expires_at, remember_me, logged_in_at)
+           VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
            ON CONFLICT(id) DO UPDATE SET
-             account_id = excluded.account_id,
-             username = excluded.username,
+             user_id = excluded.user_id,
+             email = excluded.email,
              display_name = excluded.display_name,
              avatar = excluded.avatar,
+             role = excluded.role,
+             access_token = excluded.access_token,
+             refresh_token = excluded.refresh_token,
+             expires_at = excluded.expires_at,
              remember_me = excluded.remember_me,
              logged_in_at = excluded.logged_in_at`,
           [
             session.accountId,
-            session.username,
+            session.email,
             session.displayName,
             session.avatar,
+            session.role,
+            session.accessToken || '',
+            session.refreshToken || '',
+            session.expiresAt || 0,
             session.loggedInAt,
           ]
         );
@@ -209,201 +214,262 @@ async function persistAndActivateSession(
         await database.execute('DELETE FROM auth_session WHERE id = 1');
       }
     } catch (err) {
-      console.warn('[Auth] Save session to SQLite warning:', err);
+      console.warn('[Auth] Save auth_session to SQLite warning:', err);
+    }
+  }
+}
+
+// Tự động cập nhật token mới vào SQLite / localStorage mỗi khi supabase_client refresh JWT ngầm
+subscribeSupabaseTokenChanges((bundle) => {
+  const cur = getActiveAuthSessionSync();
+  if (!cur) return;
+  if (!bundle) {
+    return;
+  }
+  if (bundle.userId === cur.accountId) {
+    const nextRole =
+      bundle.roleFromAppMeta === 'admin' || cur.role === 'admin' ? bundle.roleFromAppMeta : cur.role;
+    void persistSessionRecord({
+      ...cur,
+      role: nextRole,
+      accessToken: bundle.accessToken,
+      refreshToken: bundle.refreshToken,
+      expiresAt: bundle.expiresAt,
+    });
+  }
+});
+
+/** Đồng bộ toàn bộ dữ liệu cá nhân (`events`, `journals`, `ai_readings`, `ai_chat_*`) từ Supabase */
+export async function syncUserDataFromSupabase(userId?: string): Promise<void> {
+  const uid = userId || getActiveAuthSessionSync()?.accountId || getActiveProfile()?.id;
+  if (!uid) return;
+  await Promise.allSettled([
+    syncEventsAndJournalsWithSupabase(uid),
+    syncAiDataWithSupabase(uid),
+  ]);
+}
+
+/** Bí danh đồng bộ toàn bộ dữ liệu người dùng từ Supabase */
+export const syncAllUserDataFromSupabase = syncUserDataFromSupabase;
+
+/** Nạp `public.profiles` từ Supabase (hoặc khởi tạo nếu chưa có) sau khi có bộ token hợp lệ */
+async function hydrateAuthenticatedAccount(
+  tokens: SupabaseTokenBundle,
+  rememberMe: boolean,
+  loggedInAt = new Date().toISOString()
+): Promise<AuthSession> {
+  setSupabaseTokenBundle(tokens);
+
+  const fallbackName = tokens.email.split('@')[0] || 'Người dùng';
+  let account = await fetchOwnProfileFromSupabase(tokens.userId, tokens.email, tokens.accessToken);
+
+  if (!account) {
+    const cached = await readCachedAccountById(tokens.userId);
+    account =
+      (await upsertOwnProfileToSupabase(
+        {
+          userId: tokens.userId,
+          email: tokens.email,
+          displayName: cached?.displayName || fallbackName,
+          gender: cached?.gender || '男',
+          solarBirthDate: cached?.solarBirthDate || '',
+          birthTimeIndex: cached?.birthTimeIndex ?? UNKNOWN_BIRTH_TIME_INDEX,
+          avatar: cached?.avatar || '🐉',
+        },
+        tokens.accessToken
+      )) || {
+        id: tokens.userId,
+        email: tokens.email,
+        username: tokens.email,
+        displayName: cached?.displayName || fallbackName,
+        gender: cached?.gender || '男',
+        solarBirthDate: cached?.solarBirthDate || '',
+        birthTimeIndex: cached?.birthTimeIndex ?? UNKNOWN_BIRTH_TIME_INDEX,
+        avatar: cached?.avatar || '🐉',
+        role: tokens.roleFromAppMeta,
+        createdAt: loggedInAt,
+        updatedAt: loggedInAt,
+      };
+  }
+
+  // Nếu quyền `role` trên bảng `public.profiles` khác với `app_metadata.role` trong JWT hiện tại
+  // (VD vừa được cấp quyền `admin` trên Supabase Dashboard), ép refresh JWT ngay để nhận claim mới!
+  let activeTokens = tokens;
+  if (account.role !== tokens.roleFromAppMeta) {
+    await getValidSupabaseAccessToken(true);
+    const refreshed = getSupabaseTokenBundle();
+    if (refreshed && refreshed.userId === tokens.userId) {
+      activeTokens = refreshed;
     }
   }
 
+  await upsertCachedAccount(account);
+  const profile = accountToPersonProfile(account);
+  setActiveProfile(profile);
+
+  const session: AuthSession = {
+    accountId: account.id,
+    email: account.email,
+    username: account.email,
+    displayName: account.displayName,
+    avatar: account.avatar,
+    role: account.role,
+    rememberMe,
+    loggedInAt,
+    accessToken: activeTokens.accessToken,
+    refreshToken: activeTokens.refreshToken,
+    expiresAt: activeTokens.expiresAt,
+  };
+
+  await persistSessionRecord(session);
+
+  if (rememberMe) {
+    saveRememberedAccount({
+      accountId: account.id,
+      email: account.email,
+      username: account.email,
+      displayName: account.displayName,
+      avatar: account.avatar,
+      role: account.role,
+      lastLoginAt: loggedInAt,
+    });
+  } else {
+    removeRememberedAccount(account.email);
+  }
+
+  void syncUserDataFromSupabase(account.id);
   return session;
 }
 
 /**
- * Đăng ký tài khoản cá nhân tối giản chỉ với `username` và `password`.
- * Ngày giờ sinh chưa bắt buộc lúc đăng ký (`solarBirthDate = ''`, `birthTimeIndex = -1`) và tạo phiên ngay.
+ * Đăng ký tài khoản cá nhân bằng Email & Mật khẩu qua Supabase Auth.
+ * Hỗ trợ cả 2 chế độ:
+ * - Tắt Confirm Email: trả `{ status: 'authenticated', session }` vào thẳng ứng dụng.
+ * - Bật Confirm Email: trả `{ status: 'email_confirmation_required', email }` để người dùng xác thực hộp thư.
  */
-export async function registerPersonalAccount(params: {
-  username: string;
+export async function registerWithEmail(params: {
+  email: string;
   password: string;
   rememberMe?: boolean;
-}): Promise<AuthSession> {
-  const username = (params.username || '').trim();
-  const usernameErr = validateUsername(username);
-  if (usernameErr) throw new Error(usernameErr);
+}): Promise<EmailRegisterResult> {
+  const email = normalizeEmail(params.email);
+  const emailErr = validateEmail(email);
+  if (emailErr) throw new Error(emailErr);
 
   const passwordErr = validatePassword(params.password);
   if (passwordErr) throw new Error(passwordErr);
 
-  const existing = await findLocalAccountByUsername(username);
-  if (existing) {
-    throw new Error(`Tên đăng nhập "${username}" đã được sử dụng.`);
-  }
-
-  const nowIso = new Date().toISOString();
-  const passwordHash = await hashPassword(params.password, username);
-  const account: StoredAccount = {
-    id: `acc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-    username,
-    passwordHash,
-    displayName: username,
-    gender: '男',
-    solarBirthDate: '',
-    birthTimeIndex: UNKNOWN_BIRTH_TIME_INDEX,
-    avatar: '🐉',
-    createdAt: nowIso,
-    updatedAt: nowIso,
-  };
-
-  await upsertLocalAccount(account);
-
   const rememberMe = params.rememberMe ?? true;
-  const session: AuthSession = {
-    accountId: account.id,
-    username: account.username,
-    displayName: account.displayName,
-    avatar: account.avatar,
-    rememberMe,
-    loggedInAt: nowIso,
-  };
+  const signUpRes = await supabaseSignUpWithEmail(email, params.password);
 
-  if (rememberMe) {
-    saveRememberedAccount({
-      accountId: account.id,
-      username: account.username,
-      displayName: account.displayName,
-      avatar: account.avatar,
-      lastLoginAt: nowIso,
-    });
-  } else {
-    removeRememberedAccount(account.username);
+  if (signUpRes.kind === 'authenticated') {
+    const session = await hydrateAuthenticatedAccount(signUpRes.tokens, rememberMe);
+    return { status: 'authenticated', session };
   }
 
-  const profile = accountToPersonProfile(account);
-  await persistAndActivateSession(session, profile);
-  void syncAccountToSupabase(account);
-
-  return session;
+  return {
+    status: 'email_confirmation_required',
+    email: signUpRes.email,
+  };
 }
 
 /**
- * Đăng nhập tài khoản cá nhân bằng Tên đăng nhập & Mật khẩu (ưu tiên SQLite cục bộ, fallback Supabase Cloud).
+ * Đăng nhập tài khoản cá nhân bằng Email & Mật khẩu qua Supabase Auth.
+ * Tự động tải hồ sơ & vai trò (`admin` / `user`) mới nhất từ `public.profiles` và đồng bộ dữ liệu về máy.
  */
-export async function loginWithPassword(params: {
-  username: string;
+export async function loginWithEmail(params: {
+  email: string;
   password: string;
   rememberMe?: boolean;
 }): Promise<AuthSession> {
-  const usernameTrimmed = (params.username || '').trim();
-  const norm = normalizeUsername(usernameTrimmed);
+  const email = normalizeEmail(params.email);
+  const emailErr = validateEmail(email);
+  if (emailErr) throw new Error(emailErr);
+
+  if (!params.password) {
+    throw new Error('Vui lòng nhập mật khẩu.');
+  }
+
   const rememberMe = params.rememberMe ?? true;
-
-  if (!norm || !params.password) {
-    throw new Error('Vui lòng nhập đầy đủ Tên đăng nhập và Mật khẩu.');
-  }
-
-  let account = await findLocalAccountByUsername(usernameTrimmed);
-  let verifiedFromRemote = false;
-
-  if (!account) {
-    const remote = await fetchAccountFromSupabase(usernameTrimmed);
-    if (remote) {
-      const checkRemote = await verifyPassword(
-        params.password,
-        remote.username,
-        remote.passwordHash
-      );
-      if (!checkRemote.valid) {
-        throw new Error('Mật khẩu không chính xác.');
-      }
-      const upgradedHash = checkRemote.needsRehash
-        ? await hashPassword(params.password, remote.username)
-        : remote.passwordHash;
-      account = {
-        ...remote,
-        passwordHash: upgradedHash,
-        updatedAt: new Date().toISOString(),
-      };
-      await upsertLocalAccount(account);
-      verifiedFromRemote = true;
-    }
-  }
-
-  if (!account) {
-    throw new Error(
-      'Tài khoản không tồn tại. Vui lòng kiểm tra lại tên đăng nhập hoặc tạo tài khoản mới.'
-    );
-  }
-
-  if (!verifiedFromRemote) {
-    const checkLocal = await verifyPassword(
-      params.password,
-      account.username,
-      account.passwordHash
-    );
-    if (!checkLocal.valid) {
-      throw new Error('Mật khẩu không chính xác.');
-    }
-    if (checkLocal.needsRehash) {
-      account = {
-        ...account,
-        passwordHash: await hashPassword(params.password, account.username),
-        updatedAt: new Date().toISOString(),
-      };
-      await upsertLocalAccount(account);
-    }
-  }
-
-  const nowIso = new Date().toISOString();
-  const session: AuthSession = {
-    accountId: account.id,
-    username: account.username,
-    displayName: account.displayName,
-    avatar: account.avatar,
-    rememberMe,
-    loggedInAt: nowIso,
-  };
-
-  if (rememberMe) {
-    saveRememberedAccount({
-      accountId: account.id,
-      username: account.username,
-      displayName: account.displayName,
-      avatar: account.avatar,
-      lastLoginAt: nowIso,
-    });
-  } else {
-    removeRememberedAccount(account.username);
-  }
-
-  const profile = accountToPersonProfile(account);
-  await persistAndActivateSession(session, profile);
-  void syncAccountToSupabase(account);
-
-  return session;
+  const tokens = await supabaseSignInWithPassword(email, params.password);
+  return hydrateAuthenticatedAccount(tokens, rememberMe);
 }
 
-/** Bí danh đăng nhập theo 3 tham số rời để tiện tương thích ngược */
+/** Bí danh tương thích tạm cho các lời gọi đăng ký cũ */
+export async function registerPersonalAccount(params: {
+  email?: string;
+  username?: string;
+  password: string;
+  rememberMe?: boolean;
+}): Promise<AuthSession> {
+  const res = await registerWithEmail({
+    email: params.email || params.username || '',
+    password: params.password,
+    rememberMe: params.rememberMe,
+  });
+  if (res.status === 'authenticated') {
+    return res.session;
+  }
+  throw new Error(
+    `Đã gửi email xác thực tới ${res.email}. Vui lòng mở hộp thư bấm liên kết kích hoạt rồi đăng nhập.`
+  );
+}
+
+/** Bí danh tương thích tạm cho các lời gọi đăng nhập cũ */
+export async function loginWithPassword(params: {
+  email?: string;
+  username?: string;
+  password: string;
+  rememberMe?: boolean;
+}): Promise<AuthSession> {
+  return loginWithEmail({
+    email: params.email || params.username || '',
+    password: params.password,
+    rememberMe: params.rememberMe,
+  });
+}
+
 export async function loginWithCredentials(
-  username: string,
+  email: string,
   password: string,
   rememberMe = true
 ): Promise<AuthSession> {
-  return loginWithPassword({ username, password, rememberMe });
+  return loginWithEmail({ email, password, rememberMe });
+}
+
+function parseStoredCandidateSession(raw: Partial<AuthSession> | null): AuthSession | null {
+  if (!raw || typeof raw.accountId !== 'string' || !raw.accountId.trim()) return null;
+  const email = normalizeEmail(raw.email || raw.username || '');
+  if (!email) return null;
+  return {
+    accountId: raw.accountId.trim(),
+    email,
+    username: email,
+    displayName: String(raw.displayName || email.split('@')[0] || 'Người dùng'),
+    avatar: String(raw.avatar || '🐉'),
+    role: normalizeAccountRole(raw.role),
+    rememberMe: Boolean(raw.rememberMe),
+    loggedInAt: String(raw.loggedInAt || new Date().toISOString()),
+    accessToken: typeof raw.accessToken === 'string' ? raw.accessToken : '',
+    refreshToken: typeof raw.refreshToken === 'string' ? raw.refreshToken : '',
+    expiresAt: typeof raw.expiresAt === 'number' ? raw.expiresAt : 0,
+  };
 }
 
 /**
- * Khôi phục phiên đăng nhập hiện tại khi mở phần mềm & nạp `PersonProfile` vào `ProfileStore`.
- * Nếu chưa đăng nhập thì trả về `null` và đặt `setActiveProfile(null)`.
+ * Khôi phục phiên đăng nhập khi mở ứng dụng:
+ * - Tải nhanh từ `profiles_cache` cục bộ để sẵn sàng offline.
+ * - Khi có mạng: tự động refresh JWT và đọc `public.profiles` để cập nhật ngay quyền `role` mới nhất từ Supabase Dashboard!
  */
 export async function getCurrentAuthSession(): Promise<AuthSession | null> {
   const cached = getActiveAuthSessionSync();
   if (cached) {
     const active = getActiveProfile();
     if (!active || active.id !== cached.accountId) {
-      const acc = await findLocalAccountById(cached.accountId);
-      if (!acc) {
-        await logoutAuthSession();
-        return null;
+      const localAcc = await readCachedAccountById(cached.accountId);
+      if (localAcc) {
+        setActiveProfile(accountToPersonProfile(localAcc));
       }
-      setActiveProfile(accountToPersonProfile(acc));
     }
     return cached;
   }
@@ -413,17 +479,7 @@ export async function getCurrentAuthSession(): Promise<AuthSession | null> {
   try {
     const tempRaw = sessionStorage.getItem(AUTH_SESSION_TEMP_KEY);
     if (tempRaw) {
-      const parsed = JSON.parse(tempRaw) as Partial<AuthSession>;
-      if (parsed && typeof parsed.accountId === 'string' && parsed.accountId) {
-        candidate = {
-          accountId: parsed.accountId,
-          username: String(parsed.username || ''),
-          displayName: String(parsed.displayName || parsed.username || ''),
-          avatar: String(parsed.avatar || '🐉'),
-          rememberMe: Boolean(parsed.rememberMe),
-          loggedInAt: String(parsed.loggedInAt || new Date().toISOString()),
-        };
-      }
+      candidate = parseStoredCandidateSession(JSON.parse(tempRaw));
     }
   } catch {
     // ignore
@@ -437,17 +493,22 @@ export async function getCurrentAuthSession(): Promise<AuthSession | null> {
       );
       if (rows.length > 0 && rows[0].remember_me === 1) {
         const r = rows[0];
-        candidate = {
-          accountId: r.account_id,
-          username: r.username,
+        candidate = parseStoredCandidateSession({
+          accountId: r.user_id,
+          email: r.email,
+          username: r.email,
           displayName: r.display_name,
           avatar: r.avatar || '🐉',
+          role: normalizeAccountRole(r.role),
           rememberMe: true,
           loggedInAt: r.logged_in_at,
-        };
+          accessToken: r.access_token || '',
+          refreshToken: r.refresh_token || '',
+          expiresAt: Number(r.expires_at) || 0,
+        });
       }
     } catch (err) {
-      console.warn('[Auth] Read SQLite session warning:', err);
+      console.warn('[Auth] Read SQLite auth_session warning:', err);
     }
   }
 
@@ -455,16 +516,9 @@ export async function getCurrentAuthSession(): Promise<AuthSession | null> {
     try {
       const localRaw = localStorage.getItem(AUTH_SESSION_STORAGE_KEY);
       if (localRaw) {
-        const parsed = JSON.parse(localRaw) as Partial<AuthSession>;
-        if (parsed && typeof parsed.accountId === 'string' && parsed.accountId && parsed.rememberMe) {
-          candidate = {
-            accountId: parsed.accountId,
-            username: String(parsed.username || ''),
-            displayName: String(parsed.displayName || parsed.username || ''),
-            avatar: String(parsed.avatar || '🐉'),
-            rememberMe: true,
-            loggedInAt: String(parsed.loggedInAt || new Date().toISOString()),
-          };
+        const parsed = parseStoredCandidateSession(JSON.parse(localRaw));
+        if (parsed && parsed.rememberMe) {
+          candidate = parsed;
         }
       }
     } catch {
@@ -472,30 +526,116 @@ export async function getCurrentAuthSession(): Promise<AuthSession | null> {
     }
   }
 
-  if (!candidate) {
+  if (!candidate || (!candidate.accessToken && !candidate.refreshToken)) {
+    setSupabaseTokenBundle(null);
     setCachedAuthSession(null);
     setActiveProfile(null);
     return null;
   }
 
-  const account = await findLocalAccountById(candidate.accountId);
-  if (!account) {
-    await logoutAuthSession();
-    return null;
+  // Nạp token vào supabase_client
+  setSupabaseTokenBundle({
+    userId: candidate.accountId,
+    email: candidate.email,
+    accessToken: candidate.accessToken || '',
+    refreshToken: candidate.refreshToken || '',
+    expiresAt: candidate.expiresAt || 0,
+    roleFromAppMeta: candidate.role,
+  });
+
+  // Nạp trước hồ sơ từ cache cục bộ để hoạt động mượt kể cả khi offline
+  const cachedAccount = await readCachedAccountById(candidate.accountId);
+  if (cachedAccount) {
+    setActiveProfile(accountToPersonProfile(cachedAccount));
+    candidate = {
+      ...candidate,
+      displayName: cachedAccount.displayName,
+      avatar: cachedAccount.avatar,
+      role: cachedAccount.role,
+    };
+  }
+  setCachedAuthSession(candidate);
+
+  // Thử làm mới JWT & đồng bộ `role` mới nhất từ `public.profiles` trên Supabase Cloud
+  const validToken = await getValidSupabaseAccessToken(false);
+  if (!validToken) {
+    // Nếu refresh_token đã bị máy chủ từ chối (bundle bị xoá về null) thì đăng xuất sạch
+    if (!getSupabaseTokenBundle()) {
+      await logoutAuthSession();
+      return null;
+    }
+    // Mất mạng tạm thời: dùng tiếp phiên offline từ cache cục bộ
+    return candidate;
   }
 
-  const hydratedSession: AuthSession = {
-    ...candidate,
-    username: account.username,
-    displayName: account.displayName,
-    avatar: account.avatar,
-  };
-  setCachedAuthSession(hydratedSession);
-  setActiveProfile(accountToPersonProfile(account));
-  return hydratedSession;
+  const remoteAccount = await fetchOwnProfileFromSupabase(
+    candidate.accountId,
+    candidate.email,
+    validToken
+  );
+
+  if (remoteAccount) {
+    let latestBundle = getSupabaseTokenBundle();
+    // Nếu quyền `role` vừa được nâng cấp trên Supabase Dashboard (VD từ 'user' lên 'admin'),
+    // force refresh JWT ngay để claim `app_metadata.role` trong token khớp với DB!
+    if (latestBundle && remoteAccount.role !== latestBundle.roleFromAppMeta) {
+      await getValidSupabaseAccessToken(true);
+      latestBundle = getSupabaseTokenBundle();
+    }
+
+    await upsertCachedAccount(remoteAccount);
+    setActiveProfile(accountToPersonProfile(remoteAccount));
+
+    const syncedSession: AuthSession = {
+      ...candidate,
+      email: remoteAccount.email || candidate.email,
+      username: remoteAccount.email || candidate.email,
+      displayName: remoteAccount.displayName,
+      avatar: remoteAccount.avatar,
+      role: remoteAccount.role,
+      accessToken: latestBundle?.accessToken || validToken,
+      refreshToken: latestBundle?.refreshToken || candidate.refreshToken,
+      expiresAt: latestBundle?.expiresAt || candidate.expiresAt,
+    };
+
+    await persistSessionRecord(syncedSession);
+    if (syncedSession.rememberMe) {
+      saveRememberedAccount({
+        accountId: syncedSession.accountId,
+        email: syncedSession.email,
+        username: syncedSession.email,
+        displayName: syncedSession.displayName,
+        avatar: syncedSession.avatar,
+        role: syncedSession.role,
+        lastLoginAt: syncedSession.loggedInAt,
+      });
+    }
+
+    void syncUserDataFromSupabase(syncedSession.accountId);
+    return syncedSession;
+  }
+
+  // Trường hợp mất mạng không đọc được `public.profiles` nhưng token vẫn còn hạn
+  if (!cachedAccount) {
+    const fallbackAcc: AuthAccount = {
+      id: candidate.accountId,
+      email: candidate.email,
+      username: candidate.email,
+      displayName: candidate.displayName,
+      gender: '男',
+      solarBirthDate: '',
+      birthTimeIndex: UNKNOWN_BIRTH_TIME_INDEX,
+      avatar: candidate.avatar || '🐉',
+      role: candidate.role,
+    };
+    await upsertCachedAccount(fallbackAcc);
+    setActiveProfile(accountToPersonProfile(fallbackAcc));
+  }
+
+  return candidate;
 }
 
-/** Lấy hồ sơ cá nhân hiện hành từ `ProfileStore` hoặc nạp từ bảng `accounts` */
+/** Lấy hồ sơ cá nhân hiện hành từ `ProfileStore` hoặc nạp từ `profiles_cache` */
 export async function getCurrentPersonalProfile(): Promise<PersonProfile | null> {
   const active = getActiveProfile();
   if (active) return { ...active };
@@ -506,7 +646,7 @@ export async function getCurrentPersonalProfile(): Promise<PersonProfile | null>
   const loaded = getActiveProfile();
   if (loaded) return { ...loaded };
 
-  const account = await findLocalAccountById(session.accountId);
+  const account = await readCachedAccountById(session.accountId);
   if (!account) return null;
 
   const profile = accountToPersonProfile(account);
@@ -515,7 +655,7 @@ export async function getCurrentPersonalProfile(): Promise<PersonProfile | null>
 }
 
 /**
- * Cập nhật thông tin hồ sơ sinh cá nhân (`accounts` + `auth_session` + `RememberedAccount` + `ProfileStore` + Supabase).
+ * Cập nhật thông tin hồ sơ sinh cá nhân (`profiles_cache` SQLite + `PATCH /rest/v1/profiles` + `ProfileStore`).
  * Kiểm tra ràng buộc theo `requireLevel`:
  * - `'birth_date'`: bắt buộc ngày sinh Dương lịch hợp lệ, cho phép `birthTimeIndex === -1`.
  * - `'full_chart'`: bắt buộc cả ngày sinh Dương lịch hợp lệ và `birthTimeIndex` trong `0..12`.
@@ -532,16 +672,23 @@ export async function updatePersonalProfile(params: {
   const currentSession = getActiveAuthSessionSync() || (await getCurrentAuthSession());
   const targetAccountId =
     params.accountId || currentSession?.accountId || getActiveProfile()?.id || '';
-  if (!targetAccountId) {
+  if (!targetAccountId || !currentSession) {
     throw new Error('Bạn cần đăng nhập để cập nhật hồ sơ cá nhân.');
   }
 
-  const existing = await findLocalAccountById(targetAccountId);
-  if (!existing) {
-    throw new Error('Không tìm thấy tài khoản cá nhân để cập nhật.');
-  }
+  const existing = (await readCachedAccountById(targetAccountId)) || {
+    id: targetAccountId,
+    email: currentSession.email,
+    username: currentSession.email,
+    displayName: currentSession.displayName,
+    gender: '男' as const,
+    solarBirthDate: '',
+    birthTimeIndex: UNKNOWN_BIRTH_TIME_INDEX,
+    avatar: currentSession.avatar || '🐉',
+    role: currentSession.role,
+  };
 
-  const displayName = (params.name || '').trim() || existing.displayName || existing.username;
+  const displayName = (params.name || '').trim() || existing.displayName || existing.email.split('@')[0];
   const rawBirth = (params.solarBirthDate || '').trim();
 
   if (params.requireLevel === 'birth_date' || params.requireLevel === 'full_chart') {
@@ -576,33 +723,40 @@ export async function updatePersonalProfile(params: {
   const finalGender: '男' | '女' = params.gender === '女' ? '女' : '男';
   const nowIso = new Date().toISOString();
 
-  const updatedAccount: StoredAccount = {
+  // Đồng bộ lên `public.profiles` trên Supabase (không đụng cột `role`)
+  const remoteSynced = await upsertOwnProfileToSupabase({
+    userId: targetAccountId,
+    email: existing.email || currentSession.email,
+    displayName,
+    gender: finalGender,
+    solarBirthDate: normalizedBirthDate,
+    birthTimeIndex: finalBirthTimeIndex,
+    avatar: finalAvatar,
+  });
+
+  const updatedAccount: AuthAccount = remoteSynced || {
     ...existing,
     displayName,
     gender: finalGender,
     solarBirthDate: normalizedBirthDate,
     birthTimeIndex: finalBirthTimeIndex,
     avatar: finalAvatar,
+    role: existing.role,
     updatedAt: nowIso,
   };
 
-  await upsertLocalAccount(updatedAccount);
+  await upsertCachedAccount(updatedAccount);
 
   const profile = accountToPersonProfile(updatedAccount);
   const nextSession: AuthSession = {
-    accountId: updatedAccount.id,
-    username: updatedAccount.username,
+    ...currentSession,
     displayName: updatedAccount.displayName,
     avatar: updatedAccount.avatar,
-    rememberMe: currentSession?.rememberMe ?? true,
-    loggedInAt: currentSession?.loggedInAt || nowIso,
+    role: updatedAccount.role,
   };
 
-  if (currentSession && currentSession.accountId === updatedAccount.id) {
-    await persistAndActivateSession(nextSession, profile);
-  } else {
-    setActiveProfile(profile);
-  }
+  await persistSessionRecord(nextSession);
+  setActiveProfile(profile);
 
   const remembered = getRememberedAccounts();
   const isRemembered =
@@ -610,58 +764,96 @@ export async function updatePersonalProfile(params: {
     remembered.some(
       (item) =>
         item.accountId === updatedAccount.id ||
-        normalizeUsername(item.username) === normalizeUsername(updatedAccount.username)
+        normalizeEmail(item.email) === normalizeEmail(updatedAccount.email)
     );
   if (isRemembered) {
     saveRememberedAccount({
       accountId: updatedAccount.id,
-      username: updatedAccount.username,
+      email: updatedAccount.email,
+      username: updatedAccount.email,
       displayName: updatedAccount.displayName,
       avatar: updatedAccount.avatar,
+      role: updatedAccount.role,
       lastLoginAt: nextSession.loggedInAt,
     });
   }
 
-  void syncAccountToSupabase(updatedAccount);
-
   return { profile, session: nextSession };
 }
 
-/** Đổi mật khẩu của tài khoản cá nhân đang đăng nhập */
-export async function changeAccountPassword(
-  accountId: string,
+/**
+ * Đổi mật khẩu tài khoản Email đang đăng nhập trên Supabase Auth:
+ * Xác thực lại mật khẩu hiện tại qua `grant_type=password`, sau đó gọi `PUT /auth/v1/user`.
+ * Hỗ trợ cả chữ ký 2 tham số `(oldPassword, newPassword)` và 3 tham số `(accountIdOrEmail, oldPassword, newPassword)`.
+ */
+export async function changeCurrentAccountPassword(
   oldPassword: string,
   newPassword: string
+): Promise<void>;
+export async function changeCurrentAccountPassword(
+  accountIdOrEmail: string,
+  oldPassword: string,
+  newPassword: string
+): Promise<void>;
+export async function changeCurrentAccountPassword(
+  arg1: string,
+  arg2: string,
+  arg3?: string
 ): Promise<void> {
+  const hasThreeArgs = typeof arg3 === 'string';
+  const oldPassword = hasThreeArgs ? arg2 : arg1;
+  const newPassword = hasThreeArgs ? arg3 : arg2;
+
+  if (!oldPassword) {
+    throw new Error('Vui lòng nhập mật khẩu hiện tại.');
+  }
   const passwordErr = validatePassword(newPassword);
   if (passwordErr) throw new Error(passwordErr);
 
-  const account = await findLocalAccountById(accountId);
-  if (!account) {
-    throw new Error('Không tìm thấy tài khoản.');
+  const currentSession = getActiveAuthSessionSync() || (await getCurrentAuthSession());
+  const email = normalizeEmail(
+    currentSession?.email || (hasThreeArgs && arg1.includes('@') ? arg1 : '')
+  );
+  if (!email) {
+    throw new Error('Không xác định được Email của phiên đăng nhập hiện tại.');
   }
 
-  const checkOld = await verifyPassword(oldPassword, account.username, account.passwordHash);
-  if (!checkOld.valid) {
-    throw new Error('Mật khẩu hiện tại không đúng.');
+  // 1. Xác thực lại mật khẩu hiện tại với Supabase Auth
+  let verifiedTokens: SupabaseTokenBundle;
+  try {
+    verifiedTokens = await supabaseSignInWithPassword(email, oldPassword);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes('Email hoặc mật khẩu không chính xác')) {
+      throw new Error('Mật khẩu hiện tại không đúng.');
+    }
+    throw err;
   }
 
-  const newHash = await hashPassword(newPassword, account.username);
-  const updatedAccount: StoredAccount = {
-    ...account,
-    passwordHash: newHash,
-    updatedAt: new Date().toISOString(),
-  };
+  // 2. Cập nhật mật khẩu mới trên Supabase Auth
+  await supabaseUpdateUserPassword(verifiedTokens.accessToken, newPassword);
 
-  await upsertLocalAccount(updatedAccount);
-  void syncAccountToSupabase(updatedAccount);
+  // 3. Giữ phiên hiện tại thông suốt bằng bộ token mới
+  setSupabaseTokenBundle(verifiedTokens);
+  if (currentSession) {
+    await persistSessionRecord({
+      ...currentSession,
+      accessToken: verifiedTokens.accessToken,
+      refreshToken: verifiedTokens.refreshToken,
+      expiresAt: verifiedTokens.expiresAt,
+    });
+  }
 }
 
-/** Bí danh giữ tương thích cho `AccountPasswordSection.tsx` */
-export const changeCurrentAccountPassword = changeAccountPassword;
+/** Bí danh đổi mật khẩu tài khoản cá nhân */
+export const changeAccountPassword = changeCurrentAccountPassword;
 
-/** Đăng xuất khỏi phiên hiện tại và xóa hồ sơ trong `ProfileStore` */
+/** Đăng xuất khỏi Supabase Auth (`/auth/v1/logout`) và xoá toàn bộ phiên cục bộ */
 export async function logoutAuthSession(): Promise<void> {
+  const cur = getActiveAuthSessionSync();
+  const token = cur?.accessToken || getSupabaseTokenBundle()?.accessToken;
+  await supabaseSignOut(token);
+
   setCachedAuthSession(null);
   setActiveProfile(null);
 
