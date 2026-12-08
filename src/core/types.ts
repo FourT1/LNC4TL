@@ -310,6 +310,19 @@ export type EmailRegisterResult =
   | { status: 'authenticated'; session: AuthSession }
   | { status: 'email_confirmation_required'; email: string };
 
+/** Mã lỗi chuẩn đánh dấu tài khoản đăng nhập khi chưa xác thực OTP Email */
+export const EMAIL_NOT_CONFIRMED_CODE = 'EMAIL_NOT_CONFIRMED' as const;
+
+/** Phiên tạm trong bộ nhớ sau khi xác thực đúng OTP khôi phục mật khẩu (chưa lưu auth_session chính) */
+export interface RecoveryOtpSession {
+  email: string;
+  userId: string;
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+  roleFromAppMeta?: AccountRole;
+}
+
 /** Thông tin tài khoản đã lưu khi tích chọn "Ghi nhớ đăng nhập" (KHÔNG lưu mật khẩu) */
 export interface RememberedAccount {
   accountId?: string;

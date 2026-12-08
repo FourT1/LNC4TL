@@ -13,29 +13,36 @@ import {
   getSupabaseConfig,
   getSupabaseTokenBundle,
   getValidSupabaseAccessToken,
+  isEmailNotConfirmedError,
   saveSupabaseConfig,
   setSupabaseTokenBundle,
   subscribeSupabaseTokenChanges,
   supabaseRefreshAccessToken,
+  supabaseRequestPasswordRecovery,
+  supabaseResendSignupOtp,
   supabaseSignInWithPassword,
   supabaseSignOut,
   supabaseSignUpWithEmail,
   supabaseUpdateUserPassword,
+  supabaseVerifyEmailOtp,
   translateSupabaseAuthError,
   type SupabaseAuthUserPayload,
   type SupabaseHttpResult,
   type SupabaseTokenBundle,
 } from './supabase_client';
 import {
+  EMAIL_NOT_CONFIRMED_CODE,
   UNKNOWN_BIRTH_TIME_INDEX,
   type AccountRole,
   type AuthAccount,
   type PersonProfile,
   type ProfileRequirementLevel,
+  type RecoveryOtpSession,
   type SupabaseAuthConfig,
 } from './types';
 
 export {
+  EMAIL_NOT_CONFIRMED_CODE,
   UNKNOWN_BIRTH_TIME_INDEX,
   DEFAULT_SUPABASE_URL,
   DEFAULT_SUPABASE_ANON_KEY,
@@ -46,14 +53,19 @@ export {
   getSupabaseTokenBundle,
   subscribeSupabaseTokenChanges,
   getValidSupabaseAccessToken,
+  isEmailNotConfirmedError,
   callSupabaseRest,
   callSupabaseEdgeFunction,
   supabaseSignUpWithEmail,
   supabaseSignInWithPassword,
+  supabaseVerifyEmailOtp,
+  supabaseResendSignupOtp,
+  supabaseRequestPasswordRecovery,
   supabaseRefreshAccessToken,
   supabaseUpdateUserPassword,
   supabaseSignOut,
   translateSupabaseAuthError,
+  type RecoveryOtpSession,
   type SupabaseAuthUserPayload,
   type SupabaseTokenBundle,
   type SupabaseHttpResult,
@@ -128,6 +140,15 @@ export function validateUsername(usernameOrEmail: string): string | null {
 export function validatePassword(password: string): string | null {
   if (!password || password.length < 6) {
     return 'Mật khẩu phải có ít nhất 6 ký tự.';
+  }
+  return null;
+}
+
+/** Kiểm tra mã OTP gồm đúng 6 chữ số */
+export function validateOtpToken(token: string): string | null {
+  const clean = (token || '').trim();
+  if (!/^\d{6}$/.test(clean)) {
+    return 'Vui lòng nhập đủ mã OTP gồm 6 chữ số.';
   }
   return null;
 }

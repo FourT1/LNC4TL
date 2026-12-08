@@ -58,8 +58,15 @@ export {
 } from './db/auth_storage';
 
 export {
+  EMAIL_NOT_CONFIRMED_CODE,
+  isEmailNotConfirmedError,
   registerWithEmail,
   loginWithEmail,
+  verifySignupOtp,
+  resendSignupOtp,
+  requestPasswordRecoveryOtp,
+  verifyRecoveryOtp,
+  completePasswordResetWithRecovery,
   registerPersonalAccount,
   loginWithPassword,
   loginWithCredentials,

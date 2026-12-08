@@ -4,7 +4,11 @@
 // Không import React.
 // ============================================================================
 
-import type { AccountRole, SupabaseAuthConfig } from './types';
+import {
+  EMAIL_NOT_CONFIRMED_CODE,
+  type AccountRole,
+  type SupabaseAuthConfig,
+} from './types';
 
 /** Hằng kết nối mặc định của project Supabase `luunhatcac` (`awqzedkkgdyjfsdwmfgf`) */
 export const DEFAULT_SUPABASE_URL = 'https://awqzedkkgdyjfsdwmfgf.supabase.co';
@@ -126,16 +130,48 @@ export function subscribeSupabaseTokenChanges(
   };
 }
 
+/** Kiểm tra đối tượng lỗi có phải lỗi tài khoản chưa xác thực OTP Email hay không */
+export function isEmailNotConfirmedError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  if ((err as any).code === EMAIL_NOT_CONFIRMED_CODE) return true;
+  const msg = typeof (err as any).message === 'string' ? (err as any).message : '';
+  return /email.*not.*confirmed|chưa được xác thực email/i.test(msg);
+}
+
 /** Dịch các thông báo lỗi tiếng Anh của Supabase GoTrue sang tiếng Việt rõ ràng */
-export function translateSupabaseAuthError(rawMessage: string, status?: number): string {
+export function translateSupabaseAuthError(
+  rawMessage: string,
+  status?: number,
+  errorCode?: string
+): string {
   const msg = (rawMessage || '').trim();
   const lower = msg.toLowerCase();
+  const code = (errorCode || '').trim().toLowerCase();
 
   if (lower.includes('invalid login credentials') || lower.includes('invalid_grant')) {
     return 'Email hoặc mật khẩu không chính xác.';
   }
-  if (lower.includes('email not confirmed')) {
-    return 'Email chưa được xác thực. Vui lòng kiểm tra hộp thư (kể cả mục Spam) và bấm liên kết kích hoạt.';
+  if (code === 'email_not_confirmed' || lower.includes('email not confirmed')) {
+    return 'Tài khoản chưa được xác thực email. Vui lòng nhập mã OTP 6 số đã gửi tới hộp thư của bạn.';
+  }
+  if (
+    code === 'otp_expired' ||
+    code === 'otp_disabled' ||
+    /token has expired or is invalid|otp.*expired|invalid.*otp|token.*invalid/i.test(lower)
+  ) {
+    return 'Mã OTP 6 số không chính xác hoặc đã hết hạn (hiệu lực 10 phút). Vui lòng kiểm tra lại hoặc bấm Gửi lại mã.';
+  }
+  const waitSecMatch = /only request this after\s+(\d+)\s+second/i.exec(msg);
+  if (waitSecMatch) {
+    return `Vui lòng đợi ${waitSecMatch[1]} giây trước khi yêu cầu gửi lại mã OTP.`;
+  }
+  if (
+    code === 'over_email_send_rate_limit' ||
+    code === 'over_request_rate_limit' ||
+    lower.includes('rate limit') ||
+    status === 429
+  ) {
+    return 'Bạn vừa yêu cầu gửi mã gần đây. Vui lòng đợi khoảng 60 giây rồi thử lại.';
   }
   if (lower.includes('user already registered') || lower.includes('already been registered')) {
     return 'Email này đã được đăng ký. Vui lòng chuyển sang tab Đăng nhập.';
@@ -145,9 +181,6 @@ export function translateSupabaseAuthError(rawMessage: string, status?: number):
   }
   if (lower.includes('new password should be different')) {
     return 'Mật khẩu mới phải khác với mật khẩu hiện tại.';
-  }
-  if (lower.includes('rate limit') || status === 429) {
-    return 'Bạn thao tác quá nhanh. Vui lòng đợi ít phút rồi thử lại.';
   }
   if (lower.includes('unable to validate email') || lower.includes('invalid email')) {
     return 'Địa chỉ Email không hợp lệ.';
@@ -304,9 +337,16 @@ export async function supabaseSignInWithPassword(
   }
 
   if (!res.ok) {
-    throw new Error(
-      translateSupabaseAuthError(extractAuthErrorMessage(parsed, rawText), res.status)
-    );
+    const rawErrMsg = extractAuthErrorMessage(parsed, rawText);
+    const errCode = typeof parsed?.error_code === 'string' ? parsed.error_code : '';
+    if (errCode === 'email_not_confirmed' || /email.*not.*confirmed/i.test(rawErrMsg)) {
+      const notConfirmedErr = new Error(
+        'Tài khoản chưa được xác thực email. Vui lòng nhập mã OTP 6 số đã gửi tới hộp thư của bạn.'
+      );
+      (notConfirmedErr as any).code = EMAIL_NOT_CONFIRMED_CODE;
+      throw notConfirmedErr;
+    }
+    throw new Error(translateSupabaseAuthError(rawErrMsg, res.status, errCode));
   }
 
   const tokens = parseTokenBundleFromAuthResponse(parsed, cleanEmail);
@@ -314,6 +354,151 @@ export async function supabaseSignInWithPassword(
     throw new Error('Phản hồi phiên đăng nhập từ máy chủ không hợp lệ.');
   }
   return tokens;
+}
+
+/** Xác thực mã OTP 6 chữ số cho Đăng ký (`type: 'signup'`) hoặc Khôi phục mật khẩu (`type: 'recovery'`) */
+export async function supabaseVerifyEmailOtp(params: {
+  email: string;
+  token: string;
+  type: 'signup' | 'recovery';
+}): Promise<{ tokens: SupabaseTokenBundle; expiresIn: number }> {
+  const cfg = getSupabaseConfig();
+  const cleanEmail = params.email.trim().toLowerCase();
+  const cleanToken = params.token.trim();
+
+  let res: Response;
+  try {
+    res = await fetch(`${cfg.url}/auth/v1/verify`, {
+      method: 'POST',
+      headers: {
+        apikey: cfg.anonKey,
+        Authorization: `Bearer ${cfg.anonKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        type: params.type,
+        email: cleanEmail,
+        token: cleanToken,
+      }),
+    });
+  } catch (err) {
+    throw new Error(
+      translateSupabaseAuthError(err instanceof Error ? err.message : String(err))
+    );
+  }
+
+  const rawText = await res.text();
+  let parsed: any = null;
+  try {
+    parsed = rawText ? JSON.parse(rawText) : null;
+  } catch {
+    parsed = null;
+  }
+
+  if (!res.ok) {
+    const errCode = typeof parsed?.error_code === 'string' ? parsed.error_code : '';
+    throw new Error(
+      translateSupabaseAuthError(extractAuthErrorMessage(parsed, rawText), res.status, errCode)
+    );
+  }
+
+  const tokens = parseTokenBundleFromAuthResponse(parsed, cleanEmail);
+  if (!tokens) {
+    throw new Error('Phản hồi xác thực mã OTP từ máy chủ không hợp lệ.');
+  }
+  const expiresIn = Number(parsed?.expires_in) || 3600;
+  return { tokens, expiresIn };
+}
+
+/** Gửi lại mã OTP 6 chữ số kích hoạt tài khoản đăng ký qua `POST /auth/v1/resend` */
+export async function supabaseResendSignupOtp(email: string): Promise<void> {
+  const cfg = getSupabaseConfig();
+  const cleanEmail = email.trim().toLowerCase();
+
+  let res: Response;
+  try {
+    res = await fetch(`${cfg.url}/auth/v1/resend`, {
+      method: 'POST',
+      headers: {
+        apikey: cfg.anonKey,
+        Authorization: `Bearer ${cfg.anonKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        type: 'signup',
+        email: cleanEmail,
+      }),
+    });
+  } catch (err) {
+    throw new Error(
+      translateSupabaseAuthError(err instanceof Error ? err.message : String(err))
+    );
+  }
+
+  const rawText = await res.text();
+  if (!res.ok) {
+    let parsed: any = null;
+    try {
+      parsed = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      parsed = null;
+    }
+    const errCode = typeof parsed?.error_code === 'string' ? parsed.error_code : '';
+    throw new Error(
+      translateSupabaseAuthError(extractAuthErrorMessage(parsed, rawText), res.status, errCode)
+    );
+  }
+}
+
+/**
+ * Yêu cầu gửi mã OTP 6 chữ số khôi phục mật khẩu qua `POST /auth/v1/recover`.
+ * Chống dò email: nếu lỗi do không tồn tại tài khoản thì hoàn tất êm; chỉ ném lỗi khi mất mạng,
+ * bị giới hạn tốc độ gửi 60 giây hoặc lỗi máy chủ.
+ */
+export async function supabaseRequestPasswordRecovery(email: string): Promise<void> {
+  const cfg = getSupabaseConfig();
+  const cleanEmail = email.trim().toLowerCase();
+
+  let res: Response;
+  try {
+    res = await fetch(`${cfg.url}/auth/v1/recover`, {
+      method: 'POST',
+      headers: {
+        apikey: cfg.anonKey,
+        Authorization: `Bearer ${cfg.anonKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ email: cleanEmail }),
+    });
+  } catch (err) {
+    throw new Error(
+      translateSupabaseAuthError(err instanceof Error ? err.message : String(err))
+    );
+  }
+
+  if (res.ok) return;
+
+  const rawText = await res.text();
+  let parsed: any = null;
+  try {
+    parsed = rawText ? JSON.parse(rawText) : null;
+  } catch {
+    parsed = null;
+  }
+
+  const rawErrMsg = extractAuthErrorMessage(parsed, rawText);
+  const errCode = typeof parsed?.error_code === 'string' ? parsed.error_code : '';
+
+  if (
+    errCode === 'user_not_found' ||
+    res.status === 404 ||
+    /user.*not.*found|no user found|unable to find user/i.test(rawErrMsg)
+  ) {
+    // Hoàn tất êm để không lộ email đã đăng ký hay chưa
+    return;
+  }
+
+  throw new Error(translateSupabaseAuthError(rawErrMsg, res.status, errCode));
 }
 
 /** Làm mới bộ token qua `POST /auth/v1/token?grant_type=refresh_token` */
