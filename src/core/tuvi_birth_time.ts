@@ -8,6 +8,7 @@ import { getDailyHoroscope, getNatalChart } from './tuvi_engine';
 import { getYearlyExtendedStars } from './tuvi_timing';
 import { BIRTH_HOUR_LABELS } from './ai/tuvi_birth_meta';
 import { normAscii } from './shared/text';
+import { formatDmy, pad2 } from './shared/date_format';
 
 export type LifeEventCategory = 'career' | 'finance' | 'love' | 'health' | 'education';
 
@@ -101,11 +102,8 @@ export function convertBirthTimeToVietnamSlot(
     }
 
     const vn = getZonedParts(utcMs, 'Asia/Ho_Chi_Minh');
-    const vnSolarBirthDate = `${String(vn.day).padStart(2, '0')}/${String(vn.month).padStart(
-      2,
-      '0'
-    )}/${vn.year}`;
-    const vnTimeHHMM = `${String(vn.hour).padStart(2, '0')}:${String(vn.minute).padStart(2, '0')}`;
+    const vnSolarBirthDate = formatDmy(vn.year, vn.month, vn.day);
+    const vnTimeHHMM = `${pad2(vn.hour)}:${pad2(vn.minute)}`;
     const birthTimeIndex = hourToBirthTimeIndex(vn.hour);
     const dateShifted = vnSolarBirthDate !== solarBirthDate.trim();
 

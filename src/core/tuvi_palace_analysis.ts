@@ -6,6 +6,7 @@
 import type { NatalChart, PalaceData } from './types';
 import { canonicalStarKey } from './tuvi_engine';
 import { normAsciiTrimmed as normAscii } from './shared/text';
+import { LUC_HOP } from './calendar/can_chi';
 
 export type SelfTransformType = 'ly_tam' | 'huong_tam' | 'phi_hoa';
 
@@ -68,21 +69,11 @@ const STEM_FOUR_TRANSFORMS: Record<string, [string, string, string, string]> = {
 
 /**
  * 6 cặp Địa Chi Nhị hợp: Tý↔Sửu, Dần↔Hợi, Mão↔Tuất, Thìn↔Dậu, Tỵ↔Thân, Ngọ↔Mùi.
+ * Dựng từ bảng Lục Hợp dùng chung, khoá viết thường để tra không phân biệt hoa/thường.
  */
-const NHI_HOP_BRANCH_MAP: Record<string, string> = {
-  tý: 'Sửu',
-  sửu: 'Tý',
-  dần: 'Hợi',
-  hợi: 'Dần',
-  mão: 'Tuất',
-  tuất: 'Mão',
-  thìn: 'Dậu',
-  dậu: 'Thìn',
-  tỵ: 'Thân',
-  thân: 'Tỵ',
-  ngọ: 'Mùi',
-  mùi: 'Ngọ',
-};
+const NHI_HOP_BRANCH_MAP: Record<string, string> = Object.fromEntries(
+  Object.entries(LUC_HOP).map(([chi, hop]) => [chi.toLowerCase(), hop]),
+);
 
 /** Thứ tự 12 cung chức năng chuẩn theo vòng Mệnh → Huynh Đệ → ... → Phụ Mẫu */
 const TAI_CHI_PALACE_NAMES = [

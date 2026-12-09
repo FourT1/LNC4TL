@@ -3,14 +3,14 @@
 // Không import React.
 // ============================================================================
 
-import { pad2 } from './shared/date_format';
+import { dateToIsoDate, formatDmy, pad2 } from './shared/date_format';
 
 /**
  * Định dạng hiển thị 'dd/mm/yyyy' từ Date hoặc chuỗi 'YYYY-MM-DD' / 'YYYY-M-D' / 'dd/mm/yyyy'.
  */
 export function formatDMY(input: Date | string): string {
   if (input instanceof Date) {
-    return `${pad2(input.getDate())}/${pad2(input.getMonth() + 1)}/${input.getFullYear()}`;
+    return formatDmy(input.getFullYear(), input.getMonth() + 1, input.getDate());
   }
   const trimmed = (input || '').trim();
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(trimmed);
@@ -22,7 +22,7 @@ export function formatDMY(input: Date | string): string {
  * Định dạng Date sang chuỗi ISO chuẩn 'YYYY-MM-DD' theo giờ địa phương.
  */
 export function formatIsoDate(date: Date): string {
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+  return dateToIsoDate(date);
 }
 
 /**

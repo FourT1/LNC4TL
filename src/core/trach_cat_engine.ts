@@ -11,8 +11,10 @@ import type {
 } from './types';
 import { hasFullNatalProfile } from './auth';
 import { getLunarDateInfo } from './calendar_engine';
-import { pad2 } from './shared/date_format';
-import { getDailyHoroscope, getNatalChart, findPalaceByName } from './tuvi_engine';
+import { toIsoDate } from './shared/date_format';
+import { getDailyHoroscope, getNatalChart } from './tuvi_engine';
+import { overlayAtPalace, palacePositionsByName } from './tuvi/liu_nhat';
+import { STAR_DESCRIPTIONS, isCatMutagen, isKyMutagen } from './tuvi/star_rules';
 import rulesData from '../data/rules_dictionary.json';
 
 /** Kết quả chấm điểm 1 ngày kèm chuỗi ngày chuẩn ISO 'YYYY-MM-DD' */
@@ -32,17 +34,8 @@ const HUANG_DAO_BONUS = trachCat.huangDaoBonus; // +15
 const HAC_DAO_PENALTY = trachCat.hacDaoPenalty; // -10
 const THRESHOLDS = trachCat.categoryThresholds;
 
-const starDescs = rulesData.starDescriptions as Record<
-  string,
-  { name: string; shortDesc: string; nature: 'cát' | 'hung' | 'trung tính' }
->;
-
 /** Các cung trọng yếu dùng để chấm điểm sao Lưu Nhật cá nhân */
 const KEY_PALACES = ['Mệnh', 'Tài', 'Quan', 'Thiên Di'];
-
-function formatDateKey(year: number, month: number, day: number): string {
-  return `${year}-${pad2(month)}-${pad2(day)}`;
-}
 
 /** Phân loại ngày dựa trên điểm số tổng hợp (0..100) */
 function classifyDay(score: number): { category: DayCategory; colorClass: string; label: string } {
@@ -136,16 +129,12 @@ function scorePersonWithLunarInfo(
     if (dailyOverlay?.palaceOverlays?.length > 0) {
       const natalChart = getNatalChart(profile);
 
-      for (const palaceName of KEY_PALACES) {
-        const natalPalace = findPalaceByName(natalChart, palaceName);
-        if (!natalPalace) continue;
-
-        const palaceIdx = natalPalace.position;
-        const overlay = dailyOverlay.palaceOverlays.find((o) => o.palaceIndex === palaceIdx);
+      for (const palaceIdx of palacePositionsByName(natalChart, KEY_PALACES)) {
+        const overlay = overlayAtPalace(dailyOverlay.palaceOverlays, palaceIdx);
         if (!overlay) continue;
 
         for (const star of overlay.stars) {
-          const desc = starDescs[star.name];
+          const desc = STAR_DESCRIPTIONS[star.name];
           if (desc) {
             if (desc.nature === 'cát') catCount++;
             else if (desc.nature === 'hung') hungCount++;
@@ -163,9 +152,9 @@ function scorePersonWithLunarInfo(
 
         // Tứ Hóa lưu kích hoạt trên chính tinh/phụ tinh gốc tại cung
         for (const mutagen of overlay.mutagens) {
-          if (mutagen.includes('Lộc') || mutagen.includes('Quyền') || mutagen.includes('Khoa')) {
+          if (isCatMutagen(mutagen)) {
             catCount++;
-          } else if (mutagen.includes('Kỵ')) {
+          } else if (isKyMutagen(mutagen)) {
             hungCount++;
           }
         }
@@ -234,7 +223,7 @@ export function scoreMonth(
 
   for (let day = 1; day <= daysInMonth; day++) {
     results.push({
-      date: formatDateKey(year, month, day),
+      date: toIsoDate(year, month, day),
       score: scoreDayForPerson(year, month, day, profile),
     });
   }
@@ -259,7 +248,7 @@ export function scorePaddedMonth(
       const m = d.getMonth() + 1;
       const day = d.getDate();
       results.push({
-        date: formatDateKey(y, m, day),
+        date: toIsoDate(y, m, day),
         score: scoreDayForPerson(y, m, day, profile),
       });
     } catch {
@@ -289,7 +278,7 @@ export function scoreDateRange(
       const m = cur.getMonth() + 1;
       const day = cur.getDate();
       results.push({
-        date: formatDateKey(y, m, day),
+        date: toIsoDate(y, m, day),
         score: scoreDayForPerson(y, m, day, profile),
       });
     } catch {

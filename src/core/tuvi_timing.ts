@@ -7,6 +7,8 @@ import { Lunar } from 'lunar-typescript';
 import type { NatalChart, PersonProfile } from './types';
 import { getLunarDateInfo } from './calendar_engine';
 import { getDailyHoroscope, getHoroscopeForDate } from './tuvi_engine';
+import { DIA_CHI, DIA_CHI_ORDER } from './calendar/can_chi';
+import { formatDmy } from './shared/date_format';
 
 export interface YearlyExtendedStar {
   name: string;
@@ -46,21 +48,6 @@ export interface TimingOverlapResult {
   monthlyDetails: MonthlyTimingDetail[];
 }
 
-const DIA_CHI_ORDER = [
-  'Tý',
-  'Sửu',
-  'Dần',
-  'Mão',
-  'Thìn',
-  'Tỵ',
-  'Ngọ',
-  'Mùi',
-  'Thân',
-  'Dậu',
-  'Tuất',
-  'Hợi',
-] as const;
-
 /** Bảng chuẩn hóa tên sao Lưu rút gọn từ iztro sang tên tiếng Việt đầy đủ + tính chất cát/hung */
 const IZTRO_LUU_STAR_META: Record<string, { label: string; nature: 'cat' | 'hung' | 'trung' }> = {
   'Lưu Lộc': { label: 'Lưu Lộc Tồn', nature: 'cat' },
@@ -76,21 +63,6 @@ const IZTRO_LUU_STAR_META: Record<string, { label: string; nature: 'cat' | 'hung
   'Niên Giải': { label: 'Niên Giải', nature: 'cat' },
 };
 
-const HAN_CHI_TO_VI: Record<string, string> = {
-  子: 'Tý',
-  丑: 'Sửu',
-  寅: 'Dần',
-  卯: 'Mão',
-  辰: 'Thìn',
-  巳: 'Tỵ',
-  午: 'Ngọ',
-  未: 'Mùi',
-  申: 'Thân',
-  酉: 'Dậu',
-  戌: 'Tuất',
-  亥: 'Hợi',
-};
-
 const timingSummaryCache = new Map<string, string>();
 
 function extractBranch(ganZhi: string): string {
@@ -100,8 +72,8 @@ function extractBranch(ganZhi: string): string {
 
 function normalizeBranchName(rawBranch: string): string {
   const trimmed = (rawBranch || '').normalize('NFC').trim();
-  if (HAN_CHI_TO_VI[trimmed]) return HAN_CHI_TO_VI[trimmed];
-  return trimmed;
+  // Chi chữ Hán (子, 丑…) → tên tiếng Việt (Tý, Sửu…)
+  return DIA_CHI.get(trimmed) || trimmed;
 }
 
 /**
@@ -244,7 +216,7 @@ export function resolveLunarMonthToSolarMidDate(
     month: m,
     day: d,
     iso: `${y}-${m}-${d}`,
-    label: `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`,
+    label: formatDmy(y, m, d),
     usedLeap,
   };
 }
