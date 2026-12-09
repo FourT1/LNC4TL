@@ -11,6 +11,7 @@ import type {
   CalendarSubView,
 } from '../core/types';
 import { exportDatabase, importDatabase } from '../data/db';
+import { useEscapeKey } from './shared/useKeyboardShortcut';
 
 export interface TopWorkspaceBarProps {
   activeTab: TabId;
@@ -75,16 +76,14 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
         setBackupOpen(false);
       }
     };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setBackupOpen(false);
-    };
     document.addEventListener('mousedown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('mousedown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
     };
   }, [backupOpen, isAdmin]);
+
+  // Esc để đóng menu Sao lưu
+  useEscapeKey(() => setBackupOpen(false), backupOpen && isAdmin, 'document');
 
   const runDataBackup = async (kind: 'export' | 'import') => {
     if (!isAdmin) return;

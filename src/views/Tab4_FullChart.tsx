@@ -15,6 +15,7 @@ import type { NatalAiReadingPayload } from '../data/natal_ai_readings';
 import { getProfileFingerprint } from '../data/profile_store';
 import PalaceCard from '../components/PalaceCard';
 import MasterTuViChatModal from '../components/MasterTuViChatModal';
+import { useMasterChatLauncher } from '../components/chat/useMasterChatLauncher';
 import rules from '../data/rules_dictionary.json';
 
 export interface Tab4Props {
@@ -68,14 +69,16 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
   onRequireProfile,
   embedded = false,
 }) => {
+  const canRenderFullChart = hasFullNatalProfile(profile);
   const [overlayMode, setOverlayMode] = useState<OverlayMode>('natal');
   const [overlayDate, setOverlayDate] = useState<Date>(selectedDate);
   const [selectedPalaceIdx, setSelectedPalaceIdx] = useState<number | null>(null);
-  const [chatOpen, setChatOpen] = useState(false);
+  /** Chốt bảo vệ kép trước khi mở Hỏi Đại Sư Tử Vi AI */
+  const { chatOpen, setChatOpen, openMasterChat: handleOpenMasterChat } =
+    useMasterChatLauncher(onRequireProfile, canRenderFullChart);
   const [natalReading, setNatalReading] = useState<NatalAiReadingPayload | null>(null);
   const [readingExpanded, setReadingExpanded] = useState(true);
 
-  const canRenderFullChart = hasFullNatalProfile(profile);
   const profileFp = getProfileFingerprint(profile);
   const readingYear = overlayDate.getFullYear();
   const readingMonth = overlayDate.getMonth() + 1;
@@ -149,15 +152,6 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
     }
     return map;
   }, [horoscope, overlayMode]);
-
-  /** Chốt bảo vệ kép trước khi mở Hỏi Đại Sư Tử Vi AI */
-  const handleOpenMasterChat = () => {
-    if (onRequireProfile) {
-      onRequireProfile('Hỏi Đại Sư Tử Vi AI', 'full_chart', () => setChatOpen(true));
-    } else if (canRenderFullChart) {
-      setChatOpen(true);
-    }
-  };
 
   if (!canRenderFullChart) {
     return (

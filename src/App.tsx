@@ -37,6 +37,13 @@ import AccountSwitchModal from './components/AccountSwitchModal';
 import BirthProfileRequiredModal from './components/BirthProfileRequiredModal';
 import CalendarHubView from './views/CalendarHubView';
 import DestinyHubView from './views/DestinyHubView';
+import { useKeyboardShortcut, isTypingTarget } from './components/shared/useKeyboardShortcut';
+
+/** Phím tắt Alt+số → phân hệ tương ứng. */
+const TAB_SHORTCUTS: Record<string, TabId> = {
+  '1': 'calendar',
+  '2': 'chart',
+};
 
 async function notifyUpcomingEventsOnce(accountId?: string): Promise<void> {
   if (!isTauriRuntime()) return;
@@ -151,34 +158,21 @@ const App: React.FC = () => {
   );
 
   // Phím tắt PC: Ctrl+B (Thu gọn Sidebar), Alt+1..2 (Chuyển Phân hệ)
-  useEffect(() => {
-    if (!authSession) return;
-    const TAB_SHORTCUTS: Record<string, TabId> = {
-      '1': 'calendar',
-      '2': 'chart',
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
+  useKeyboardShortcut(
+    (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
         e.preventDefault();
         toggleSidebar();
         return;
       }
-      const target = e.target as HTMLElement | null;
-      const isTyping =
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable);
-      if (isTyping) return;
+      if (isTypingTarget(e.target)) return;
       if (e.altKey && !e.ctrlKey && !e.metaKey && TAB_SHORTCUTS[e.key]) {
         e.preventDefault();
         handleTabChange(TAB_SHORTCUTS[e.key]);
       }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [authSession, toggleSidebar, handleTabChange]);
+    },
+    { enabled: Boolean(authSession) }
+  );
 
   const refreshCloudSpecialEvents = useCallback(async (accountId: string) => {
     try {

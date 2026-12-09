@@ -3,6 +3,8 @@ import { X, Calendar } from 'lucide-react';
 import type { JournalEntry, CalendarEvent } from '../core/types';
 import { formatDMY, getLunarDateInfo } from '../core/calendar_engine';
 import { addEvent, updateEvent, saveJournal } from '../data/db';
+import { isValidYmd, parseDmy, toIsoDate, type YmdParts } from '../core/shared/date_format';
+import { useEscapeKey } from './shared/useKeyboardShortcut';
 
 export interface JournalModalProps {
   isOpen: boolean;
@@ -25,6 +27,12 @@ const eventTypes: { value: CalendarEvent['type']; label: string }[] = [
   { value: 'event', label: 'Sự kiện' },
   { value: 'note', label: 'Ghi chú' },
 ];
+
+/** Ngày có thật và năm trong khoảng 1900–2100 → chuỗi ISO 'yyyy-mm-dd'; ngược lại null. */
+const toIsoIfValid = ({ year, month, day }: YmdParts): string | null =>
+  isValidYmd(year, month, day) && year >= 1900 && year <= 2100
+    ? toIsoDate(year, month, day)
+    : null;
 
 /**
  * Hộp thoại thêm / sửa Sự kiện & Nhật ký nghiệm lý cho tài khoản cá nhân hiện tại.
@@ -104,33 +112,21 @@ const JournalModal: React.FC<JournalModalProps> = ({
   const handleDmyChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value;
     setDmyInput(raw);
-    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(raw.trim());
-    if (m) {
-      const d = Number(m[1]);
-      const mo = Number(m[2]);
-      const y = Number(m[3]);
-      const maxDays = mo >= 1 && mo <= 12 ? new Date(y, mo, 0).getDate() : 0;
-      if (d >= 1 && d <= maxDays && y >= 1900 && y <= 2100) {
-        const iso = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        setSolarDate(iso);
-        setError('');
-      }
+    const parts = parseDmy(raw);
+    const iso = parts && toIsoIfValid(parts);
+    if (iso) {
+      setSolarDate(iso);
+      setError('');
     }
   };
 
   const handleDmyBlur = () => {
-    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(dmyInput.trim());
-    if (m) {
-      const d = Number(m[1]);
-      const mo = Number(m[2]);
-      const y = Number(m[3]);
-      const maxDays = mo >= 1 && mo <= 12 ? new Date(y, mo, 0).getDate() : 0;
-      if (d >= 1 && d <= maxDays && y >= 1900 && y <= 2100) {
-        const iso = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        setSolarDate(iso);
-        setDmyInput(formatDMY(iso));
-        return;
-      }
+    const parts = parseDmy(dmyInput);
+    const iso = parts && toIsoIfValid(parts);
+    if (iso) {
+      setSolarDate(iso);
+      setDmyInput(formatDMY(iso));
+      return;
     }
     if (solarDate) {
       setDmyInput(formatDMY(solarDate));
@@ -151,26 +147,16 @@ const JournalModal: React.FC<JournalModalProps> = ({
   }, [solarDate]);
 
   // Esc để đóng modal
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
+  useEscapeKey(onClose, isOpen);
 
   const handleSave = async () => {
     if (saving) return;
     let finalSolarDate = solarDate;
-    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(dmyInput.trim());
-    if (m) {
-      const d = Number(m[1]);
-      const mo = Number(m[2]);
-      const y = Number(m[3]);
-      const maxDays = mo >= 1 && mo <= 12 ? new Date(y, mo, 0).getDate() : 0;
-      if (d >= 1 && d <= maxDays && y >= 1900 && y <= 2100) {
-        finalSolarDate = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const parts = parseDmy(dmyInput);
+    if (parts) {
+      const iso = toIsoIfValid(parts);
+      if (iso) {
+        finalSolarDate = iso;
       } else {
         setError('Ngày không hợp lệ (vui lòng nhập dạng dd/mm/yyyy)');
         return;

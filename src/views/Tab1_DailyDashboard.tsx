@@ -33,6 +33,7 @@ import {
 import { getActiveProfile, getProfileFingerprint } from '../data/profile_store';
 import JournalModal from '../components/JournalModal';
 import MasterTuViChatModal from '../components/MasterTuViChatModal';
+import { useMasterChatLauncher } from '../components/chat/useMasterChatLauncher';
 
 export interface Tab1Props {
   selectedDate: Date;
@@ -110,7 +111,8 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
-  const [chatOpen, setChatOpen] = useState(false);
+  const { chatOpen, setChatOpen, openMasterChat: handleOpenMasterChat } =
+    useMasterChatLauncher(onRequireProfile, canRenderNatal);
 
   // Kết quả nâng cấp qua AI Gateway (nếu người dùng bấm "Luận sâu AI")
   const [upgradedAi, setUpgradedAi] = useState<{
@@ -197,14 +199,6 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
       console.error('[Tab1] fetchMasterDailyAiReading error:', err);
     } finally {
       setUpgradingAi(false);
-    }
-  };
-
-  const handleOpenMasterChat = () => {
-    if (onRequireProfile) {
-      onRequireProfile('Hỏi Đại Sư Tử Vi AI', 'full_chart', () => setChatOpen(true));
-    } else if (canRenderNatal) {
-      setChatOpen(true);
     }
   };
 

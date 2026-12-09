@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import {
-  AlertCircle,
   ArrowLeft,
-  CheckCircle2,
   Eye,
   EyeOff,
   KeyRound,
@@ -17,6 +15,7 @@ import {
   verifyRecoveryOtp,
 } from '../../data/db';
 import OtpVerifyPanel from './OtpVerifyPanel';
+import { ErrorBanner, SuccessBanner } from '../shared/StatusBanner';
 
 export interface ForgotPasswordPanelProps {
   initialEmail?: string;
@@ -31,6 +30,21 @@ type ForgotStep = 'request_email' | 'verify_otp' | 'reset_password';
 
 const NEUTRAL_RECOVERY_NOTICE =
   'Nếu email đã đăng ký, mã OTP 6 số đã được gửi tới hộp thư của bạn.';
+
+/** Nút "Quay lại đăng nhập" ở cuối bước nhập email và bước đặt mật khẩu mới. */
+const BackToLoginButton: React.FC<{ busy: boolean; onClick: () => void }> = ({ busy, onClick }) => (
+  <div className="pt-2 border-t border-slate-800/80 text-center">
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={busy}
+      className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200 transition-colors focus-ring rounded px-2 py-1"
+    >
+      <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
+      <span>Quay lại đăng nhập</span>
+    </button>
+  </div>
+);
 
 /**
  * Luồng Quên mật khẩu 3 bước qua mã OTP 6 chữ số:
@@ -149,23 +163,11 @@ const ForgotPasswordPanel: React.FC<ForgotPasswordPanelProps> = ({
   if (step === 'reset_password') {
     return (
       <form onSubmit={handleResetPasswordSubmit} className="space-y-4">
-        <div className="px-3.5 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 text-xs flex items-start gap-2 leading-relaxed">
-          <CheckCircle2
-            className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"
-            strokeWidth={1.5}
-            aria-hidden="true"
-          />
-          <span>
-            Đã xác thực mã OTP cho <strong>{recoverySession?.email || email}</strong>. Vui lòng đặt mật khẩu mới để vào ngay Lưu Nhật Các.
-          </span>
-        </div>
+        <SuccessBanner>
+          Đã xác thực mã OTP cho <strong>{recoverySession?.email || email}</strong>. Vui lòng đặt mật khẩu mới để vào ngay Lưu Nhật Các.
+        </SuccessBanner>
 
-        {errorMsg && (
-          <div className="px-3.5 py-2.5 rounded-xl bg-red-500/15 border border-red-500/40 text-red-300 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-            <span>{errorMsg}</span>
-          </div>
-        )}
+        {errorMsg && <ErrorBanner>{errorMsg}</ErrorBanner>}
 
         <div>
           <label className="block text-xs font-medium text-slate-300 mb-1.5">
@@ -233,17 +235,7 @@ const ForgotPasswordPanel: React.FC<ForgotPasswordPanelProps> = ({
           {busy ? 'Đang lưu mật khẩu mới...' : 'Đặt Mật Khẩu Mới & Vào Lưu Nhật Các'}
         </button>
 
-        <div className="pt-2 border-t border-slate-800/80 text-center">
-          <button
-            type="button"
-            onClick={() => onBackToLogin(email)}
-            disabled={busy}
-            className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200 transition-colors focus-ring rounded px-2 py-1"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
-            <span>Quay lại đăng nhập</span>
-          </button>
-        </div>
+        <BackToLoginButton busy={busy} onClick={() => onBackToLogin(email)} />
       </form>
     );
   }
@@ -260,12 +252,7 @@ const ForgotPasswordPanel: React.FC<ForgotPasswordPanelProps> = ({
         </p>
       </div>
 
-      {errorMsg && (
-        <div className="px-3.5 py-2.5 rounded-xl bg-red-500/15 border border-red-500/40 text-red-300 text-xs flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-          <span>{errorMsg}</span>
-        </div>
-      )}
+      {errorMsg && <ErrorBanner>{errorMsg}</ErrorBanner>}
 
       <div>
         <label className="block text-xs font-medium text-slate-300 mb-1.5">
@@ -298,17 +285,7 @@ const ForgotPasswordPanel: React.FC<ForgotPasswordPanelProps> = ({
         {busy ? 'Đang gửi mã xác thực...' : 'Gửi mã xác thực'}
       </button>
 
-      <div className="pt-2 border-t border-slate-800/80 text-center">
-        <button
-          type="button"
-          onClick={() => onBackToLogin(email)}
-          disabled={busy}
-          className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200 transition-colors focus-ring rounded px-2 py-1"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
-          <span>Quay lại đăng nhập</span>
-        </button>
-      </div>
+      <BackToLoginButton busy={busy} onClick={() => onBackToLogin(email)} />
     </form>
   );
 };

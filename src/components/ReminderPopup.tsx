@@ -13,6 +13,7 @@ import type { UpcomingSpecialEvent } from '../data/db';
 import type { UpcomingHoliday } from '../core/calendar_engine';
 import { getLunarDateInfo } from '../core/calendar_engine';
 import { formatDMY, formatDaysLeft } from '../core/date_utils';
+import { formatDmy } from '../core/shared/date_format';
 import WeatherForecastCard from './reminder/WeatherForecastCard';
 import { useWeatherForecast } from './reminder/useWeatherForecast';
 
@@ -91,8 +92,8 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
           <div className="flex items-center gap-3">
             <div className="text-right">
               <p className="text-sm font-semibold text-amber-300 num-tabular">
-                {todayLunar.dayOfWeek}, {String(todayLunar.solarDay).padStart(2, '0')}/
-                {String(todayLunar.solarMonth).padStart(2, '0')}/{todayLunar.solarYear}
+                {todayLunar.dayOfWeek},{' '}
+                {formatDmy(todayLunar.solarYear, todayLunar.solarMonth, todayLunar.solarDay)}
               </p>
               <p className="text-xs text-slate-400">
                 Âm lịch: {todayLunar.lunarDayName} {todayLunar.lunarMonthName} • Ngày {todayLunar.dayCanChi}

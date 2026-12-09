@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import React from 'react';
+import { useEscapeKey } from './useKeyboardShortcut';
 
 interface ModalShellProps {
   isOpen: boolean;
@@ -26,16 +27,10 @@ const ModalShell: React.FC<ModalShellProps> = ({
   closeOnEsc = true,
   busy = false,
 }) => {
-  useEffect(() => {
-    if (!isOpen || !closeOnEsc) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !busy) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, closeOnEsc, busy, onClose]);
+  // Đóng bằng phím Esc (bỏ qua khi đang bận xử lý)
+  useEscapeKey(() => {
+    if (!busy) onClose();
+  }, isOpen && closeOnEsc);
 
   if (!isOpen) return null;
 

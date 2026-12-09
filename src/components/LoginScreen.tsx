@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { AlertCircle, CheckCircle2, KeyRound, UserPlus } from 'lucide-react';
+import { KeyRound, UserPlus } from 'lucide-react';
 import type { AuthSession, RememberedAccount } from '../core/types';
 import {
   isEmailNotConfirmedError,
@@ -19,6 +19,7 @@ import LoginFormPanel from './auth/LoginFormPanel';
 import RegisterAccountPanel from './auth/RegisterAccountPanel';
 import OtpVerifyPanel from './auth/OtpVerifyPanel';
 import ForgotPasswordPanel from './auth/ForgotPasswordPanel';
+import { ErrorBanner, SuccessBanner } from './shared/StatusBanner';
 
 interface LoginScreenProps {
   onAuthenticated: (session: AuthSession) => void;
@@ -257,23 +258,9 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
 
         {/* Nội dung chính */}
         <div className="p-6 max-h-[75vh] overflow-y-auto space-y-4">
-          {!inSubFlow && infoMsg && (
-            <div className="px-3.5 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 text-xs flex items-start gap-2 leading-relaxed">
-              <CheckCircle2
-                className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"
-                strokeWidth={1.5}
-                aria-hidden="true"
-              />
-              <span>{infoMsg}</span>
-            </div>
-          )}
+          {!inSubFlow && infoMsg && <SuccessBanner>{infoMsg}</SuccessBanner>}
 
-          {!inSubFlow && errorMsg && (
-            <div className="px-3.5 py-2.5 rounded-xl bg-red-500/15 border border-red-500/40 text-red-300 text-xs flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
+          {!inSubFlow && errorMsg && <ErrorBanner>{errorMsg}</ErrorBanner>}
 
           {pendingSignupOtpEmail ? (
             <OtpVerifyPanel
