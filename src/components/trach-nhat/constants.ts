@@ -1,6 +1,6 @@
 // ============================================================================
 // trach-nhat/constants.ts — Hằng số hiển thị dùng chung cho bảng Trạch Nhật
-// (nhãn ngắn, màu badge/thanh điểm, các lựa chọn bộ lọc). Không tính lịch.
+// (nhãn ngắn, màu nhãn/thanh điểm, các lựa chọn bộ lọc). Không tính lịch.
 // ============================================================================
 import type { DoManh, TuoiLoc, ViecCategory } from '../../core/trach_nhat_engine';
 
@@ -28,7 +28,7 @@ export const CATEGORY_SHORT: Record<ViecCategory, string> = {
 /** Các lựa chọn lọc theo tuổi. */
 export const TUOI_OPTIONS: TuoiLoc[] = ['self', 'none'];
 
-/** Lớp badge theo quan hệ tuổi (Lục Hợp, Tam Hợp, Lục Hại, Lục Xung). */
+/** Lớp nhãn theo quan hệ tuổi (Lục Hợp, Tam Hợp, Lục Hại, Lục Xung). */
 export const TUOI_BADGE_CLASS: Record<string, string> = {
   lucHop: 'badge-emerald',
   tamHop: 'badge-sky',

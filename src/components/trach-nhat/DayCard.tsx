@@ -1,5 +1,5 @@
 // ============================================================================
-// trach-nhat/DayCard.tsx — Một thẻ kết quả ngày tốt (điểm, badge, lý do, Nghi/Kỵ)
+// trach-nhat/DayCard.tsx — Một thẻ kết quả ngày tốt (điểm, nhãn, lý do, Nghi/Kỵ)
 // ============================================================================
 import React from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
