@@ -18,6 +18,7 @@
 import { Solar } from 'lunar-typescript';
 import { isValidBirthTimeIndex, validateSolarBirthDate } from './auth';
 import { getLunarDateInfo } from './calendar_engine';
+import { pad2 } from './shared/date_format';
 import { findPalaceByName, getDailyHoroscope, getNatalChart } from './tuvi_engine';
 import type { LunarDateInfo, NatalChart, PersonProfile } from './types';
 import rulesData from '../data/rules_dictionary.json';
@@ -295,12 +296,8 @@ export function hanToViet(han: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// Tiện ích ngày tháng
+// Tiện ích ngày tháng (pad2 lấy từ core/shared/date_format)
 // ---------------------------------------------------------------------------
-function pad2(n: number): string {
-  return String(n).padStart(2, '0');
-}
-
 export function toDateKey(d: Date): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }

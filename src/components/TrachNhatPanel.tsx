@@ -37,6 +37,7 @@ import {
 } from '../core/auth';
 import type { PersonProfile } from '../core/types';
 import { formatDMY } from '../core/calendar_engine';
+import { pad2 } from '../core/shared/date_format';
 import BirthProfileFields from './shared/BirthProfileFields';
 
 export interface TrachNhatPanelProps {
@@ -84,8 +85,6 @@ const BAR_COLOR: Record<DoManh, string> = {
   binhThuong: 'bg-slate-400',
   canTranh: 'bg-rose-400',
 };
-
-const pad2 = (n: number) => String(n).padStart(2, '0');
 
 const toIso = (d: Date): string =>
   `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;

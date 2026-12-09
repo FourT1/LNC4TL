@@ -3,7 +3,7 @@
 // Không import React.
 // ============================================================================
 
-const pad2 = (n: number): string => String(n).padStart(2, '0');
+import { pad2 } from './shared/date_format';
 
 /**
  * Định dạng hiển thị 'dd/mm/yyyy' từ Date hoặc chuỗi 'YYYY-MM-DD' / 'YYYY-M-D' / 'dd/mm/yyyy'.

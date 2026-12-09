@@ -6,6 +6,7 @@
 import { Solar, Lunar } from 'lunar-typescript';
 import type { LunarDateInfo } from './types';
 import { formatDMY, dmyToIso } from './date_utils';
+import { pad2 as pad2Num } from './shared/date_format';
 
 // ---------------------------------------------------------------------------
 // Hán-Việt Dictionaries
@@ -611,8 +612,6 @@ export interface UpcomingHoliday {
   /** Chuỗi ngày âm lịch hiển thị phụ trợ (vd: "15/8 ÂL") */
   lunarLabel: string;
 }
-
-const pad2Num = (n: number): string => String(n).padStart(2, '0');
 
 /**
  * Tra cứu tên Ngày lễ Việt Nam (cả Dương lịch và Âm lịch) cho một ngày.

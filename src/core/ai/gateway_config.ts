@@ -3,6 +3,7 @@
 // ============================================================================
 
 import { invoke } from '@tauri-apps/api/core';
+import { isTauriRuntime } from '../shared/runtime';
 import type {
   AiGatewayConfig,
   GatewayModelItem,
@@ -17,8 +18,7 @@ export const DEFAULT_GATEWAY_URL = DEFAULT_GOOGLE_DIRECT_URL;
 
 const AI_GATEWAY_CFG_KEY = 'lnc4tl:ai_gateway_config_v2';
 
-export const isAiTauriRuntime = (): boolean =>
-  typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+export const isAiTauriRuntime = (): boolean => isTauriRuntime();
 
 export interface GatewayPresetInfo {
   id: GatewayProviderPreset;

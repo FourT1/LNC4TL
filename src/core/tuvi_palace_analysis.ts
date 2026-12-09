@@ -5,6 +5,7 @@
 
 import type { NatalChart, PalaceData } from './types';
 import { canonicalStarKey } from './tuvi_engine';
+import { normAsciiTrimmed as normAscii } from './shared/text';
 
 export type SelfTransformType = 'ly_tam' | 'huong_tam' | 'phi_hoa';
 
@@ -98,16 +99,6 @@ const TAI_CHI_PALACE_NAMES = [
   'Phúc Đức',
   'Phụ Mẫu',
 ] as const;
-
-function normAscii(input: string): string {
-  return (input || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
-    .toLowerCase()
-    .trim();
-}
 
 function splitGanZhi(ganZhi: string): { stem: string; branch: string } {
   const parts = (ganZhi || '').normalize('NFC').trim().split(/\s+/).filter(Boolean);

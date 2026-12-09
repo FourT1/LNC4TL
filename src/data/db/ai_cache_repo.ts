@@ -8,9 +8,11 @@ import { buildNatalMonthlyReading, type NatalAiReadingPayload } from '../natal_a
 import { getActiveProfile, getProfileFingerprint } from '../profile_store';
 import { getCurrentAccountId, getDb, isTauriRuntime } from './connection';
 
+// Cache Nhật Vận AI tách sang daily_ai_cache_repo.ts (phá import vòng); giữ re-export
+export { getDailyAiCache, saveDailyAiCache } from './daily_ai_cache_repo';
+
 const LOCAL_AI_CHAT_FALLBACK_KEY = 'lnc4tl:ai_chat_messages_fallback_v3';
 const LOCAL_AI_SESSIONS_FALLBACK_KEY = 'lnc4tl:ai_chat_sessions_fallback_v3';
-const LOCAL_AI_DAILY_CACHE_KEY = 'lnc4tl:ai_daily_cache_fallback_v3';
 
 const MAX_RECENT_AI_SESSIONS = 5;
 const AI_SESSION_RETENTION_DAYS = 7;
@@ -618,67 +620,5 @@ export async function clearAiChatMessages(
     void deleteAiChatFromSupabase(accountId, sessionId);
   } catch (err) {
     console.error('[DB] Failed to clear ai_chat_messages:', err);
-  }
-}
-
-/** Đọc bản cache Nhật Vận AI (theo `accountId` và `cacheKey`) từ SQLite */
-export async function getDailyAiCache(
-  accountId: string,
-  cacheKey: string
-): Promise<string | null> {
-  if (!accountId || !cacheKey) return null;
-
-  if (!isTauriRuntime()) {
-    try {
-      const raw = localStorage.getItem(`${LOCAL_AI_DAILY_CACHE_KEY}:${accountId}:${cacheKey}`);
-      return raw || null;
-    } catch {
-      return null;
-    }
-  }
-
-  try {
-    const database = await getDb();
-    const rows = await database.select<{ payload_json: string }[]>(
-      `SELECT payload_json FROM ai_daily_cache
-       WHERE account_id = ? AND cache_key = ?
-       LIMIT 1`,
-      [accountId, cacheKey]
-    );
-    return rows.length > 0 ? rows[0].payload_json : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Lưu bản cache Nhật Vận AI (theo `accountId` và `cacheKey`) vào SQLite */
-export async function saveDailyAiCache(
-  accountId: string,
-  cacheKey: string,
-  payloadJson: string
-): Promise<void> {
-  if (!accountId || !cacheKey) return;
-
-  if (!isTauriRuntime()) {
-    try {
-      localStorage.setItem(`${LOCAL_AI_DAILY_CACHE_KEY}:${accountId}:${cacheKey}`, payloadJson);
-    } catch {
-      // ignore
-    }
-    return;
-  }
-
-  const nowIso = new Date().toISOString();
-  try {
-    const database = await getDb();
-    await database.execute(
-      `INSERT INTO ai_daily_cache (account_id, cache_key, payload_json, updated_at)
-       VALUES (?, ?, ?, ?)
-       ON CONFLICT(account_id, cache_key)
-       DO UPDATE SET payload_json = excluded.payload_json, updated_at = excluded.updated_at`,
-      [accountId, cacheKey, payloadJson, nowIso]
-    );
-  } catch (err) {
-    console.warn('[DB] Failed to save daily AI cache:', err);
   }
 }

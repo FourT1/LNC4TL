@@ -4,14 +4,16 @@
 
 import Database from '@tauri-apps/plugin-sql';
 import { open, save } from '@tauri-apps/plugin-dialog';
-import { BaseDirectory, copyFile, exists, readDir, remove, rename } from '@tauri-apps/plugin-fs';
+import { BaseDirectory, copyFile, exists, remove, rename } from '@tauri-apps/plugin-fs';
+import { APPCFG, BAK_FILE } from './backup_cleanup';
 import { closeMainDb, getActiveAuthSessionSync, getDb } from './connection';
 import { initDatabase } from './init';
 
+// Giữ re-export cho các module cũ import từ './backup_service'
+export { cleanupLegacyBackupFiles } from './backup_cleanup';
+
 const DB_FILE = 'lnc4tl.db';
 const IMPORT_FILE = 'lnc4tl.import.db';
-const BAK_FILE = 'lnc4tl.db.bak';
-const APPCFG = { baseDir: BaseDirectory.AppConfig };
 
 const REQUIRED_SCHEMA: Record<string, string[]> = {
   profiles_cache: [
@@ -55,32 +57,6 @@ function requireAdminBackupPrivilege(): void {
     throw new Error(
       'Chỉ tài khoản Quản trị viên (Admin) mới có quyền sao lưu hoặc khôi phục cơ sở dữ liệu cục bộ.'
     );
-  }
-}
-
-/**
- * Dọn sạch các tệp sao lưu SQLite cũ (`lnc4tl.backup-*.db`, `lnc4tl.db.bak`) trong AppConfig.
- * Bọc try/catch an toàn để không làm gián đoạn khởi tạo DB nếu thiếu quyền đọc thư mục.
- */
-export async function cleanupLegacyBackupFiles(): Promise<void> {
-  try {
-    if (await exists(BAK_FILE, APPCFG)) {
-      await remove(BAK_FILE, APPCFG).catch(() => {});
-    }
-  } catch {
-    // ignore
-  }
-
-  try {
-    const entries = await readDir('', APPCFG);
-    for (const entry of entries) {
-      const name = entry.name || '';
-      if (/^lnc4tl\.backup-.*\.db(?:\.tmp)?$/i.test(name)) {
-        await remove(name, APPCFG).catch(() => {});
-      }
-    }
-  } catch {
-    // Bỏ qua êm nếu capability fs:allow-read-dir không được cấp
   }
 }
 

@@ -5,6 +5,7 @@
 // ============================================================================
 
 import { invoke } from '@tauri-apps/api/core';
+import { isTauriRuntime as isTauri } from '../core/shared/runtime';
 import {
   findNearestVietnamProvince,
   getDefaultFallbackLocation,
@@ -81,10 +82,6 @@ export interface WeatherData {
   dayParts: WeatherDayPart[];
   upcomingDays: WeatherDailyItem[];
   advice: WeatherAdvice;
-}
-
-function isTauri(): boolean {
-  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
 
 /** Ánh xạ mã thời tiết WMO (0–99) sang mô tả tiếng Việt và nhóm biểu tượng */

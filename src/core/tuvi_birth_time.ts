@@ -7,6 +7,7 @@ import type { PersonProfile } from './types';
 import { getDailyHoroscope, getNatalChart } from './tuvi_engine';
 import { getYearlyExtendedStars } from './tuvi_timing';
 import { BIRTH_HOUR_LABELS } from './ai/tuvi_birth_meta';
+import { normAscii } from './shared/text';
 
 export type LifeEventCategory = 'career' | 'finance' | 'love' | 'health' | 'education';
 
@@ -32,15 +33,6 @@ export interface ConvertedBirthTime {
   birthTimeIndex: number;
   dateShifted: boolean;
   sourceSummary: string;
-}
-
-function normAscii(input: string): string {
-  return (input || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
-    .toLowerCase();
 }
 
 /**

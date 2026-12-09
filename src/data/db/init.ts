@@ -5,7 +5,7 @@
 import type Database from '@tauri-apps/plugin-sql';
 import { SUPABASE_CFG_KEY, setSupabaseTokenBundle } from '../../core/auth';
 import { setActiveProfile } from '../profile_store';
-import { cleanupLegacyBackupFiles } from './backup_service';
+import { cleanupLegacyBackupFiles } from './backup_cleanup';
 import { getDb, isTauriRuntime, setCachedAuthSession } from './connection';
 
 const RESET_SINGLE_USER_MIGRATION_ID = 'reset_single_user_v1';

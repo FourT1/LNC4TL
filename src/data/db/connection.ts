@@ -3,34 +3,15 @@
 // ============================================================================
 
 import Database from '@tauri-apps/plugin-sql';
-import { invoke } from '@tauri-apps/api/core';
 import type { AuthSession } from '../../core/types';
+import { isTauriRuntime } from '../../core/shared/runtime';
+
+// Giữ re-export cho các module cũ đang import từ './connection' / barrel db.ts
+export { pad2 } from '../../core/shared/date_format';
+export { isTauriRuntime, openExternalUrl } from '../../core/shared/runtime';
 
 let dbPromise: Promise<Database> | null = null;
 let cachedAuthSession: AuthSession | null = null;
-
-/** Định dạng số 2 chữ số cho ngày/tháng/giờ */
-export const pad2 = (n: number): string => String(n).padStart(2, '0');
-
-/** Có đang chạy trong Tauri (có IPC) hay trình duyệt thuần */
-export const isTauriRuntime = (): boolean =>
-  typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-
-/**
- * Mở URL trên trình duyệt web mặc định của hệ điều hành (Chrome, Edge, Firefox...).
- */
-export async function openExternalUrl(url: string): Promise<void> {
-  if (!url) return;
-  if (isTauriRuntime()) {
-    try {
-      await invoke('open_external_url', { url });
-      return;
-    } catch (err) {
-      console.error('[OpenUrl] invoke error:', err);
-    }
-  }
-  window.open(url, '_blank', 'noopener,noreferrer');
-}
 
 /** Lấy kết nối SQLite chính (tạo một lần duy nhất) */
 export async function getDb(): Promise<Database> {

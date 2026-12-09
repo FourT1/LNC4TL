@@ -11,6 +11,7 @@ import type {
 } from './types';
 import { hasFullNatalProfile } from './auth';
 import { getLunarDateInfo } from './calendar_engine';
+import { pad2 } from './shared/date_format';
 import { getDailyHoroscope, getNatalChart, findPalaceByName } from './tuvi_engine';
 import rulesData from '../data/rules_dictionary.json';
 
@@ -38,10 +39,6 @@ const starDescs = rulesData.starDescriptions as Record<
 
 /** Các cung trọng yếu dùng để chấm điểm sao Lưu Nhật cá nhân */
 const KEY_PALACES = ['Mệnh', 'Tài', 'Quan', 'Thiên Di'];
-
-function pad2(n: number): string {
-  return String(n).padStart(2, '0');
-}
 
 function formatDateKey(year: number, month: number, day: number): string {
   return `${year}-${pad2(month)}-${pad2(day)}`;

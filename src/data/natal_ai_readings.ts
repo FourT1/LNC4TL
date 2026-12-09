@@ -16,8 +16,9 @@ import { getLunarDateInfo } from '../core/calendar_engine';
 import { findPalaceByName, getDailyHoroscope, getNatalChart } from '../core/tuvi_engine';
 import { scoreDayForPerson } from '../core/trach_cat_engine';
 import { callMasterGatewayCompletion } from '../core/ai_chat_service';
+import { pad2 } from '../core/shared/date_format';
 import { getProfileFingerprint } from './profile_store';
-import { getDailyAiCache, saveDailyAiCache } from './db';
+import { getDailyAiCache, saveDailyAiCache } from './db/daily_ai_cache_repo';
 import rulesData from './rules_dictionary.json';
 
 export interface AiReadingSection {
@@ -56,10 +57,6 @@ const starDescs = rulesData.starDescriptions as Record<
   string,
   { name: string; shortDesc: string; nature: 'cát' | 'hung' | 'trung tính' }
 >;
-
-function pad2(n: number): string {
-  return String(n).padStart(2, '0');
-}
 
 function formatStarTag(s: StarData): string {
   const parts = [s.brightness, s.mutagen ? `Hóa ${s.mutagen}` : ''].filter(Boolean);
