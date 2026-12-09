@@ -16,7 +16,8 @@ import { getLunarDateInfo } from '../core/calendar_engine';
 import { findPalaceByName, getDailyHoroscope, getNatalChart } from '../core/tuvi_engine';
 import { scoreDayForPerson } from '../core/trach_cat_engine';
 import { callMasterGatewayCompletion } from '../core/ai_chat_service';
-import { pad2 } from '../core/shared/date_format';
+import { monthKey, pad2, toIsoDate } from '../core/shared/date_format';
+import { safeTrim } from '../core/shared/text';
 import { getProfileFingerprint } from './profile_store';
 import { getDailyAiCache, saveDailyAiCache } from './db/daily_ai_cache_repo';
 import rulesData from './rules_dictionary.json';
@@ -223,8 +224,8 @@ export function buildNatalMonthlyReading(
   month: number = new Date().getMonth() + 1,
 ): NatalAiReadingPayload {
   const accountId = profile?.id ?? '';
-  const displayName = (profile?.name || '').trim() || 'Đương số';
-  const periodKey = `${year}-${pad2(month)}`;
+  const displayName = safeTrim(profile?.name) || 'Đương số';
+  const periodKey = monthKey(year, month);
 
   if (!profile || !hasFullNatalProfile(profile)) {
     const hasDateOnly = Boolean(profile?.solarBirthDate?.trim());
@@ -379,14 +380,14 @@ export function buildDailyAiReading(
   const y = date.getFullYear();
   const m = date.getMonth() + 1;
   const d = date.getDate();
-  const dateStr = `${y}-${pad2(m)}-${pad2(d)}`;
+  const dateStr = toIsoDate(y, m, d);
   const dateIztro = `${y}-${m}-${d}`;
 
   const lunarInfo: LunarDateInfo = getLunarDateInfo(y, m, d);
   const dayScore = scoreDayForPerson(y, m, d, profile);
 
   const accountId = profile?.id ?? '';
-  const displayName = (profile?.name || '').trim() || 'Tôi';
+  const displayName = safeTrim(profile?.name) || 'Tôi';
   const avatar = profile?.avatar || '🐉';
   const hasFull = Boolean(profile && hasFullNatalProfile(profile));
 

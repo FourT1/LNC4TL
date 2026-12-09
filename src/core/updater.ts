@@ -1,5 +1,7 @@
 import { CURRENT_APP_VERSION, isNewerVersionAvailable, type AppVersionInfo } from './version';
-import { openExternalUrl } from '../data/db';
+import { fetchWithTimeout } from './shared/http';
+import { openExternalUrl } from './shared/runtime';
+import { safeTrim } from './shared/text';
 
 const APP_VERSION_STORAGE_KEY = 'lnc4tl:latest_app_version_v1';
 
@@ -43,7 +45,7 @@ const ALLOWED_UPDATE_HOSTS = new Set([
 
 /** Xác thực URL tải cập nhật: bắt buộc HTTPS và thuộc tên miền GitHub tin cậy */
 export function sanitizeUpdateDownloadUrl(rawUrl?: string): string {
-  const candidate = (rawUrl || '').trim();
+  const candidate = safeTrim(rawUrl);
   if (!candidate) return GITHUB_RELEASES_PAGE_URL;
   try {
     const parsed = new URL(candidate);
@@ -109,9 +111,11 @@ export function cacheUpdateInfo(info: AppVersionInfo): void {
 /** Kiểm tra cập nhật phần mềm qua GitHub Releases */
 export async function checkForAppUpdate(): Promise<UpdateCheckResult> {
   try {
-    const res = await fetch(GITHUB_RELEASES_API_URL, {
+    // timeoutMs: 0 = không giới hạn thời gian chờ (giữ như trước)
+    const res = await fetchWithTimeout(GITHUB_RELEASES_API_URL, {
       method: 'GET',
       headers: { Accept: 'application/vnd.github+json' },
+      timeoutMs: 0,
     });
 
     if (res.status === 404) {
