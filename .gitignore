@@ -17,3 +17,7 @@ src-tauri/gen/android/app/build/
 *.p12
 .env
 .gateway-auth.json
+
+# Graphify knowledge graph & local MCP config (sinh cục bộ)
+graphify-out/
+.agents/plugins/graphify-mcp/

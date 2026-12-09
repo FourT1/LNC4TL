@@ -1,0 +1,7 @@
+# Khong dua bo skill/rule/plugin cua AI agent vao do thi ma nguon du an
+.agents/
+.claude/
+
+# Bo qua cac ban resize icon tinh cua ung dung
+src-tauri/icons/
+app-icon.svg
