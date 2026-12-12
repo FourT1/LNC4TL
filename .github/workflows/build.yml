@@ -52,7 +52,7 @@ jobs:
           java-version: 17
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android
+          targets: aarch64-linux-android,x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
@@ -85,9 +85,9 @@ jobs:
           # versionCode tăng theo số lần chạy CI để cài đè bản cũ không lỗi.
           echo "{\"build\":{\"beforeBuildCommand\":\"echo frontend already built\"},\"bundle\":{\"android\":{\"versionCode\":${{ github.run_number }}}}}" > .tauri-build.json
           if [ "${{ steps.sign.outputs.mode }}" = "release" ]; then
-            npx tauri android build --apk --target aarch64 -c .tauri-build.json
+            npx tauri android build --apk --target aarch64 --target x86_64 -c .tauri-build.json
           else
-            npx tauri android build --apk --debug --target aarch64 -c .tauri-build.json
+            npx tauri android build --apk --debug --target aarch64 --target x86_64 -c .tauri-build.json
           fi
       - uses: actions/upload-artifact@v4
         with:
