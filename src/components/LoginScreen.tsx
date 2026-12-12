@@ -19,7 +19,11 @@ import LoginFormPanel from './auth/LoginFormPanel';
 import RegisterAccountPanel from './auth/RegisterAccountPanel';
 import OtpVerifyPanel from './auth/OtpVerifyPanel';
 import ForgotPasswordPanel from './auth/ForgotPasswordPanel';
+import BrandEmblem from './shared/BrandEmblem';
 import { ErrorBanner, SuccessBanner } from './shared/StatusBanner';
+import { defaultAssetUrl, monthSlot } from '../core/theme';
+import { useOptionalTheme } from './theme/ThemeProvider';
+import { useIsMobileViewport } from './theme/useThemeAssets';
 
 interface LoginScreenProps {
   onAuthenticated: (session: AuthSession) => void;
@@ -211,12 +215,38 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
 
   const inSubFlow = Boolean(pendingSignupOtpEmail) || forgotPasswordOpen;
 
+  // Nền phong cảnh của tháng hiện tại (M-CH4): dùng ThemeProvider nếu có, fallback ảnh mặc định
+  const theme = useOptionalTheme();
+  const isMobile = useIsMobileViewport();
+  const nowMonth0 = theme?.viewMonth.month0 ?? new Date().getMonth();
+  const currentMonthSlot = monthSlot(nowMonth0);
+  const backdropVariant =
+    isMobile && theme?.hasCustomSlot(currentMonthSlot, 'mobile') ? 'mobile' : 'main';
+
+  useEffect(() => {
+    theme?.ensureSlotImage(currentMonthSlot, backdropVariant);
+  }, [theme, currentMonthSlot, backdropVariant]);
+
+  const backdropSrc =
+    (theme ? theme.getMonthImageSrc(nowMonth0, backdropVariant) : null) ??
+    defaultAssetUrl(currentMonthSlot);
+
   return (
-    <div className="h-screen w-full bg-[#090b10] text-slate-200 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-lg bg-[#0e1118] border border-amber-500/30 rounded-2xl shadow-2xl overflow-hidden my-auto">
+    <div className="relative min-h-screen supports-[min-height:100dvh]:min-h-[100dvh] w-full bg-obsidian-canvas text-slate-200 flex items-center justify-center px-3.5 py-6 sm:p-4 overflow-y-auto">
+      <img
+        src={backdropSrc}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        decoding="async"
+        className="fixed inset-0 z-0 w-full h-full object-cover object-[center_40%] md:object-[center_45%] pointer-events-none select-none"
+        style={{ opacity: 'var(--backdrop-opacity, 0.45)' }}
+      />
+
+      <div className="relative z-10 w-full max-w-lg bg-obsidian-card/[0.90] backdrop-blur-md border border-slate-700/70 border-t-[3px] border-t-accent rounded-[18px] md:rounded-2xl shadow-2xl overflow-hidden my-auto">
         {/* Header thương hiệu */}
-        <div className="px-6 pt-7 pb-5 text-center bg-[#131722] border-b border-slate-800">
-          <p className="text-xs text-amber-400/75 tracking-[0.35em] mb-1">✦ ✦ ✦</p>
+        <div className="px-5 sm:px-6 pt-6 pb-5 text-center bg-obsidian-rail/75 border-b border-slate-800/90">
+          <BrandEmblem size={52} className="mx-auto mb-2.5 rounded-xl shadow-md" />
           <h1 className="text-2xl font-bold text-amber-400 tracking-wide leading-normal">
             Lưu Nhật Các
           </h1>
@@ -226,14 +256,14 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
         </div>
 
         {/* Thanh chuyển 2 tab: Đăng Nhập & Đăng Ký */}
-        <div className="grid grid-cols-2 gap-1.5 p-2 bg-[#090b10]/80 border-b border-slate-800 text-xs">
+        <div className="grid grid-cols-2 gap-1.5 p-2 bg-obsidian-canvas/80 border-b border-slate-800 text-xs">
           <button
             type="button"
             disabled={busy}
             onClick={() => switchAuthTab('login')}
-            className={`py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all focus-ring disabled:opacity-50 ${
+            className={`min-h-[44px] md:min-h-0 py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all focus-ring disabled:opacity-50 ${
               !inSubFlow && activeTab === 'login'
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                ? 'bg-accent/15 text-accent-fg border border-accent/45'
                 : 'text-slate-400 hover:text-slate-200 border border-transparent'
             }`}
           >
@@ -245,9 +275,9 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
             type="button"
             disabled={busy}
             onClick={() => switchAuthTab('register')}
-            className={`py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all focus-ring disabled:opacity-50 ${
+            className={`min-h-[44px] md:min-h-0 py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all focus-ring disabled:opacity-50 ${
               !inSubFlow && activeTab === 'register'
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                ? 'bg-accent/15 text-accent-fg border border-accent/45'
                 : 'text-slate-400 hover:text-slate-200 border border-transparent'
             }`}
           >
@@ -257,7 +287,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
         </div>
 
         {/* Nội dung chính */}
-        <div className="p-6 max-h-[75vh] overflow-y-auto space-y-4">
+        <div className="p-4 sm:p-6 md:max-h-[75vh] md:overflow-y-auto space-y-4">
           {!inSubFlow && infoMsg && <SuccessBanner>{infoMsg}</SuccessBanner>}
 
           {!inSubFlow && errorMsg && <ErrorBanner>{errorMsg}</ErrorBanner>}

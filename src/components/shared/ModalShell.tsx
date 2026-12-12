@@ -1,7 +1,9 @@
 import React from 'react';
 import { useEscapeKey } from './useKeyboardShortcut';
 
-interface ModalShellProps {
+export type MobileModalVariant = 'center' | 'sheet' | 'fullscreen';
+
+export interface ModalShellProps {
   isOpen: boolean;
   onClose: () => void;
   children: React.ReactNode;
@@ -11,10 +13,12 @@ interface ModalShellProps {
   closeOnBackdropClick?: boolean;
   closeOnEsc?: boolean;
   busy?: boolean;
+  mobileVariant?: MobileModalVariant;
 }
 
 /**
  * Khung lớp phủ Modal dùng chung: nền tối mờ, chặn click xuyên panel và đóng bằng phím Esc.
+ * Hỗ trợ biến thể Mobile (< 768px): 'center' (mặc định), 'sheet' (Bottom Sheet bo 24px), 'fullscreen' (100dvh).
  */
 const ModalShell: React.FC<ModalShellProps> = ({
   isOpen,
@@ -26,6 +30,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
   closeOnBackdropClick = true,
   closeOnEsc = true,
   busy = false,
+  mobileVariant = 'center',
 }) => {
   // Đóng bằng phím Esc (bỏ qua khi đang bận xử lý)
   useEscapeKey(() => {
@@ -34,9 +39,23 @@ const ModalShell: React.FC<ModalShellProps> = ({
 
   if (!isOpen) return null;
 
+  const mobileBackdropExtra =
+    mobileVariant === 'sheet'
+      ? ' max-md:items-end max-md:p-0'
+      : mobileVariant === 'fullscreen'
+        ? ' max-md:p-0'
+        : '';
+
+  const mobilePanelExtra =
+    mobileVariant === 'sheet'
+      ? ' max-md:max-w-none max-md:rounded-t-[24px] max-md:rounded-b-none max-md:max-h-[92dvh] max-md:pb-[env(safe-area-inset-bottom)]'
+      : mobileVariant === 'fullscreen'
+        ? ' max-md:max-w-none max-md:h-[100dvh] max-md:max-h-[100dvh] max-md:rounded-none max-md:border-0'
+        : '';
+
   return (
     <div
-      className={backdropClassName}
+      className={`${backdropClassName}${mobileBackdropExtra}`}
       onClick={() => {
         if (closeOnBackdropClick && !busy) {
           onClose();
@@ -44,7 +63,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
       }}
     >
       <div
-        className={`w-full ${maxWidthClass} ${panelClassName}`}
+        className={`w-full ${maxWidthClass} ${panelClassName}${mobilePanelExtra}`}
         onClick={(e) => e.stopPropagation()}
       >
         {children}

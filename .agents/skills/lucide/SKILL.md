@@ -1,17 +1,16 @@
 ---
 name: lucide
-description: Standardize 100% vector Lucide icons across Figma designs and React (lucide-react) components. Invoke whenever adding, replacing, or auditing icons, navigation items, status badges, or buttons.
+description: Standardize 100% vector Lucide icons across React (lucide-react) components. Invoke whenever adding, replacing, or auditing icons, navigation items, status badges, or buttons.
 ---
 
 # Lucide Vector Icon Standard
 
-Enforce uniform, crisp vector iconography across both Figma files and `lucide-react` implementations for **Lưu Nhật Các** and **Kim Mạch**.
+Enforce uniform, crisp vector iconography across all `lucide-react` implementations for **Lưu Nhật Các** and **Kim Mạch**.
 
 ## 1. Pure Vector Lucide Everywhere
 
 Use Lucide vector icons exclusively for navigation, filters, weather, calendar cues, financial metrics, security prompts, and notifications:
 - **Code**: Import named components from `lucide-react`.
-- **Figma**: Construct icons from official Lucide `24x24` SVG paths via `figma.createNodeFromSvg(...)` (`stroke-linecap="round"`, `stroke-linejoin="round"`, `fill="none"`).
 - **Zero Emoji Icons**: Replace any OS emoji characters used as UI icons (`🐉`, `📱`, `🖥️`, `🤖`, `🔔`, `💰`) with semantic Lucide vectors so rendering remains identical across Windows, iOS, and Android.
 
 ## 2. Locked Size & Optical Stroke Scale

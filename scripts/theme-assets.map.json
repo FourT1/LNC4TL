@@ -1,0 +1,138 @@
+{
+  "months": {
+    "10": "art/b10.png",
+    "11": "art/b11.png",
+    "12": "art/b12.png",
+    "01": "art/b01.png",
+    "02": "art/b02.png",
+    "03": "art/b03.png",
+    "04": "art/b04.png",
+    "05": "art/b05.png",
+    "06": "art/b06.png",
+    "07": "art/b07.png",
+    "08": "art/b08.png",
+    "09": "art/b09.png"
+  },
+  "mascots": {
+    "ty": {
+      "male": {
+        "1x1": "9d7401c3-5035-4e79-ae08-b04b9486c2ec.png",
+        "16x9": "a81e20ba-d5c6-4fdb-bb5b-00d885e2b726.jpg"
+      },
+      "female": {
+        "1x1": "69f3c888-0444-436a-ab6e-11a9c1fd21d2.png",
+        "16x9": "e4cdd9de-b8ef-4929-81a8-78a4f243b915.jpg"
+      }
+    },
+    "suu": {
+      "male": {
+        "1x1": "cfb3d963-035e-4b40-878d-77c5b0eb345a.png",
+        "16x9": "d61a110e-016c-4e6f-9f3a-a46af98bb5b4.jpg"
+      },
+      "female": {
+        "1x1": "aa1159db-571f-418f-8128-239713d5edfc.png",
+        "16x9": "800f309f-a59c-4e9c-9d25-2d681f7769dd.jpg"
+      }
+    },
+    "dan": {
+      "male": {
+        "1x1": "0a987598-ad80-4a8e-b057-629fdf77c615.png",
+        "16x9": "a4eb858c-8d5b-4a12-8713-6a4d86202e88.jpg"
+      },
+      "female": {
+        "1x1": "7882d487-dec5-44b9-816d-49bfed6f5552.png",
+        "16x9": "935c5656-7d23-4ae9-8832-22ce577edc84.jpg"
+      }
+    },
+    "mao": {
+      "male": {
+        "1x1": "8b068438-1ce0-4be2-bc75-56d6adae5981.png",
+        "16x9": "67ec406f-d50f-4713-9e88-e4ee20618b0c.jpg"
+      },
+      "female": {
+        "1x1": "39ff9586-f430-4db2-9376-867a118a51b4.png",
+        "16x9": "dcca4330-8e9a-43e8-ae05-11fffc3356c5.jpg"
+      }
+    },
+    "thin": {
+      "male": {
+        "1x1": "a3f1dcd6-b596-4441-9a13-21587da3077e.png",
+        "16x9": "fdc1200e-8d49-4348-bb6d-70ccb027ae8b.jpg"
+      },
+      "female": {
+        "1x1": "685fed02-f15e-42f5-b362-550e735c9f96.png",
+        "16x9": "ca3dc022-6815-4dee-af03-28b03023f8bc.jpg"
+      }
+    },
+    "tyj": {
+      "male": {
+        "1x1": "437308de-0ae1-43b7-b631-72dfc087b673.png",
+        "16x9": "31d7e1dc-c4f1-44ff-a0c4-0a0aa88c4188.jpg"
+      },
+      "female": {
+        "1x1": "6209e708-bdc5-4397-a002-7f4ec1cb119d.png",
+        "16x9": "210955f7-1251-47c0-86b0-5f5489d57d0a.jpg"
+      }
+    },
+    "ngo": {
+      "male": {
+        "1x1": "1f94fa3b-dce8-46fa-8051-c9435eb5e59e.png",
+        "16x9": "2f486ebe-bb06-4e83-8d3f-57948184509a.jpg"
+      },
+      "female": {
+        "1x1": "d3bac183-f68c-4fdd-9391-3adf51a5b342.png",
+        "16x9": "646f2356-e94b-4cea-82e5-89937770b5c1.jpg"
+      }
+    },
+    "mui": {
+      "male": {
+        "1x1": "e31ec346-a8ab-468d-9448-3051be0a8ab6.png",
+        "16x9": "3ba9252d-0ec6-40ed-981b-63f355308e5c.jpg"
+      },
+      "female": {
+        "1x1": "82cc9e14-08a2-42fa-bd44-4375f75cfa56.png",
+        "16x9": "2e65df85-38b3-43c1-93e2-6681427d4a48.jpg"
+      }
+    },
+    "than": {
+      "male": {
+        "1x1": "1b50a887-799e-42ea-a452-fc50d013179a.png",
+        "16x9": "9f01208f-6503-45c4-a74f-0f96d1f85ffc.jpg"
+      },
+      "female": {
+        "1x1": "b30fc0f3-c31c-4c50-bb25-6db4f1856644.png",
+        "16x9": "9670a09e-4cd2-49c7-9401-da6f44ef9343.jpg"
+      }
+    },
+    "dau": {
+      "male": {
+        "1x1": "cbfbd2d6-a54f-4255-96b2-7492464adce1.png",
+        "16x9": "7d65a4ad-77fa-496a-882f-05b2e5a526e4.jpg"
+      },
+      "female": {
+        "1x1": "95a2b1f8-f0dc-4c51-8ffc-3dc27afbe39a.png",
+        "16x9": "a807c67e-6628-42bd-810f-f78450d1ceac.jpg"
+      }
+    },
+    "tuat": {
+      "male": {
+        "1x1": "79ca21f1-c0c2-44c1-a92b-c0f50b209ae4.png",
+        "16x9": "1eb3ccb3-8d95-443b-a064-0c053c2e1517.jpg"
+      },
+      "female": {
+        "1x1": "3f885d9a-8c86-454e-9ce3-77329c0e8ffc.png",
+        "16x9": "4a4b3ef8-81d2-4d69-a2ce-d6371fbef5ca.jpg"
+      }
+    },
+    "hoi": {
+      "male": {
+        "1x1": "6725f043-c0c7-4e44-8d7e-ab7117aa5d34.png",
+        "16x9": "8332c4a3-c038-4d5d-b30f-551cf0294cae.jpg"
+      },
+      "female": {
+        "1x1": "c5bac118-682e-4a26-b7de-7a12336d8ff1.png",
+        "16x9": "88b0b73d-a669-48f1-8222-7d5b93da4054.jpg"
+      }
+    }
+  }
+}

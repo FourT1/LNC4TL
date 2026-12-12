@@ -8,6 +8,7 @@ import { ChatLockBanner, ChatGatewayErrorBanner } from './chat/ChatBanners';
 import ChatMessageList from './chat/ChatMessageList';
 import ChatComposer from './chat/ChatComposer';
 import { useMasterChat } from './chat/useMasterChat';
+import { useMonthScene } from './theme/useThemeAssets';
 
 export interface MasterTuViChatModalProps {
   isOpen: boolean;
@@ -19,7 +20,7 @@ export interface MasterTuViChatModalProps {
   isAdmin?: boolean;
 }
 
-/** Modal hội thoại Đại Sư Tử Vi AI — ráp các khối trong `components/chat/`. */
+/** Modal hội thoại Đại Sư Tử Vi AI — toàn màn hình 100dvh trên Mobile (Màn 5B), modal giữa trên Desktop. */
 const MasterTuViChatModal: React.FC<MasterTuViChatModalProps> = ({
   isOpen,
   onClose,
@@ -35,6 +36,7 @@ const MasterTuViChatModal: React.FC<MasterTuViChatModalProps> = ({
       : getActiveAuthSessionSync()?.role === 'admin';
 
   const chat = useMasterChat({ isOpen, profile, chart, horoscope, selectedDate });
+  const monthScene = useMonthScene();
 
   if (!isOpen) return null;
 
@@ -42,10 +44,28 @@ const MasterTuViChatModal: React.FC<MasterTuViChatModalProps> = ({
     <ModalShell
       isOpen={isOpen}
       onClose={onClose}
-      maxWidthClass="max-w-4xl"
-      backdropClassName="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md"
-      panelClassName="bg-slate-900 border border-amber-500/45 rounded-2xl shadow-2xl h-[88vh] flex flex-col overflow-hidden"
+      mobileVariant="fullscreen"
+      maxWidthClass="max-w-none md:max-w-4xl"
+      backdropClassName="fixed inset-0 z-50 flex items-center justify-center p-0 md:p-4 bg-black/75 backdrop-blur-md"
+      panelClassName="relative bg-obsidian-canvas md:bg-slate-900 border-0 md:border md:border-amber-500/45 rounded-none md:rounded-2xl shadow-2xl h-[100dvh] md:h-[88vh] max-w-none md:max-w-4xl flex flex-col overflow-hidden"
     >
+      {/* Lớp nền phong cảnh tháng cố định + lớp phủ đọc chữ êm mắt trên Mobile (5B) */}
+      <div
+        className="md:hidden absolute inset-0 z-0 pointer-events-none overflow-hidden"
+        aria-hidden="true"
+      >
+        {monthScene.src && (
+          <img
+            src={monthScene.src}
+            alt=""
+            decoding="async"
+            className="w-full h-full object-cover object-[center_40%]"
+            style={{ opacity: 'var(--backdrop-opacity, 0.45)' }}
+          />
+        )}
+        <div className="absolute inset-0 bg-obsidian-canvas/75" />
+      </div>
+
       {/* Header Đại Sư Tử Vi AI */}
       <ChatHeader
         profile={profile}
@@ -61,7 +81,7 @@ const MasterTuViChatModal: React.FC<MasterTuViChatModalProps> = ({
       />
 
       {/* Nội dung chính: Lịch sử 5 phiên + Hội thoại */}
-      <div className="flex-1 min-h-0 flex flex-col">
+      <div className="relative z-10 flex-1 min-h-0 flex flex-col">
         {chat.isLocked && <ChatLockBanner lockedUntil={chat.moderationState.lockedUntil} />}
         {chat.showHistoryPanel && (
           <ChatSessionList

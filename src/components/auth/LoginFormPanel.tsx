@@ -65,7 +65,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
                       <p className="text-xs font-bold truncate leading-normal py-[0.08em]">
                         {item.displayName || itemEmail}
                       </p>
-                      <p className="text-[10px] text-slate-400 truncate leading-normal py-[0.08em]">
+                      <p className="text-[11px] md:text-[10px] text-slate-400 truncate leading-normal py-[0.08em]">
                         {itemEmail}
                       </p>
                     </div>
@@ -75,7 +75,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
                     onClick={(e) => onRemoveRemembered(itemEmail, e)}
                     title="Quên tài khoản này"
                     aria-label={`Quên tài khoản ${itemEmail}`}
-                    className="p-1.5 rounded-md text-slate-500 hover:text-red-400 transition-colors focus-ring shrink-0"
+                    className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded-md text-slate-500 hover:text-red-400 transition-colors focus-ring shrink-0 inline-flex items-center justify-center"
                   >
                     <Trash2 className="w-4 h-4" strokeWidth={1.5} />
                   </button>
@@ -100,7 +100,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
             value={loginEmail}
             onChange={(e) => onLoginEmailChange(e.target.value)}
             placeholder="Nhập địa chỉ email của bạn"
-            className="input-field pl-10 text-sm"
+            className="input-field min-h-[44px] pl-10 text-base md:text-sm"
             autoFocus
             required
           />
@@ -113,7 +113,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
           <button
             type="button"
             onClick={onForgotPassword}
-            className="text-xs font-medium text-amber-300 hover:text-amber-200 transition-colors focus-ring rounded px-1"
+            className="min-h-[36px] max-md:py-1.5 text-xs font-medium text-amber-300 hover:text-amber-200 transition-colors focus-ring rounded px-1 inline-flex items-center"
           >
             Quên mật khẩu?
           </button>
@@ -130,13 +130,13 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
             value={loginPassword}
             onChange={(e) => onLoginPasswordChange(e.target.value)}
             placeholder="Nhập mật khẩu"
-            className="input-field pl-10 pr-10 text-sm"
+            className="input-field min-h-[44px] pl-10 pr-11 text-base md:text-sm"
             required
           />
           <button
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-amber-300 transition-colors focus-ring rounded"
+            className="absolute right-1 md:right-2.5 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1 text-slate-400 hover:text-amber-300 transition-colors focus-ring rounded inline-flex items-center justify-center"
             title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
           >
@@ -150,7 +150,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
       </div>
 
       <div className="flex items-center justify-between pt-1">
-        <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
+        <label className="min-h-[44px] md:min-h-0 inline-flex items-center gap-2.5 cursor-pointer select-none">
           <input
             type="checkbox"
             checked={rememberMe}
@@ -166,7 +166,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
       <button
         type="submit"
         disabled={busy}
-        className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/15 transition-all disabled:opacity-50 focus-ring"
+        className="w-full min-h-[48px] py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/15 transition-all disabled:opacity-50 focus-ring inline-flex items-center justify-center"
       >
         {busy ? 'Đang xác thực...' : 'Vào Lưu Nhật Các'}
       </button>

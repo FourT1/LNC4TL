@@ -1,0 +1,25 @@
+{
+  "name": "Lưu Nhật Các",
+  "short_name": "Lưu Nhật Các",
+  "description": "Tử Vi Đẩu Số • Lịch Vạn Niên & Trạch Nhật Cá Nhân",
+  "lang": "vi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#090b10",
+  "theme_color": "#090b10",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

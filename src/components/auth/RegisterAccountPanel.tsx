@@ -49,7 +49,7 @@ const RegisterAccountPanel: React.FC<RegisterAccountPanelProps> = ({
             value={regEmail}
             onChange={(e) => onRegEmailChange(e.target.value)}
             placeholder="Nhập địa chỉ email của bạn (VD: ten.ban@gmail.com)"
-            className="input-field pl-10 text-sm"
+            className="input-field min-h-[44px] pl-10 text-base md:text-sm"
             autoFocus
             required
           />
@@ -71,13 +71,13 @@ const RegisterAccountPanel: React.FC<RegisterAccountPanelProps> = ({
               value={regPassword}
               onChange={(e) => onRegPasswordChange(e.target.value)}
               placeholder="Ít nhất 6 ký tự"
-              className="input-field pl-10 pr-9 text-sm"
+              className="input-field min-h-[44px] pl-10 pr-11 text-base md:text-sm"
               required
             />
             <button
               type="button"
               onClick={() => setShowRegPassword((prev) => !prev)}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-amber-300 transition-colors focus-ring rounded"
+              className="absolute right-1 md:right-2.5 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1 text-slate-400 hover:text-amber-300 transition-colors focus-ring rounded inline-flex items-center justify-center"
               title={showRegPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               aria-label={showRegPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               tabIndex={-1}
@@ -107,14 +107,14 @@ const RegisterAccountPanel: React.FC<RegisterAccountPanelProps> = ({
               value={regConfirmPassword}
               onChange={(e) => onRegConfirmPasswordChange(e.target.value)}
               placeholder="Nhập lại mật khẩu"
-              className="input-field pl-10 text-sm"
+              className="input-field min-h-[44px] pl-10 text-base md:text-sm"
               required
             />
           </div>
         </div>
       </div>
 
-      <label className="inline-flex items-center gap-2.5 cursor-pointer select-none pt-0.5">
+      <label className="min-h-[44px] md:min-h-0 inline-flex items-center gap-2.5 cursor-pointer select-none pt-0.5">
         <input
           type="checkbox"
           checked={rememberMe}
@@ -140,7 +140,7 @@ const RegisterAccountPanel: React.FC<RegisterAccountPanelProps> = ({
       <button
         type="submit"
         disabled={busy}
-        className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/15 transition-all disabled:opacity-50 focus-ring"
+        className="w-full min-h-[48px] py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/15 transition-all disabled:opacity-50 focus-ring inline-flex items-center justify-center"
       >
         {busy ? 'Đang tạo tài khoản...' : 'Tạo Tài Khoản & Vào Lưu Nhật Các'}
       </button>

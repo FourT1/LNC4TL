@@ -38,7 +38,7 @@ const BackToLoginButton: React.FC<{ busy: boolean; onClick: () => void }> = ({ b
       type="button"
       onClick={onClick}
       disabled={busy}
-      className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200 transition-colors focus-ring rounded px-2 py-1"
+      className="min-h-[44px] md:min-h-0 inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200 transition-colors focus-ring rounded px-2 py-1"
     >
       <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
       <span>Quay lại đăng nhập</span>
@@ -185,14 +185,14 @@ const ForgotPasswordPanel: React.FC<ForgotPasswordPanelProps> = ({
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Ít nhất 6 ký tự"
-              className="input-field pl-10 pr-10 text-sm"
+              className="input-field min-h-[44px] pl-10 pr-11 text-base md:text-sm"
               autoFocus
               required
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-amber-300 transition-colors focus-ring rounded"
+              className="absolute right-1 md:right-2.5 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1 text-slate-400 hover:text-amber-300 transition-colors focus-ring rounded inline-flex items-center justify-center"
               title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             >
@@ -221,7 +221,7 @@ const ForgotPasswordPanel: React.FC<ForgotPasswordPanelProps> = ({
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Nhập lại mật khẩu mới"
-              className="input-field pl-10 text-sm"
+              className="input-field min-h-[44px] pl-10 text-base md:text-sm"
               required
             />
           </div>
@@ -230,7 +230,7 @@ const ForgotPasswordPanel: React.FC<ForgotPasswordPanelProps> = ({
         <button
           type="submit"
           disabled={busy}
-          className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/15 transition-all disabled:opacity-50 focus-ring"
+          className="w-full min-h-[48px] py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/15 transition-all disabled:opacity-50 focus-ring inline-flex items-center justify-center"
         >
           {busy ? 'Đang lưu mật khẩu mới...' : 'Đặt Mật Khẩu Mới & Vào Lưu Nhật Các'}
         </button>
@@ -270,7 +270,7 @@ const ForgotPasswordPanel: React.FC<ForgotPasswordPanelProps> = ({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="Nhập địa chỉ email của bạn"
-            className="input-field pl-10 text-sm"
+            className="input-field min-h-[44px] pl-10 text-base md:text-sm"
             autoFocus
             required
           />
@@ -280,7 +280,7 @@ const ForgotPasswordPanel: React.FC<ForgotPasswordPanelProps> = ({
       <button
         type="submit"
         disabled={busy}
-        className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/15 transition-all disabled:opacity-50 focus-ring"
+        className="w-full min-h-[48px] py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/15 transition-all disabled:opacity-50 focus-ring inline-flex items-center justify-center"
       >
         {busy ? 'Đang gửi mã xác thực...' : 'Gửi mã xác thực'}
       </button>

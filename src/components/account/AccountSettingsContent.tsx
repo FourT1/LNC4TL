@@ -1,0 +1,372 @@
+// ============================================================================
+// account/AccountSettingsContent.tsx — Nội dung Hồ sơ & Cài đặt tài khoản dùng chung:
+//  - mode === 'modal': Hộp thoại Desktop (AccountSwitchModal) có Header đóng (X),
+//    lưới 3/5 tab, vùng cuộn nội bộ và Footer 2 nút tài khoản.
+//  - mode === 'page': Trang Tab 4 "Hồ Sơ" trên Mobile (6B-ii) không lặp Header X,
+//    thanh sub-tab cuộn ngang mượt (min-h 44px), thân thẻ kính mờ 88% bo 18px và
+//    2 nút thao tác tài khoản full-touch cuối trang.
+// ============================================================================
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Database,
+  KeyRound,
+  LogOut,
+  Palette,
+  Sparkles,
+  UserCheck,
+  UserPlus,
+  X,
+} from 'lucide-react';
+import type { AuthSession, PersonProfile } from '../../core/types';
+import SupabaseConfigPanel from '../shared/SupabaseConfigPanel';
+import PersonalProfileSection from './PersonalProfileSection';
+import AiGatewaySettingsSection from './AiGatewaySettingsSection';
+import AccountPasswordSection from './AccountPasswordSection';
+import AppearanceSettingsSection from './AppearanceSettingsSection';
+
+export interface AccountSettingsContentProps {
+  mode: 'modal' | 'page';
+  session: AuthSession;
+  profile: PersonProfile | null;
+  onProfileUpdated: (profile: PersonProfile, session: AuthSession) => void;
+  onLogout: () => void;
+  onStartRegisterNewAccount: () => void;
+  onClose?: () => void;
+  onBusyChange?: (busy: boolean) => void;
+}
+
+type ModalSection = 'profile' | 'ai_gateway' | 'password' | 'appearance' | 'supabase';
+
+export const AccountSettingsContent: React.FC<AccountSettingsContentProps> = ({
+  mode,
+  session,
+  profile,
+  onProfileUpdated,
+  onLogout,
+  onStartRegisterNewAccount,
+  onClose,
+  onBusyChange,
+}) => {
+  const isAdmin = session.role === 'admin';
+  const [section, setSection] = useState<ModalSection>('profile');
+  const [busy, setBusyState] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const setBusy = useCallback(
+    (next: boolean) => {
+      setBusyState(next);
+      onBusyChange?.(next);
+    },
+    [onBusyChange]
+  );
+
+  useEffect(() => {
+    if (!isAdmin && (section === 'ai_gateway' || section === 'supabase')) {
+      setSection('profile');
+    }
+  }, [isAdmin, section]);
+
+  // Giữ nguyên quy tắc phân quyền: chỉ ai_gateway & supabase dành riêng cho Admin;
+  // appearance mở cho cả User thường (3 tab) và Admin (5 tab) — Q6=B.
+  const effectiveSection: ModalSection =
+    !isAdmin && (section === 'ai_gateway' || section === 'supabase')
+      ? 'profile'
+      : section;
+
+  const displayEmail = session.email || session.username;
+
+  const selectTab = (target: ModalSection) => {
+    setSection(target);
+    setMsg(null);
+  };
+
+  const tabButtonBase =
+    mode === 'page'
+      ? 'min-h-[44px] shrink-0 px-3.5 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors focus-ring'
+      : 'py-2 px-2 max-sm:min-h-[44px] max-sm:shrink-0 max-sm:px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-colors focus-ring';
+
+  const renderTabButtons = () => (
+    <>
+      <button
+        type="button"
+        onClick={() => selectTab('profile')}
+        className={`${tabButtonBase} ${
+          effectiveSection === 'profile'
+            ? 'bg-accent/15 text-accent-fg border border-accent/50'
+            : 'text-slate-400 hover:text-slate-200 border border-transparent'
+        }`}
+      >
+        <UserCheck className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+        <span className="truncate leading-normal py-[0.08em]">Hồ sơ cá nhân</span>
+      </button>
+
+      {isAdmin && (
+        <button
+          type="button"
+          onClick={() => selectTab('ai_gateway')}
+          className={`${tabButtonBase} ${
+            effectiveSection === 'ai_gateway'
+              ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
+              : 'text-slate-400 hover:text-slate-200 border border-transparent'
+          }`}
+        >
+          <Sparkles className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+          <span className="truncate leading-normal py-[0.08em]">AI Gateway</span>
+        </button>
+      )}
+
+      <button
+        type="button"
+        onClick={() => selectTab('password')}
+        className={`${tabButtonBase} ${
+          effectiveSection === 'password'
+            ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+            : 'text-slate-400 hover:text-slate-200 border border-transparent'
+        }`}
+      >
+        <KeyRound className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+        <span className="truncate leading-normal py-[0.08em]">Đổi mật khẩu</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => selectTab('appearance')}
+        className={`${tabButtonBase} ${
+          effectiveSection === 'appearance'
+            ? 'bg-accent/15 text-accent-fg border border-accent/50'
+            : 'text-slate-400 hover:text-slate-200 border border-transparent'
+        }`}
+      >
+        <Palette className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+        <span className="truncate leading-normal py-[0.08em]">Giao diện</span>
+      </button>
+
+      {isAdmin && (
+        <button
+          type="button"
+          onClick={() => selectTab('supabase')}
+          className={`${tabButtonBase} ${
+            effectiveSection === 'supabase'
+              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+              : 'text-slate-400 hover:text-slate-200 border border-transparent'
+          }`}
+        >
+          <Database className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+          <span className="truncate leading-normal py-[0.08em]">Supabase</span>
+        </button>
+      )}
+    </>
+  );
+
+  const renderActiveSection = () => (
+    <>
+      {msg && (
+        <div
+          className={`px-3.5 py-2.5 rounded-xl text-xs border flex items-center gap-2 ${
+            msg.ok
+              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+              : 'bg-red-500/15 border-red-500/40 text-red-300'
+          }`}
+        >
+          {msg.ok ? (
+            <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+          ) : (
+            <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+          )}
+          <span>{msg.text}</span>
+        </div>
+      )}
+
+      {effectiveSection === 'profile' && (
+        <PersonalProfileSection
+          session={session}
+          profile={profile}
+          busy={busy}
+          onBusyChange={setBusy}
+          onFeedback={setMsg}
+          onProfileUpdated={onProfileUpdated}
+        />
+      )}
+
+      {isAdmin && effectiveSection === 'ai_gateway' && (
+        <AiGatewaySettingsSection
+          busy={busy}
+          onBusyChange={setBusy}
+          onFeedback={setMsg}
+        />
+      )}
+
+      {effectiveSection === 'password' && (
+        <AccountPasswordSection
+          accountId={session.accountId}
+          email={displayEmail}
+          busy={busy}
+          onBusyChange={setBusy}
+          onFeedback={setMsg}
+        />
+      )}
+
+      {effectiveSection === 'appearance' && (
+        <AppearanceSettingsSection busy={busy} onBusyChange={setBusy} onFeedback={setMsg} />
+      )}
+
+      {isAdmin && effectiveSection === 'supabase' && (
+        <SupabaseConfigPanel
+          onSaved={(enabled) =>
+            setMsg({
+              ok: true,
+              text: enabled
+                ? 'Đã lưu cấu hình đồng bộ Supabase PostgreSQL.'
+                : 'Đã tắt đồng bộ Supabase.',
+            })
+          }
+        />
+      )}
+    </>
+  );
+
+  // ---------------------------------------------------------------- Chế độ Trang Mobile (6B-ii)
+  if (mode === 'page') {
+    return (
+      <div className="w-full max-w-3xl mx-auto px-3 py-3 space-y-3 min-w-0 animate-fade-in">
+        {/* Dải định danh tài khoản gọn (không có nút X đóng) */}
+        <div className="px-3.5 py-2.5 rounded-[18px] bg-obsidian-rail/90 border border-slate-800 flex items-center justify-between gap-2 text-xs min-w-0">
+          <p className="text-slate-400 truncate leading-normal py-[0.08em] min-w-0">
+            Đang đăng nhập:{' '}
+            <strong className="text-amber-300">
+              {profile?.name || session.displayName}
+            </strong>{' '}
+            <span className="text-slate-400">({displayEmail})</span>
+          </p>
+          {isAdmin && (
+            <span className="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/50 text-[11px] font-bold tracking-wider text-amber-300 leading-none shrink-0">
+              ADMIN
+            </span>
+          )}
+        </div>
+
+        {/* Thanh sub-tab cuộn ngang mượt */}
+        <div
+          role="tablist"
+          aria-label="Mục cài đặt tài khoản"
+          className="flex overflow-x-auto no-scrollbar gap-1.5 p-2 rounded-[18px] bg-obsidian-rail/90 border border-slate-800"
+        >
+          {renderTabButtons()}
+        </div>
+
+        {/* Thân thẻ bán đặc */}
+        <div className="bg-obsidian-card/[0.88] backdrop-blur-md rounded-[18px] p-4 border border-slate-800/80 space-y-4 min-w-0">
+          {renderActiveSection()}
+        </div>
+
+        {/* 2 nút thao tác tài khoản full-touch cuối trang */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onStartRegisterNewAccount}
+            className="w-full min-h-[44px] px-4 py-2.5 rounded-[18px] bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-xs font-semibold flex items-center justify-center gap-2 transition-all focus-ring disabled:opacity-50"
+          >
+            <UserPlus className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+            <span className="truncate py-[0.08em]">Đăng Ký Tài Khoản Mới</span>
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onLogout}
+            className="w-full min-h-[44px] px-4 py-2.5 rounded-[18px] bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/40 text-xs font-semibold flex items-center justify-center gap-2 transition-all focus-ring disabled:opacity-50"
+          >
+            <LogOut className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+            <span className="truncate py-[0.08em]">Đăng Xuất / Đổi Tài Khoản</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ---------------------------------------------------------------- Chế độ Modal Desktop
+  return (
+    <>
+      {/* Header */}
+      <div className="px-6 py-4 bg-obsidian-card border-b border-slate-800 flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-base font-bold text-white flex items-center gap-2 flex-wrap leading-normal">
+            <UserCheck className="w-5 h-5 text-amber-400 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+            <span>
+              {isAdmin
+                ? 'Hồ Sơ Cá Nhân & Cài Đặt AI Gateway'
+                : 'Tài Khoản & Hồ Sơ Cá Nhân'}
+            </span>
+            {isAdmin && (
+              <span className="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/50 text-[11px] md:text-[10px] font-bold tracking-wider text-amber-300 leading-none">
+                ADMIN
+              </span>
+            )}
+          </h2>
+          <p className="text-xs text-slate-400 mt-0.5 leading-normal truncate py-[0.08em]">
+            Đang đăng nhập:{' '}
+            <strong className="text-amber-300">
+              {profile?.name || session.displayName}
+            </strong>{' '}
+            <span className="text-slate-400">({displayEmail})</span>
+          </p>
+        </div>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Đóng cài đặt tài khoản"
+            className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors focus-ring shrink-0 inline-flex items-center justify-center"
+          >
+            <X className="w-5 h-5" strokeWidth={1.5} />
+          </button>
+        )}
+      </div>
+
+      {/* Sub-navigation: 3 tab cho User thường, 5 tab cho Admin (cuộn ngang nếu khung hẹp) */}
+      <div
+        className={`grid ${
+          isAdmin ? 'grid-cols-5' : 'grid-cols-3'
+        } max-sm:flex max-sm:overflow-x-auto no-scrollbar gap-1 p-2 bg-obsidian-rail border-b border-slate-800 text-xs`}
+      >
+        {renderTabButtons()}
+      </div>
+
+      {/* Body */}
+      <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4 bg-obsidian-canvas">
+        {renderActiveSection()}
+      </div>
+
+      {/* Footer */}
+      <div className="px-4 sm:px-6 py-3.5 bg-obsidian-rail border-t border-slate-800 flex items-center justify-between gap-3 flex-wrap">
+        <span className="text-[11px] text-slate-500">
+          Không gian cá nhân • Lưu Nhật Các &amp; Đại Sư Tử Vi AI
+        </span>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onStartRegisterNewAccount}
+            className="min-h-[44px] md:min-h-0 px-3.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-xs font-semibold flex items-center gap-1.5 transition-all focus-ring disabled:opacity-50"
+          >
+            <UserPlus className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+            <span>Đăng Ký Tài Khoản Mới</span>
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onLogout}
+            className="min-h-[44px] md:min-h-0 px-3.5 py-1.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/40 text-xs font-semibold flex items-center gap-1.5 transition-all focus-ring disabled:opacity-50"
+          >
+            <LogOut className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+            <span>Đăng Xuất / Đổi Tài Khoản</span>
+          </button>
+        </div>
+      </div>
+    </>
+  );
+};
+
+export default AccountSettingsContent;

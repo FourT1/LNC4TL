@@ -4,7 +4,9 @@ mod ai_gateway;
 mod curl_runner;
 mod feeds;
 mod sync_fs;
+mod theme_fs;
 
+#[cfg(desktop)]
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -14,6 +16,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .manage(theme_fs::ThemeAllowlist::default())
         .invoke_handler(tauri::generate_handler![
             curl_runner::open_external_url,
             sync_fs::write_sync_json,
@@ -29,12 +32,24 @@ pub fn run() {
             feeds::fetch_ip_location,
             ai_gateway::call_ai_gateway,
             ai_gateway::query_ai_gateway,
-            ai_gateway::ai_http_request
+            ai_gateway::ai_http_request,
+            theme_fs::theme_pick_folder,
+            theme_fs::theme_pick_image,
+            theme_fs::theme_read_external_data_url,
+            theme_fs::theme_write_slot,
+            theme_fs::theme_read_slot_data_url,
+            theme_fs::theme_list_slots,
+            theme_fs::theme_remove_slot,
+            theme_fs::theme_reset_all
         ])
         .setup(|app| {
+            let _ = &app;
             // Khởi động sẵn Local AI Gateway ở nền nếu đang trên máy tính
+            #[cfg(desktop)]
             ai_gateway::try_spawn_local_gateway();
-            // Mặc định mở cửa sổ toàn màn hình (maximized) khi khởi động ứng dụng
+
+            // Mặc định mở cửa sổ toàn màn hình (maximized) khi khởi động ứng dụng Desktop
+            #[cfg(desktop)]
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.maximize();
             }

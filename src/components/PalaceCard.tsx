@@ -11,7 +11,7 @@ interface PalaceCardProps {
   };
 }
 
-/** Badge color by star brightness */
+/** Màu chữ theo độ sáng sao */
 const brightnessColor: Record<string, string> = {
   '旺': 'text-sky-400',
   '廟': 'text-emerald-400',
@@ -25,21 +25,7 @@ const brightnessColor: Record<string, string> = {
   'Hãm': 'text-red-400',
 };
 
-/** Badge color by brightness for background badges */
-const brightnessBadge: Record<string, string> = {
-  'Miếu': 'badge-emerald',
-  'Vượng': 'badge-sky',
-  'Đắc': 'badge-gold',
-  'Bình': 'badge-slate',
-  'Hãm': 'badge-red',
-  '旺': 'badge-sky',
-  '廟': 'badge-emerald',
-  '得': 'badge-gold',
-  '平': 'badge-slate',
-  '陷': 'badge-red',
-};
-
-/** Mutagen (Tứ Hóa) dot colors */
+/** Màu chấm Tứ Hóa */
 const mutagenDot: Record<string, string> = {
   'Lộc': 'bg-emerald-400',
   '禄': 'bg-emerald-400',
@@ -51,8 +37,8 @@ const mutagenDot: Record<string, string> = {
   '忌': 'bg-orange-400',
 };
 
-/** Check if palace name is Mệnh cung */
-const isMenhCung = (name: string): boolean => {
+/** Kiểm tra tên cung có phải cung Mệnh không */
+export const isMenhCung = (name: string): boolean => {
   return name === 'Mệnh' || name.includes('命') || name === 'Mệnh Cung';
 };
 
@@ -82,61 +68,126 @@ const PalaceCard: React.FC<PalaceCardProps> = ({
   onClick,
   overlay,
 }) => {
-  const cellClass = isActive ? 'palace-cell-active' : 'palace-cell';
+  const baseCellClass = isActive ? 'palace-cell-active' : 'palace-cell';
+  const mobileSurfaceClass = isActive
+    ? 'max-md:bg-obsidian-elevated/[0.92] max-md:border-accent max-md:ring-1 max-md:ring-accent/40 max-md:backdrop-blur-md'
+    : 'max-md:bg-obsidian-card/[0.88] max-md:backdrop-blur-md';
   const nameIsMenh = isMenhCung(palace.name);
+  const hasOverlay = Boolean(overlay && (overlay.stars.length > 0 || overlay.mutagens.length > 0));
+  const minorMutagenColors = palace.minorStars
+    .map((s) => (s.mutagen ? mutagenDot[s.mutagen] : null))
+    .filter((c): c is string => Boolean(c));
 
   return (
-    <div className={cellClass} onClick={onClick}>
-      {/* Palace Name */}
-      <div className="mb-1.5 flex items-baseline gap-1 min-w-0">
+    <div
+      role="button"
+      tabIndex={0}
+      aria-pressed={isActive}
+      onClick={onClick}
+      onKeyDown={(e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && onClick) {
+          e.preventDefault();
+          onClick();
+        }
+      }}
+      className={`${baseCellClass} ${mobileSurfaceClass} p-1.5 md:p-2.5 min-h-[88px] md:min-h-[140px] focus-ring`}
+    >
+      {/* Dòng 1: Tên cung + chỉ báo THÂN / Tứ Hóa / Lưu */}
+      <div className="mb-1 md:mb-1.5 flex items-center md:items-baseline justify-between md:justify-start gap-1 min-w-0">
         <span
-          className={`text-base leading-snug font-bold truncate ${
+          className={`text-[11px] md:text-base leading-snug font-bold truncate py-[0.08em] min-w-0 ${
             nameIsMenh ? 'text-amber-400' : 'text-slate-200'
           }`}
         >
           {palace.name}
         </span>
-        {palace.isBodyPalace && (
-          <span
-            className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/50 flex-shrink-0"
-            title="Cung Thân (chủ hậu vận)"
-          >
-            THÂN
+
+        <div className="flex items-center gap-1 flex-shrink-0">
+          {palace.isBodyPalace && (
+            <span
+              className="px-1 md:px-1.5 py-0 md:py-0.5 rounded text-[11px] md:text-[10px] leading-tight font-bold bg-amber-500/20 text-amber-300 border border-amber-400/50 flex-shrink-0"
+              title="Cung Thân (chủ hậu vận)"
+            >
+              THÂN
+            </span>
+          )}
+          {/* Chấm Tứ Hóa phụ tinh & chấm xanh Lưu Nhật chỉ hiện ở ô compact Mobile */}
+          {minorMutagenColors.slice(0, 2).map((dotC, idx) => (
+            <span
+              key={`m-dot-${idx}`}
+              className={`md:hidden w-1.5 h-1.5 rounded-full ${dotC} flex-shrink-0`}
+              aria-hidden="true"
+            />
+          ))}
+          {hasOverlay && (
+            <span
+              className="md:hidden w-1.5 h-1.5 rounded-full bg-sky-400 flex-shrink-0"
+              title="Có sao Lưu Nhật"
+            />
+          )}
+          <span className="hidden md:inline text-xs text-slate-500 flex-shrink-0">
+            {palace.ganZhi}
           </span>
-        )}
-        <span className="text-xs text-slate-500 flex-shrink-0">{palace.ganZhi}</span>
+        </div>
       </div>
 
-      {/* Major Stars */}
+      {/* Chính tinh — Mobile: tối đa 2 sao, cỡ chữ nghiêm ngặt >= 11px */}
+      <div className="md:hidden space-y-0.5">
+        {palace.majorStars.length > 0 ? (
+          palace.majorStars.slice(0, 2).map((star, i) => {
+            const dotColor = star.mutagen ? mutagenDot[star.mutagen] : null;
+            return (
+              <div
+                key={`m-major-${i}`}
+                className="flex items-center gap-1 min-w-0 text-[11px] leading-tight"
+              >
+                {dotColor && (
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${dotColor} flex-shrink-0`}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="text-slate-100 truncate py-[0.08em] min-w-0">{star.name}</span>
+              </div>
+            );
+          })
+        ) : (
+          <p className="text-[11px] leading-tight text-slate-500 italic truncate py-[0.08em]">
+            Vô chính diệu
+          </p>
+        )}
+      </div>
+
+      {/* Chính tinh — Desktop: giữ nguyên hiển thị đầy đủ */}
       {palace.majorStars.length > 0 && (
-        <div className="space-y-0.5 mb-1">
+        <div className="hidden md:block space-y-0.5 mb-1">
           {palace.majorStars.map((star, i) => (
             <StarLine key={`major-${i}`} star={star} />
           ))}
         </div>
       )}
 
-      {/* Minor Stars */}
+      {/* Phụ tinh — ẩn trong ô nhỏ Mobile, xem đầy đủ ở thẻ chi tiết bên dưới */}
       {palace.minorStars.length > 0 && (
-        <div className="mb-1">
+        <div className="hidden md:block mb-1">
           <p className="text-xs leading-normal text-slate-400 truncate">
             {palace.minorStars.map((s) => s.name).join(', ')}
           </p>
         </div>
       )}
 
-      {/* Adjective Stars */}
+      {/* Tạp diệu — ẩn trong ô nhỏ Mobile */}
       {palace.adjectiveStars.length > 0 && (
-        <div>
+        <div className="hidden md:block">
           <p className="text-xs leading-normal text-slate-500 truncate">
             {palace.adjectiveStars.map((s) => s.name).join(', ')}
           </p>
         </div>
       )}
 
-      {/* Overlay Section */}
+      {/* Sao Lưu Nhật — ẩn danh sách dài trong ô nhỏ Mobile */}
       {overlay && (overlay.stars.length > 0 || overlay.mutagens.length > 0) && (
-        <div className="mt-auto pt-1 border-t border-sky-500/20 bg-sky-500/5 rounded -mx-1 px-1">
+        <div className="hidden md:block mt-auto pt-1 border-t border-sky-500/20 bg-sky-500/5 rounded -mx-1 px-1">
           <p className="text-xs text-sky-400/70 mb-0.5">Lưu</p>
           {overlay.stars.map((star, i) => (
             <StarLine key={`overlay-${i}`} star={star} small />

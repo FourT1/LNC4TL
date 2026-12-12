@@ -1,11 +1,11 @@
 ---
 name: unslop
-description: Eliminate generic AI-generated UI/UX slop in Figma layouts, React/Tailwind components, and Vietnamese microcopy. Invoke before designing screens, styling surfaces, arranging cards, or writing interface labels.
+description: Eliminate generic AI-generated UI/UX slop in React/Tailwind components and Vietnamese microcopy. Invoke before designing screens, styling surfaces, arranging cards, or writing interface labels.
 ---
 
 # Unslop UI/UX Discipline
 
-Apply all five pillars before finishing any Figma frame, component, or React/Tailwind view across **Lưu Nhật Các** and **Kim Mạch**.
+Apply all five pillars before finishing any UI screen, component, or React/Tailwind view across **Lưu Nhật Các** and **Kim Mạch**.
 
 ## 1. Tonal Surface Architecture
 

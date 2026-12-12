@@ -15,9 +15,18 @@ import type { TrachNhatSearch } from './useTrachNhatSearch';
 export interface FilterSidebarProps {
   search: TrachNhatSearch;
   userProfile: PersonProfile | null;
+  /** Thu gọn khung bộ lọc trên màn hẹp (< 1024px); trên Desktop `lg:` luôn hiển thị cột trái. */
+  mobileCollapsed?: boolean;
+  /** Gọi sau khi người dùng bấm "Tìm ngày đẹp" hợp lệ (để Mobile tự thu gọn & cuộn tới kết quả). */
+  onSearchSubmitted?: () => void;
 }
 
-const FilterSidebar: React.FC<FilterSidebarProps> = ({ search, userProfile }) => {
+const FilterSidebar: React.FC<FilterSidebarProps> = ({
+  search,
+  userProfile,
+  mobileCollapsed = false,
+  onSearchSubmitted,
+}) => {
   const {
     cats,
     toggleCat,
@@ -38,14 +47,32 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({ search, userProfile }) =>
     setTuoiLoc,
     selfTuoiInfo,
     hasHonNhan,
+    partnerBirthDate,
+    partnerTuoiInfo,
     error,
     runSearch,
     handleReset,
   } = search;
 
+  const handleSearchClick = () => {
+    const partnerInvalid =
+      hasHonNhan && partnerBirthDate.trim() !== '' && partnerTuoiInfo === null;
+    const canSubmit = cats.length > 0 && endDate !== null && !partnerInvalid;
+    runSearch();
+    if (canSubmit) {
+      onSearchSubmitted?.();
+    }
+  };
+
   return (
-    <aside className="p-4 sm:p-5 border-b lg:border-b-0 lg:border-r border-slate-800 space-y-5 lg:sticky lg:top-[81px] lg:self-start">
-      <CategoryPicker cats={cats} onToggle={toggleCat} />
+    <aside
+      className={`${
+        mobileCollapsed ? 'hidden lg:block' : 'block'
+      } p-4 sm:p-5 max-lg:bg-obsidian-elevated/[0.92] max-lg:backdrop-blur-xl max-md:border-t-[3px] max-md:border-t-accent border-b lg:border-b-0 lg:border-r border-slate-800 space-y-5 lg:sticky lg:top-[81px] lg:self-start`}
+    >
+      <div className="max-md:[&_button]:min-h-[44px]">
+        <CategoryPicker cats={cats} onToggle={toggleCat} />
+      </div>
 
       <div>
         <label
@@ -57,7 +84,7 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({ search, userProfile }) =>
         <input
           id="trach-nhat-start"
           type="date"
-          className="input-field num-tabular"
+          className="input-field min-h-[44px] md:min-h-0 text-base md:text-sm num-tabular"
           value={startIso}
           onChange={(e) => setStartIso(e.target.value)}
         />
@@ -68,7 +95,7 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({ search, userProfile }) =>
               type="button"
               onClick={() => setRangeDays(n)}
               aria-pressed={rangeDays === n}
-              className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
+              className={`min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1 rounded-lg text-xs font-medium border inline-flex items-center justify-center num-tabular transition-colors focus-ring ${
                 rangeDays === n
                   ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
                   : 'bg-slate-900/60 text-slate-400 border-slate-700/60 hover:text-slate-200'
@@ -96,7 +123,7 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({ search, userProfile }) =>
               type="button"
               onClick={() => setMinLevel(lv)}
               aria-pressed={minLevel === lv}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+              className={`min-h-[44px] md:min-h-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border inline-flex items-center justify-center transition-colors focus-ring ${
                 minLevel === lv
                   ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
                   : 'bg-slate-900/60 text-slate-400 border-slate-700/60 hover:text-slate-200'
@@ -112,31 +139,31 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({ search, userProfile }) =>
         <span className="block text-xs font-semibold uppercase tracking-wide text-slate-400 mb-2">
           4. Bộ lọc thêm
         </span>
-        <div className="space-y-1.5 rounded-lg border border-slate-800 bg-slate-900/40 p-2.5">
-          <label className="flex items-center gap-2 cursor-pointer">
+        <div className="space-y-1 md:space-y-1.5 rounded-lg border border-slate-800 bg-slate-900/40 p-2.5">
+          <label className="flex items-center gap-2.5 min-h-[44px] md:min-h-0 cursor-pointer">
             <input
               type="checkbox"
               checked={onlyHuangDao}
               onChange={(e) => setOnlyHuangDao(e.target.checked)}
-              className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-amber-500 focus:ring-amber-500/30"
+              className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-amber-500 focus:ring-amber-500/30 shrink-0"
             />
             <span className="text-xs text-slate-300">Chỉ ngày Hoàng Đạo</span>
           </label>
-          <label className="flex items-center gap-2 cursor-pointer">
+          <label className="flex items-center gap-2.5 min-h-[44px] md:min-h-0 cursor-pointer">
             <input
               type="checkbox"
               checked={onlyWeekend}
               onChange={(e) => setOnlyWeekend(e.target.checked)}
-              className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-amber-500 focus:ring-amber-500/30"
+              className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-amber-500 focus:ring-amber-500/30 shrink-0"
             />
             <span className="text-xs text-slate-300">Chỉ cuối tuần</span>
           </label>
-          <label className="flex items-center gap-2 cursor-pointer">
+          <label className="flex items-center gap-2.5 min-h-[44px] md:min-h-0 cursor-pointer">
             <input
               type="checkbox"
               checked={onlyRam}
               onChange={(e) => setOnlyRam(e.target.checked)}
-              className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-amber-500 focus:ring-amber-500/30"
+              className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-amber-500 focus:ring-amber-500/30 shrink-0"
             />
             <span className="text-xs text-slate-300">Chỉ ngày Rằm (15 âm)</span>
           </label>
@@ -154,7 +181,7 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({ search, userProfile }) =>
               type="button"
               onClick={() => setTuoiLoc(opt)}
               aria-pressed={tuoiLoc === opt}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+              className={`min-h-[44px] md:min-h-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border inline-flex items-center justify-center transition-colors focus-ring ${
                 tuoiLoc === opt
                   ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
                   : 'bg-slate-900/60 text-slate-400 border-slate-700/60 hover:text-slate-200'
@@ -166,7 +193,7 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({ search, userProfile }) =>
         </div>
         {selfTuoiInfo ? (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <span className="badge-gold">
+            <span className="badge-gold max-md:whitespace-normal max-md:break-words max-w-full">
               {userProfile?.avatar ? `${userProfile.avatar} ` : ''}
               {selfTuoiInfo.label} · Tuổi {selfTuoiInfo.canChi}
             </span>
@@ -176,13 +203,17 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({ search, userProfile }) =>
             Chưa có ngày sinh trong hồ sơ để đối chiếu tuổi bản mệnh.
           </p>
         )}
-        <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
+        <p className="text-[11px] text-slate-500 md:text-slate-600 mt-1 leading-relaxed">
           Ngày Lục Xung với tuổi đã chọn sẽ bị loại; Lục Hợp +6, Tam Hợp +4, Lục Hại −9.
         </p>
       </div>
 
       {/* Khung nhập tạm tuổi đối phương riêng cho danh mục Hôn nhân */}
-      {hasHonNhan && <PartnerTempForm search={search} />}
+      {hasHonNhan && (
+        <div className="max-md:[&_button]:min-h-[44px] max-md:[&_input]:min-h-[44px] max-md:[&_select]:min-h-[44px]">
+          <PartnerTempForm search={search} />
+        </div>
+      )}
 
       {error && (
         <p className="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-2.5 py-2 leading-relaxed">
@@ -193,26 +224,26 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({ search, userProfile }) =>
       <div className="space-y-2">
         <button
           type="button"
-          onClick={runSearch}
-          className="btn-primary w-full flex items-center justify-center gap-2 py-2.5"
+          onClick={handleSearchClick}
+          className="btn-primary min-h-[48px] md:min-h-0 w-full flex items-center justify-center gap-2 py-2.5 focus-ring"
         >
-          <Search className="w-4 h-4" />
-          Tìm ngày đẹp
+          <Search className="w-4 h-4 shrink-0" strokeWidth={1.5} />
+          <span>Tìm ngày đẹp</span>
         </button>
         <button
           type="button"
           onClick={handleReset}
-          className="btn-secondary w-full flex items-center justify-center gap-2"
+          className="btn-secondary min-h-[44px] md:min-h-0 w-full flex items-center justify-center gap-2 focus-ring"
         >
-          <RotateCcw className="w-4 h-4" />
-          Đặt lại
+          <RotateCcw className="w-4 h-4 shrink-0" strokeWidth={1.5} />
+          <span>Đặt lại</span>
         </button>
       </div>
 
       <details className="text-[11px] text-slate-500 leading-relaxed">
-        <summary className="cursor-pointer hover:text-slate-300 flex items-center gap-1">
-          <Info className="w-3.5 h-3.5" />
-          Cách tính điểm
+        <summary className="cursor-pointer hover:text-slate-300 min-h-[44px] md:min-h-0 flex items-center gap-1">
+          <Info className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
+          <span>Cách tính điểm</span>
         </summary>
         <ul className="mt-1.5 space-y-1 pl-1">
           <li>• Nền 50 điểm; cộng theo việc Nghi, trừ theo việc Kỵ của nhóm đã chọn.</li>

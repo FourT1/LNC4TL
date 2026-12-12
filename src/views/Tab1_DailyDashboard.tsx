@@ -239,38 +239,39 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
   return (
     <div
       className={`w-full max-w-7xl mx-auto ${
-        embedded ? 'px-5 pb-5 pt-3' : 'p-5'
-      } space-y-4 min-w-0 animate-fade-in`}
+        embedded ? 'px-3 pb-4 pt-2.5 md:px-5 md:pb-5 md:pt-3' : 'px-3 py-3 md:p-5'
+      } space-y-3.5 md:space-y-4 min-w-0 animate-fade-in`}
     >
-      {/* Date Banner gọn chuẩn PC */}
-      <div className="card py-4 glow-gold">
-        <div className="flex items-center justify-between gap-4">
+      {/* Date Banner gọn chuẩn PC & Mobile 2B */}
+      <div className="card-glass max-md:rounded-[18px] max-md:px-3 py-3.5 md:py-4 glow-gold">
+        <div className="flex items-center justify-between gap-2 md:gap-4">
           <button
             type="button"
             onClick={() => goDay(-1)}
-            className="btn-secondary p-2 focus-ring"
+            className="btn-secondary p-2 min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0 focus-ring"
             title="Ngày trước"
+            aria-label="Ngày trước"
           >
-            <ChevronLeft className="w-4 h-4" />
+            <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
           </button>
 
           <div className="text-center min-w-0">
             <div className="flex items-center justify-center gap-2 flex-wrap">
-              <h2 className="text-lg font-bold text-white num-tabular">
+              <h2 className="text-base md:text-lg font-bold text-white num-tabular">
                 {formatDateVN(currentDate)}
               </h2>
               {!isViewingToday && (
                 <button
                   type="button"
                   onClick={goToday}
-                  className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/40 hover:bg-amber-500/25 transition-colors focus-ring"
+                  className="max-md:min-h-[44px] max-md:px-3 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/40 hover:bg-amber-500/25 inline-flex items-center transition-colors focus-ring"
                 >
                   Về hôm nay
                 </button>
               )}
             </div>
             {lunarInfo && (
-              <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-sm">
+              <div className="mt-1 flex flex-wrap items-center justify-center gap-x-2.5 md:gap-x-3 gap-y-0.5 text-xs md:text-sm">
                 <span className="text-amber-400 font-medium">
                   Âm lịch: {lunarInfo.lunarDayName} {lunarInfo.lunarMonthName}
                   {lunarInfo.isLeapMonth ? ' (nhuận)' : ''}
@@ -288,26 +289,27 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
           <button
             type="button"
             onClick={() => goDay(1)}
-            className="btn-secondary p-2 focus-ring"
+            className="btn-secondary p-2 min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0 focus-ring"
             title="Ngày kế tiếp"
+            aria-label="Ngày kế tiếp"
           >
-            <ChevronRight className="w-4 h-4" />
+            <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
           </button>
         </div>
       </div>
 
-      {/* Bố cục 2 cột */}
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 min-w-0">
+      {/* Bố cục 2 cột (PC 60/40, Mobile 1 cột) */}
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-3.5 md:gap-4 min-w-0">
         {/* Cột trái (60%) */}
-        <div className="lg:col-span-3 space-y-4 min-w-0">
+        <div className="lg:col-span-3 space-y-3.5 md:space-y-4 min-w-0">
           {/* Thông tin & Điểm ngày */}
           {lunarInfo && (
-            <div className="card">
+            <div className="card-glass max-md:rounded-[18px] max-md:p-4">
               <h3 className="text-base font-bold text-white mb-3 flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-amber-400" />
+                <Sparkles className="w-4 h-4 text-amber-400 shrink-0" strokeWidth={1.5} />
                 Thông Tin Ngày
               </h3>
-              <div className="flex flex-wrap gap-2 mb-3">
+              <div className="flex flex-wrap gap-1.5 md:gap-2 mb-3">
                 <span className="badge-gold">Trực: {lunarInfo.zhi}</span>
                 <span className="badge-sky">Sao: {lunarInfo.xiu}</span>
                 <span className={lunarInfo.isHuangDao ? 'badge-emerald' : 'badge-red'}>
@@ -322,9 +324,11 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
 
               {dayScore && (
                 <div className="mb-1">
-                  <div className="flex items-center justify-between text-sm mb-1">
-                    <span className="text-slate-400">{scoreHeading}</span>
-                    <span className="text-white font-bold num-tabular">
+                  <div className="flex items-center justify-between gap-2 text-sm mb-1">
+                    <span className="text-slate-400 min-w-0 truncate py-[0.08em]">
+                      {scoreHeading}
+                    </span>
+                    <span className="text-white font-bold num-tabular shrink-0">
                       {dayScore.overall}/100
                     </span>
                   </div>
@@ -359,17 +363,20 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
             </div>
           )}
 
-          {/* Nghi / Kỵ */}
+          {/* Nghi / Kỵ — co khít 320px–390px không tràn ngang */}
           {lunarInfo && (
-            <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-4">
-              <div className="card">
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-[repeat(2,minmax(0,1fr))] gap-2.5 md:gap-4 min-w-0">
+              <div className="card-glass max-md:rounded-[18px] max-md:p-3.5">
                 <h4 className="text-sm font-bold text-emerald-400 mb-2 flex items-center gap-1.5">
-                  <BookOpen className="w-3.5 h-3.5" /> Nghi
+                  <BookOpen className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} /> Nghi
                 </h4>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-1.5 min-w-0">
                   {lunarInfo.yiList.length > 0 ? (
                     lunarInfo.yiList.map((yi, i) => (
-                      <span key={i} className="badge-emerald">
+                      <span
+                        key={i}
+                        className="badge-emerald max-md:whitespace-normal max-md:break-words max-w-full"
+                      >
                         {yi}
                       </span>
                     ))
@@ -379,14 +386,17 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
                 </div>
               </div>
 
-              <div className="card">
+              <div className="card-glass max-md:rounded-[18px] max-md:p-3.5">
                 <h4 className="text-sm font-bold text-red-400 mb-2 flex items-center gap-1.5">
-                  <AlertTriangle className="w-3.5 h-3.5" /> Kỵ
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} /> Kỵ
                 </h4>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-1.5 min-w-0">
                   {lunarInfo.jiList.length > 0 ? (
                     lunarInfo.jiList.map((ji, i) => (
-                      <span key={i} className="badge-red">
+                      <span
+                        key={i}
+                        className="badge-red max-md:whitespace-normal max-md:break-words max-w-full"
+                      >
                         {ji}
                       </span>
                     ))
@@ -400,16 +410,18 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
         </div>
 
         {/* Cột phải (40%) */}
-        <div className="lg:col-span-2 space-y-4 min-w-0">
+        <div className="lg:col-span-2 space-y-3.5 md:space-y-4 min-w-0">
           {/* Thẻ Lưu Nhật cá nhân */}
           {activeProfile && (
-            <div className="card border-amber-500/25 glow-gold">
+            <div className="card-glass max-md:rounded-[18px] max-md:p-4 border-amber-500/25 glow-gold">
               <div className="flex items-center justify-between gap-2 mb-2">
-                <h4 className="text-sm font-bold text-amber-400 truncate">
+                <h4 className="text-sm font-bold text-amber-400 truncate py-[0.08em]">
                   {activeProfile.avatar} Lưu Nhật của {activeProfile.name}
                 </h4>
                 {dayScore && (
-                  <span className={`text-xs num-tabular ${categoryBadgeClass[dayScore.category]}`}>
+                  <span
+                    className={`text-xs num-tabular shrink-0 ${categoryBadgeClass[dayScore.category]}`}
+                  >
                     {dayScore.overall}đ — {categoryLabel[dayScore.category]}
                   </span>
                 )}
@@ -435,7 +447,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
                       onClick={() =>
                         onRequireProfile('Chi tiết Nhật Vận', 'full_chart', () => {})
                       }
-                      className="btn-primary text-xs py-1.5 px-3"
+                      className="btn-primary min-h-[44px] md:min-h-0 inline-flex items-center justify-center text-xs py-1.5 px-3 focus-ring"
                     >
                       Hoàn thiện hồ sơ ngày giờ sinh
                     </button>
@@ -447,7 +459,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
 
           {/* Sự kiện trong ngày */}
           {events.length > 0 && (
-            <div className="card">
+            <div className="card-glass max-md:rounded-[18px] max-md:p-4">
               <h4 className="text-sm font-bold text-white mb-2">📌 Sự kiện trong ngày</h4>
               <div className="space-y-2">
                 {events.map((evt, i) => (
@@ -466,15 +478,15 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
           )}
 
           {/* Ghi chú / Nhật ký nhanh */}
-          <div className="card">
-            <div className="flex items-center justify-between mb-2">
+          <div className="card-glass max-md:rounded-[18px] max-md:p-4">
+            <div className="flex items-center justify-between gap-2 mb-2">
               <h4 className="text-sm font-bold text-white">📝 Ghi chú nghiệm lý</h4>
               <button
                 type="button"
                 onClick={() => setModalOpen(true)}
-                className="btn-primary text-xs py-1 px-2 flex items-center gap-1"
+                className="btn-primary max-md:min-h-[44px] max-md:px-3 text-xs py-1 px-2 inline-flex items-center justify-center gap-1 focus-ring"
               >
-                <Plus className="w-3 h-3" /> Thêm
+                <Plus className="w-3.5 h-3.5 md:w-3 md:h-3" strokeWidth={1.5} /> Thêm
               </button>
             </div>
             {journals.length > 0 ? (
@@ -498,33 +510,39 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
 
       {/* Panel rộng phía dưới: Luận Giải Nhật Vận AI cá nhân */}
       {dailyAi && (
-        <div className="card border-amber-500/30 glow-gold space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-700/50">
-            <div className="flex items-center gap-2 min-w-0">
-              <Sparkles className="w-5 h-5 text-amber-400 shrink-0" />
-              <h3 className="text-base font-bold text-amber-300">
+        <div className="card-glass max-md:rounded-[18px] max-md:p-4 border-amber-500/30 glow-gold space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-slate-700/50">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <Sparkles className="w-5 h-5 text-amber-400 shrink-0" strokeWidth={1.5} />
+              <h3 className="text-sm md:text-base font-bold text-amber-300 num-tabular">
                 Luận Giải Nhật Vận AI — {formatDateVN(currentDate)}
               </h3>
+              <span className="badge-gold sm:hidden">Ngày {dailyAi.dayCanChi}</span>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="badge-gold">Ngày {dailyAi.dayCanChi}</span>
+            <div className="w-full sm:w-auto grid grid-cols-2 sm:flex items-center gap-2">
+              <span className="badge-gold hidden sm:inline-flex">Ngày {dailyAi.dayCanChi}</span>
               <button
                 type="button"
                 onClick={() => void handleUpgradeDailyAi()}
                 disabled={upgradingAi}
-                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 hover:text-amber-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 focus-ring"
+                className="min-h-[44px] sm:min-h-0 px-2.5 py-2 sm:py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 hover:text-amber-300 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 focus-ring"
                 title="Bấm độn sâu qua AI Gateway cho ngày đang xem"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${upgradingAi ? 'animate-spin' : ''}`} />
-                <span>{upgradingAi ? 'Đang bấm độn...' : 'Luận sâu AI'}</span>
+                <RefreshCw
+                  className={`w-3.5 h-3.5 shrink-0 ${upgradingAi ? 'animate-spin' : ''}`}
+                  strokeWidth={1.5}
+                />
+                <span className="truncate py-[0.08em]">
+                  {upgradingAi ? 'Đang bấm độn...' : 'Luận sâu AI'}
+                </span>
               </button>
               <button
                 type="button"
                 onClick={handleOpenMasterChat}
-                className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors focus-ring"
+                className="min-h-[44px] sm:min-h-0 px-2.5 py-2 sm:py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-ring"
               >
-                <MessageSquare className="w-3.5 h-3.5" />
-                <span>Hỏi Đại Sư Tử Vi AI</span>
+                <MessageSquare className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
+                <span className="truncate py-[0.08em]">Hỏi Đại Sư Tử Vi AI</span>
               </button>
             </div>
           </div>
@@ -540,11 +558,11 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
           {/* Thẻ Nhật Vận cá nhân 1 người */}
           <div className="card-subtle border-amber-500/30 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <h4 className="text-sm font-bold text-amber-400 flex items-center gap-1.5">
+              <h4 className="text-sm font-bold text-amber-400 flex items-center gap-1.5 min-w-0">
                 <span>{dailyAi.reading.avatar}</span>
-                <span>Nhật vận của {dailyAi.reading.name}</span>
+                <span className="truncate py-[0.08em]">Nhật vận của {dailyAi.reading.name}</span>
               </h4>
-              <span className="badge-gold num-tabular">{dailyAi.reading.score}/100đ</span>
+              <span className="badge-gold num-tabular shrink-0">{dailyAi.reading.score}/100đ</span>
             </div>
             <p className="text-xs text-amber-200/90 font-medium">
               • {dailyAi.reading.menhSummary}

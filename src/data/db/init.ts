@@ -14,10 +14,12 @@ const AI_GATEWAY_CFG_KEY = 'lnc4tl:ai_gateway_config_v2';
 const BROWSER_RESET_FLAG_KEY = 'lnc4tl:reset_single_user_v1';
 const BROWSER_SUPA_AUTH_V2_FLAG_KEY = 'lnc4tl:supabase_auth_v2';
 
-/** Các khóa localStorage cấu hình máy dev được phép giữ lại khi reset trắng dữ liệu */
+/** Các khóa localStorage cấu hình máy dev & giao diện được phép giữ lại khi reset trắng dữ liệu */
 const PRESERVED_LOCAL_STORAGE_KEYS = new Set<string>([
   AI_GATEWAY_CFG_KEY,
   SUPABASE_CFG_KEY,
+  'lnc4tl:theme_config_v1',
+  'lnc4tl:theme_palette_cache_v1',
 ]);
 
 /** Xoá các khoá localStorage/sessionStorage xác thực kiểu username cũ (trước Giai đoạn 3) */

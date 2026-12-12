@@ -9,6 +9,12 @@ import type {
   ProfileRequirementLevel,
 } from './core/types';
 import { hasFullNatalProfile, isAdminRole, meetsProfileRequirement } from './core/auth';
+import {
+  applyMobileTabState,
+  getMobileTabRequirement,
+  resolveMobileTab,
+  type MobileTabId,
+} from './core/navigation/mobile_nav';
 import { getUpcomingHolidays, type UpcomingHoliday } from './core/calendar_engine';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
@@ -34,10 +40,14 @@ import TopWorkspaceBar from './components/TopWorkspaceBar';
 import ReminderPopup from './components/ReminderPopup';
 import LoginScreen from './components/LoginScreen';
 import AccountSwitchModal from './components/AccountSwitchModal';
+import AccountSettingsContent from './components/account/AccountSettingsContent';
 import BirthProfileRequiredModal from './components/BirthProfileRequiredModal';
+import MobileBottomNav from './components/mobile/MobileBottomNav';
 import CalendarHubView from './views/CalendarHubView';
 import DestinyHubView from './views/DestinyHubView';
 import { useKeyboardShortcut, isTypingTarget } from './components/shared/useKeyboardShortcut';
+import ThemeProvider, { type ViewMonth } from './components/theme/ThemeProvider';
+import WorkspaceBackdrop from './components/theme/WorkspaceBackdrop';
 
 /** Phím tắt Alt+số → phân hệ tương ứng. */
 const TAB_SHORTCUTS: Record<string, TabId> = {
@@ -69,6 +79,20 @@ const App: React.FC = () => {
   const [calendarSubView, setCalendarSubView] = useState<CalendarSubView>('month');
   const [chartSubView, setChartSubView] = useState<ChartSubView>('natal');
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  // Tháng Dương lịch đang xem (quyết định ảnh nền & palette): theo selectedDate, và theo lưới
+  // Lịch Tháng khi bấm ‹ › (Tab3 báo qua onVisibleMonthChange). Sang Tinh Bàn giữ giá trị cuối.
+  const [viewMonth, setViewMonth] = useState<ViewMonth>(() => ({
+    year: selectedDate.getFullYear(),
+    month0: selectedDate.getMonth(),
+  }));
+
+  const updateViewMonth = useCallback((year: number, month0: number) => {
+    setViewMonth((prev) => (prev.year === year && prev.month0 === month0 ? prev : { year, month0 }));
+  }, []);
+
+  useEffect(() => {
+    updateViewMonth(selectedDate.getFullYear(), selectedDate.getMonth());
+  }, [selectedDate, updateViewMonth]);
 
   // Đồng bộ hồ sơ cá nhân 1–1 từ ProfileStore
   const [activeProfile, setActiveProfile] = useState<PersonProfile | null>(() =>
@@ -79,6 +103,7 @@ const App: React.FC = () => {
   const [dbError, setDbError] = useState<string | null>(null);
   const [authSession, setAuthSession] = useState<AuthSession | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [mobileAccountOpen, setMobileAccountOpen] = useState(false);
   const [loginRegisterPrompt, setLoginRegisterPrompt] = useState(false);
   const [profileGate, setProfileGate] = useState<{
     featureName: string;
@@ -132,15 +157,29 @@ const App: React.FC = () => {
     [activeProfile]
   );
 
-  // Nếu đang ở tab Tinh Bàn mà hồ sơ không còn đủ giờ sinh thì quay về Lịch
+  // Nếu đang ở tab Tinh Bàn hoặc Chi tiết Nhật Vận mà hồ sơ không còn đủ giờ sinh thì quay về Lịch Tháng
   useEffect(() => {
-    if (activeTab === 'chart' && !hasFullNatalProfile(activeProfile)) {
-      setActiveTab('calendar');
+    if (!hasFullNatalProfile(activeProfile)) {
+      if (activeTab === 'chart') setActiveTab('calendar');
+      if (calendarSubView === 'daily') setCalendarSubView('month');
     }
-  }, [activeTab, activeProfile]);
+  }, [activeTab, calendarSubView, activeProfile]);
+
+  // Khi khung nhìn mở rộng lên Desktop (>= 768px), tự tắt chế độ trang Hồ sơ inline của Mobile
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mql = window.matchMedia('(min-width: 768px)');
+    const handleViewport = () => {
+      if (mql.matches) setMobileAccountOpen(false);
+    };
+    handleViewport();
+    mql.addEventListener('change', handleViewport);
+    return () => mql.removeEventListener('change', handleViewport);
+  }, []);
 
   const handleTabChange = useCallback(
     (tab: TabId) => {
+      setMobileAccountOpen(false);
       if (tab === 'chart') {
         if (activeTab === 'chart') {
           return;
@@ -155,6 +194,37 @@ const App: React.FC = () => {
       setActiveTab(tab);
     },
     [activeTab, calendarSubView, ensureProfile]
+  );
+
+  const mobileTab = resolveMobileTab({
+    activeTab,
+    calendarSubView,
+    mobileAccountOpen,
+  });
+
+  const commitMobileTab = useCallback(
+    (target: MobileTabId) => {
+      const next = applyMobileTabState(
+        { activeTab, calendarSubView, mobileAccountOpen },
+        target
+      );
+      setActiveTab(next.activeTab);
+      setCalendarSubView(next.calendarSubView);
+      setMobileAccountOpen(next.mobileAccountOpen);
+    },
+    [activeTab, calendarSubView, mobileAccountOpen]
+  );
+
+  const handleMobileTabChange = useCallback(
+    (target: MobileTabId) => {
+      const req = getMobileTabRequirement(target);
+      if (req) {
+        ensureProfile(req.featureName, req.level, () => commitMobileTab(target));
+        return;
+      }
+      commitMobileTab(target);
+    },
+    [commitMobileTab, ensureProfile]
   );
 
   // Phím tắt PC: Ctrl+B (Thu gọn Sidebar), Alt+1..2 (Chuyển Phân hệ)
@@ -204,7 +274,7 @@ const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (isTauriRuntime()) {
+    if (isTauriRuntime() && typeof window !== 'undefined' && window.innerWidth >= 768) {
       getCurrentWindow().maximize().catch(() => {});
     }
 
@@ -238,6 +308,7 @@ const App: React.FC = () => {
   const handleAuthenticated = async (session: AuthSession) => {
     setLoginRegisterPrompt(false);
     setProfileGate(null);
+    setMobileAccountOpen(false);
     setActiveTab('calendar');
     setCalendarSubView('month');
     setAuthSession(session);
@@ -251,6 +322,7 @@ const App: React.FC = () => {
   const handleLogout = async () => {
     await logoutAuthSession();
     setAccountModalOpen(false);
+    setMobileAccountOpen(false);
     setReminderOpen(false);
     setProfileGate(null);
     setLoginRegisterPrompt(false);
@@ -263,6 +335,7 @@ const App: React.FC = () => {
   const handleStartRegisterNewAccount = async () => {
     await logoutAuthSession();
     setAccountModalOpen(false);
+    setMobileAccountOpen(false);
     setReminderOpen(false);
     setProfileGate(null);
     setLoginRegisterPrompt(true);
@@ -276,6 +349,7 @@ const App: React.FC = () => {
     const [y, m, d] = dateStr.split('-').map(Number);
     if (y && m && d) {
       setSelectedDate(new Date(y, m - 1, d));
+      setMobileAccountOpen(false);
       setActiveTab('calendar');
       setCalendarSubView('month');
       setReminderOpen(false);
@@ -293,6 +367,7 @@ const App: React.FC = () => {
             onSubViewChange={setCalendarSubView}
             selectedDate={selectedDate}
             onDateChange={setSelectedDate}
+            onVisibleMonthChange={updateViewMonth}
             profile={activeProfile}
             onRequireProfile={ensureProfile}
           />
@@ -315,7 +390,7 @@ const App: React.FC = () => {
 
   if (!dbReady) {
     return (
-      <div className="h-screen flex items-center justify-center bg-[#090b10]">
+      <div className="h-screen supports-[height:100dvh]:h-[100dvh] flex items-center justify-center bg-obsidian-canvas">
         <div className="text-center">
           <div className="animate-spin w-8 h-8 border-2 border-amber-400 border-t-transparent rounded-full mx-auto mb-4" />
           <p className="text-slate-400 text-sm">Đang khởi tạo...</p>
@@ -326,17 +401,20 @@ const App: React.FC = () => {
 
   if (!authSession) {
     return (
-      <LoginScreen
-        onAuthenticated={(s) => void handleAuthenticated(s)}
-        initialRegisterPrompt={loginRegisterPrompt}
-      />
+      <ThemeProvider viewMonth={viewMonth}>
+        <LoginScreen
+          onAuthenticated={(s) => void handleAuthenticated(s)}
+          initialRegisterPrompt={loginRegisterPrompt}
+        />
+      </ThemeProvider>
     );
   }
 
   const isAdmin = isAdminRole(authSession.role);
 
   return (
-    <div className="h-screen w-full flex overflow-hidden bg-[#090b10]">
+    <ThemeProvider viewMonth={viewMonth}>
+    <div className="h-screen supports-[height:100dvh]:h-[100dvh] w-full flex overflow-hidden bg-obsidian-canvas">
       <Sidebar
         activeTab={activeTab}
         onTabChange={handleTabChange}
@@ -355,12 +433,23 @@ const App: React.FC = () => {
           onOpenReminder={() => setReminderOpen(true)}
           reminderCount={upcomingSpecialEvents.length + upcomingHolidays.length}
           isAdmin={isAdmin}
+          mobileTab={mobileTab}
         />
 
-        <main className="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden">
+        {/* Vùng làm việc: wrapper không cuộn giữ lớp nền (ảnh tháng + Hero linh vật), chỉ <main> cuộn */}
+        <div className="relative flex-1 min-h-0 overflow-hidden">
+          <WorkspaceBackdrop
+            activeTab={activeTab}
+            calendarSubView={calendarSubView}
+            selectedDate={selectedDate}
+            gender={activeProfile?.gender}
+            isAccountView={mobileAccountOpen}
+          />
+
+        <main className="relative z-10 h-full min-w-0 overflow-y-auto overflow-x-hidden pb-5 md:pb-0">
           {/* Banner thông báo cập nhật phiên bản mới (Auto-Update) */}
           {updateAvailable && updateAvailable.hasUpdate && (
-            <div className="mx-5 mt-3 px-4 py-2.5 bg-[#131722] border border-amber-500/50 rounded-xl text-xs flex flex-wrap items-center justify-between gap-3 shadow-lg animate-fade-in">
+            <div className="mx-3 md:mx-5 mt-3 px-4 py-2.5 bg-obsidian-card border border-amber-500/50 rounded-xl text-xs flex flex-wrap items-center justify-between gap-3 shadow-lg animate-fade-in">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="p-1.5 rounded-lg bg-amber-500/20 text-amber-400 shrink-0">
                   <Sparkles className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
@@ -397,12 +486,31 @@ const App: React.FC = () => {
           )}
 
           {dbError && (
-            <div className="mx-5 mt-3 px-3.5 py-2 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
+            <div className="mx-3 md:mx-5 mt-3 px-3.5 py-2 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
               ⚠ Lỗi cơ sở dữ liệu: {dbError}
             </div>
           )}
-          {renderActiveView()}
+          {mobileAccountOpen ? (
+            <div className="md:hidden">
+              <AccountSettingsContent
+                mode="page"
+                session={authSession}
+                profile={activeProfile}
+                onProfileUpdated={(updatedProfile, updatedSession) => {
+                  setActiveProfile(updatedProfile);
+                  setAuthSession(updatedSession);
+                }}
+                onLogout={() => void handleLogout()}
+                onStartRegisterNewAccount={() => void handleStartRegisterNewAccount()}
+              />
+            </div>
+          ) : (
+            renderActiveView()
+          )}
         </main>
+        </div>
+
+        <MobileBottomNav activeTab={mobileTab} onTabChange={handleMobileTabChange} />
       </div>
 
       {/* Pop-up Chào Ngày Mới */}
@@ -445,6 +553,7 @@ const App: React.FC = () => {
         }}
       />
     </div>
+    </ThemeProvider>
   );
 };
 

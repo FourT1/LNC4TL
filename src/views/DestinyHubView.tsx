@@ -34,7 +34,7 @@ const DestinyHubView: React.FC<DestinyHubViewProps> = ({
       {/* Thanh chế độ xem Tinh Bàn */}
       <div className="w-full max-w-7xl mx-auto px-5 pt-4 flex flex-wrap items-center justify-between gap-3">
         <div
-          className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#0e1118] border border-slate-800"
+          className="inline-flex items-center gap-1 p-1 rounded-xl bg-obsidian-rail border border-slate-800"
           role="tablist"
           aria-label="Chế độ xem Tinh Bàn"
         >
@@ -45,7 +45,7 @@ const DestinyHubView: React.FC<DestinyHubViewProps> = ({
             onClick={() => onSubViewChange('natal')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all focus-ring ${
               subView === 'natal'
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm'
+                ? 'bg-accent/20 text-accent-fg border border-accent/40 shadow-sm'
                 : 'text-slate-400 hover:text-slate-200 border border-transparent'
             }`}
           >

@@ -21,3 +21,5 @@ src-tauri/gen/android/app/build/
 # Graphify knowledge graph & local MCP config (sinh cục bộ)
 graphify-out/
 .agents/plugins/graphify-mcp/
+
+media/

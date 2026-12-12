@@ -16,6 +16,20 @@
     --color-bg-secondary: #0e1118;
     --color-bg-card: #131722;
     --color-border: #334155;
+    /* Kênh RGB "R G B" cho Tailwind rgb(var(--x) / <alpha-value>); ThemeProvider ghi đè theo
+       palette ảnh tháng (src/core/theme/theme_tokens.ts). Mặc định = Obsidian ở trên. */
+    --surface-canvas-rgb: 9 11 16;
+    --surface-rail-rgb: 14 17 24;
+    --surface-card-rgb: 19 23 34;
+    --surface-elevated-rgb: 25 31 46;
+    --accent-rgb: 251 191 36;
+    --accent-fg-rgb: 251 191 36;
+    --on-accent-rgb: 11 13 18;
+    /* Độ rõ ảnh nền tháng & linh vật (mặc định 45%) */
+    --backdrop-opacity: 0.45;
+    /* Độ đặc thẻ: .card 90% (như cũ), .card-glass 86%; tự nâng tới 97% nếu cần đạt WCAG AA */
+    --card-alpha: 0.9;
+    --card-glass-alpha: 0.86;
   }
 
   html,
@@ -57,7 +71,15 @@
 
 @layer components {
   .card {
-    background-color: rgba(19, 23, 34, 0.9);
+    background-color: rgb(var(--surface-card-rgb) / var(--card-alpha, 0.9));
+    border-color: var(--border-hairline);
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
+    @apply border rounded-xl p-5 backdrop-blur-md min-w-0;
+  }
+
+  /* Thẻ bán đặc 84–88% để thấy Hero linh vật phía sau (subtab Chi tiết Nhật Vận) */
+  .card-glass {
+    background-color: rgb(var(--surface-card-rgb) / var(--card-glass-alpha, 0.86));
     border-color: var(--border-hairline);
     box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
     @apply border rounded-xl p-5 backdrop-blur-md min-w-0;
@@ -86,7 +108,7 @@
   /* Viền tiêu điểm bàn phím chuẩn Desktop */
   .focus-ring {
     @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60
-           focus-visible:ring-offset-1 focus-visible:ring-offset-[#090b10];
+           focus-visible:ring-offset-1 focus-visible:ring-offset-obsidian-canvas;
   }
 
   .btn-primary {
@@ -203,5 +225,17 @@
 
   .glow-rose {
     box-shadow: 0 0 0 1px rgba(251, 113, 133, 0.14), 0 8px 24px -10px rgba(251, 113, 133, 0.16);
+  }
+}
+
+@layer utilities {
+  /* Ẩn thanh cuộn ngang cho dải chip / sub-tab trên Mobile (Chrome, Safari, Firefox) */
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
   }
 }

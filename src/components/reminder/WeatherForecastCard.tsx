@@ -52,26 +52,26 @@ function renderWeatherIcon(code: number, isDay: boolean, className = 'w-6 h-6') 
   const { icon } = describeWmoCode(code, isDay);
   switch (icon) {
     case 'sun':
-      return <Sun className={`${className} text-amber-400`} />;
+      return <Sun className={`${className} text-amber-400`} strokeWidth={1.5} />;
     case 'moon':
-      return <Moon className={`${className} text-indigo-300`} />;
+      return <Moon className={`${className} text-indigo-300`} strokeWidth={1.5} />;
     case 'partly-cloudy-day':
-      return <CloudSun className={`${className} text-amber-300`} />;
+      return <CloudSun className={`${className} text-amber-300`} strokeWidth={1.5} />;
     case 'partly-cloudy-night':
-      return <CloudMoon className={`${className} text-sky-300`} />;
+      return <CloudMoon className={`${className} text-sky-300`} strokeWidth={1.5} />;
     case 'fog':
-      return <CloudFog className={`${className} text-slate-300`} />;
+      return <CloudFog className={`${className} text-slate-300`} strokeWidth={1.5} />;
     case 'drizzle':
-      return <CloudDrizzle className={`${className} text-sky-300`} />;
+      return <CloudDrizzle className={`${className} text-sky-300`} strokeWidth={1.5} />;
     case 'rain':
-      return <CloudRain className={`${className} text-sky-400`} />;
+      return <CloudRain className={`${className} text-sky-400`} strokeWidth={1.5} />;
     case 'storm':
-      return <CloudLightning className={`${className} text-rose-400`} />;
+      return <CloudLightning className={`${className} text-rose-400`} strokeWidth={1.5} />;
     case 'snow':
-      return <Snowflake className={`${className} text-cyan-200`} />;
+      return <Snowflake className={`${className} text-cyan-200`} strokeWidth={1.5} />;
     case 'cloud':
     default:
-      return <Cloud className={`${className} text-slate-300`} />;
+      return <Cloud className={`${className} text-slate-300`} strokeWidth={1.5} />;
   }
 }
 
@@ -157,13 +157,13 @@ const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
     : '';
 
   return (
-    <section className="rounded-xl p-4 bg-gradient-to-br from-sky-950/45 via-slate-950/80 to-indigo-950/40 border border-sky-500/35 shadow-lg space-y-3.5 relative">
+    <section className="rounded-xl max-md:rounded-[18px] p-3.5 sm:p-4 bg-gradient-to-br from-sky-950/45 via-slate-950/80 to-indigo-950/40 border border-sky-500/35 shadow-lg space-y-3.5 relative min-w-0">
       {/* Hàng tiêu đề: Tên khối + Chọn vị trí (mặc định chính xác) + Badge khuyến nghị */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/90 pb-3">
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
           <div className="flex items-center gap-2">
-            <span className="w-7 h-7 rounded-lg bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-300">
-              <CloudSun className="w-4 h-4" />
+            <span className="w-7 h-7 rounded-lg bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-300 shrink-0">
+              <CloudSun className="w-4 h-4" strokeWidth={1.5} />
             </span>
             <h3 className="text-xs md:text-sm font-bold uppercase tracking-wider text-sky-300">
               Dự Báo Thời Tiết Hôm Nay
@@ -171,35 +171,35 @@ const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
           </div>
 
           {/* Bộ chọn vị trí chính xác hoặc 63 tỉnh/thành */}
-          <div className="relative" ref={dropdownRef}>
+          <div className="relative max-w-full" ref={dropdownRef}>
             <button
               type="button"
               onClick={() => setDropdownOpen((open) => !open)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-sky-500/35 hover:border-sky-400/60 text-xs font-semibold text-slate-100 transition-colors"
+              className="min-h-[44px] md:min-h-0 max-w-full inline-flex items-center gap-1.5 px-2.5 py-1.5 md:py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-sky-500/35 hover:border-sky-400/60 text-xs font-semibold text-slate-100 transition-colors focus-ring"
               title="Đổi vị trí dự báo thời tiết"
             >
-              <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <span>{location.label}</span>
+              <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" strokeWidth={1.5} />
+              <span className="truncate py-[0.08em]">{location.label}</span>
               {isDefaultSource && (
-                <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 text-[10px] font-bold">
+                <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 text-[11px] md:text-[10px] font-bold shrink-0">
                   Mặc định
                 </span>
               )}
               {isPreciseSource && (
-                <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 text-[10px] font-bold">
+                <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 text-[11px] md:text-[10px] font-bold shrink-0">
                   GPS
                 </span>
               )}
               {isIpSource && (
-                <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/35 text-[10px] font-bold">
+                <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/35 text-[11px] md:text-[10px] font-bold shrink-0">
                   ~ IP
                 </span>
               )}
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" strokeWidth={1.5} />
             </button>
 
             {dropdownOpen && (
-              <div className="absolute left-0 mt-1.5 w-72 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl z-30 overflow-hidden">
+              <div className="absolute left-0 mt-1.5 w-72 max-w-[calc(100vw-2rem)] rounded-xl bg-slate-900 border border-slate-700 shadow-2xl z-30 overflow-hidden">
                 <div className="p-2 border-b border-slate-800 bg-slate-950/70 space-y-1.5">
                   <button
                     type="button"
@@ -207,14 +207,14 @@ const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
                       setDropdownOpen(false);
                       onUsePreciseLocation();
                     }}
-                    className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                    className={`w-full min-h-[44px] md:min-h-0 flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
                       location.mode === 'auto'
                         ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
                         : 'bg-slate-900 text-sky-300 border-sky-500/35 hover:bg-sky-500/10'
                     }`}
                   >
-                    <LocateFixed className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">Tự động (Windows Location)</span>
+                    <LocateFixed className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
+                    <span className="truncate py-[0.08em]">Tự động (Windows Location)</span>
                   </button>
 
                   <button
@@ -223,14 +223,14 @@ const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
                       setDropdownOpen(false);
                       onUseDefaultLocation();
                     }}
-                    className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                    className={`w-full min-h-[44px] md:min-h-0 flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
                       location.mode === 'default_location'
                         ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
                         : 'bg-slate-900 text-amber-200 border-amber-500/35 hover:bg-amber-500/10'
                     }`}
                   >
-                    <Pin className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">Dùng Windows Default Location</span>
+                    <Pin className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
+                    <span className="truncate py-[0.08em]">Dùng Windows Default Location</span>
                   </button>
 
                   {(location.mode === 'default_location' || needsLocationSettings) && (
@@ -240,22 +240,22 @@ const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
                         setDropdownOpen(false);
                         onOpenLocationSettings();
                       }}
-                      className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-900 text-slate-300 border border-slate-700 hover:text-amber-200 hover:border-amber-500/40 transition-colors"
+                      className="w-full min-h-[44px] md:min-h-0 flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-900 text-slate-300 border border-slate-700 hover:text-amber-200 hover:border-amber-500/40 transition-colors"
                     >
-                      <Settings className="w-3.5 h-3.5 shrink-0 text-amber-300" />
-                      <span className="truncate">Đặt / đổi Default location trên Windows</span>
+                      <Settings className="w-3.5 h-3.5 shrink-0 text-amber-300" strokeWidth={1.5} />
+                      <span className="truncate py-[0.08em]">Đặt / đổi Default location trên Windows</span>
                     </button>
                   )}
 
                   <div className="relative">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
                     <input
                       ref={searchInputRef}
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Tìm 63 tỉnh/TP (gõ không dấu: hcm, da lat...)"
-                      className="w-full pl-8 pr-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-400"
+                      className="w-full min-h-[44px] md:min-h-0 pl-8 pr-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-base md:text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-400"
                     />
                   </div>
                 </div>
@@ -286,7 +286,7 @@ const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
                                   setSearchQuery('');
                                   onSelectProvince(province);
                                 }}
-                                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-colors ${
+                                className={`w-full min-h-[44px] md:min-h-0 flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-colors ${
                                   selected
                                     ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40 font-semibold'
                                     : 'text-slate-200 hover:bg-slate-800 border border-transparent'
@@ -325,7 +325,7 @@ const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
       {/* Dải nhắc ngoại tuyến hoặc quyền vị trí */}
       {isOfflineCache && weather ? (
         <div className="px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300 flex items-center gap-2">
-          <WifiOff className="w-3.5 h-3.5 shrink-0" />
+          <WifiOff className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
           <span>
             Ngoại tuyến — đang hiển thị dữ liệu lưu lúc {cachedTimeLabel} (bấm ⟳ trên thanh tiêu đề để thử lại).
           </span>
@@ -333,23 +333,23 @@ const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
       ) : locationNotice ? (
         <div className="px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-xs text-amber-200/90 flex flex-wrap items-center justify-between gap-2">
           <span>{locationNotice}</span>
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2.5 flex-wrap shrink-0">
             {location.mode === 'default_location' ? (
               <>
                 {needsLocationSettings && (
                   <button
                     type="button"
                     onClick={onOpenLocationSettings}
-                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40 font-semibold transition-colors"
+                    className="min-h-[44px] md:min-h-0 inline-flex items-center gap-1 px-2.5 py-1 md:py-0.5 rounded-md bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40 font-semibold transition-colors"
                   >
-                    <Settings className="w-3 h-3" />
+                    <Settings className="w-3 h-3" strokeWidth={1.5} />
                     <span>Mở Default location trên Windows</span>
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={onUseDefaultLocation}
-                  className="text-amber-300 hover:text-amber-200 underline font-semibold shrink-0"
+                  className="min-h-[44px] md:min-h-0 inline-flex items-center text-amber-300 hover:text-amber-200 underline font-semibold shrink-0"
                 >
                   Kiểm tra lại
                 </button>
@@ -360,16 +360,16 @@ const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
                   <button
                     type="button"
                     onClick={onUseDefaultLocation}
-                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40 font-semibold transition-colors"
+                    className="min-h-[44px] md:min-h-0 inline-flex items-center gap-1 px-2.5 py-1 md:py-0.5 rounded-md bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40 font-semibold transition-colors"
                   >
-                    <Pin className="w-3 h-3" />
+                    <Pin className="w-3 h-3" strokeWidth={1.5} />
                     <span>Dùng Default location</span>
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={onUsePreciseLocation}
-                  className="text-amber-300 hover:text-amber-200 underline font-semibold shrink-0"
+                  className="min-h-[44px] md:min-h-0 inline-flex items-center text-amber-300 hover:text-amber-200 underline font-semibold shrink-0"
                 >
                   Định vị lại
                 </button>
@@ -398,22 +398,22 @@ const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
       ) : weather ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           {/* Khối 1: Thời tiết hiện tại */}
-          <div className="lg:col-span-4 rounded-xl p-3.5 bg-slate-900/85 border border-slate-800 flex flex-col justify-between gap-3">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-12 h-12 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center shrink-0">
-                  {renderWeatherIcon(weather.current.weatherCode, weather.current.isDay, 'w-8 h-8')}
+          <div className="lg:col-span-4 rounded-xl p-3.5 bg-slate-900/85 border border-slate-800 flex flex-col justify-between gap-3 min-w-0">
+            <div className="flex items-center justify-between gap-2 sm:gap-3">
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center shrink-0">
+                  {renderWeatherIcon(weather.current.weatherCode, weather.current.isDay, 'w-7 h-7 sm:w-8 sm:h-8')}
                 </div>
                 <div className="min-w-0">
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-3xl font-bold text-white num-tabular">
+                  <div className="flex items-baseline gap-x-2 gap-y-0.5 flex-wrap">
+                    <span className="text-2xl sm:text-3xl font-bold text-white num-tabular">
                       {weather.current.temperature}°C
                     </span>
                     <span className="text-xs text-slate-400 num-tabular">
                       Cảm giác {weather.current.apparentTemperature}°
                     </span>
                   </div>
-                  <p className="text-xs font-medium text-sky-200 mt-0.5 truncate">{currentDesc}</p>
+                  <p className="text-xs font-medium text-sky-200 mt-0.5 truncate py-[0.08em]">{currentDesc}</p>
                 </div>
               </div>
 
@@ -423,29 +423,29 @@ const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800/90 text-xs">
-              <div className="px-2 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800/70">
-                <p className="text-slate-400 flex items-center gap-1">
-                  <Droplets className="w-3 h-3 text-sky-400" />
-                  Độ ẩm
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2 pt-2 border-t border-slate-800/90 text-xs">
+              <div className="px-2 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800/70 min-w-0">
+                <p className="text-slate-400 flex items-center gap-1 truncate py-[0.08em]">
+                  <Droplets className="w-3 h-3 text-sky-400 shrink-0" strokeWidth={1.5} />
+                  <span className="truncate py-[0.08em]">Độ ẩm</span>
                 </p>
                 <p className="font-bold text-slate-100 num-tabular mt-0.5">
                   {weather.current.humidity}%
                 </p>
               </div>
-              <div className="px-2 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800/70">
-                <p className="text-slate-400 flex items-center gap-1">
-                  <Wind className="w-3 h-3 text-teal-300" />
-                  Gió
+              <div className="px-2 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800/70 min-w-0">
+                <p className="text-slate-400 flex items-center gap-1 truncate py-[0.08em]">
+                  <Wind className="w-3 h-3 text-teal-300 shrink-0" strokeWidth={1.5} />
+                  <span className="truncate py-[0.08em]">Gió</span>
                 </p>
-                <p className="font-bold text-slate-100 num-tabular mt-0.5">
+                <p className="font-bold text-slate-100 num-tabular mt-0.5 truncate py-[0.08em]">
                   {weather.current.windSpeed} km/h
                 </p>
               </div>
-              <div className="px-2 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800/70">
-                <p className="text-slate-400 flex items-center gap-1">
-                  <Sun className="w-3 h-3 text-amber-400" />
-                  UV max
+              <div className="px-2 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800/70 min-w-0">
+                <p className="text-slate-400 flex items-center gap-1 truncate py-[0.08em]">
+                  <Sun className="w-3 h-3 text-amber-400 shrink-0" strokeWidth={1.5} />
+                  <span className="truncate py-[0.08em]">UV max</span>
                 </p>
                 <p
                   className={`font-bold num-tabular mt-0.5 ${
@@ -459,9 +459,9 @@ const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
           </div>
 
           {/* Khối 2: 4 buổi trong ngày */}
-          <div className="lg:col-span-4 flex flex-col justify-between">
+          <div className="lg:col-span-4 flex flex-col justify-between min-w-0">
             <p className="text-xs font-semibold text-slate-400 mb-2">Theo khung giờ hôm nay</p>
-            <div className="grid grid-cols-4 gap-2 flex-1">
+            <div className="grid grid-cols-2 min-[360px]:grid-cols-4 gap-1.5 sm:gap-2 flex-1">
               {weather.dayParts.map((part) => (
                 <div
                   key={part.hourLabel}
@@ -488,7 +488,7 @@ const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
           </div>
 
           {/* Khối 3: Xu hướng 3 ngày tới */}
-          <div className="lg:col-span-4 flex flex-col justify-between">
+          <div className="lg:col-span-4 flex flex-col justify-between min-w-0">
             <p className="text-xs font-semibold text-slate-400 mb-2">Xu hướng 3 ngày tới</p>
             <div className="space-y-1.5 flex-1 flex flex-col justify-between">
               {weather.upcomingDays.map((day) => {
@@ -497,13 +497,13 @@ const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
                 return (
                   <div
                     key={day.date}
-                    className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-slate-900/70 border border-slate-800/80 text-xs"
+                    className="flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 py-2 rounded-lg bg-slate-900/70 border border-slate-800/80 text-xs min-w-0"
                   >
-                    <div className="w-24 shrink-0 truncate">
+                    <div className="w-20 sm:w-24 shrink-0 truncate py-[0.08em]">
                       <span className="font-semibold text-slate-200">{day.weekdayLabel}</span>
                       <span className="text-slate-500 ml-1 num-tabular">{day.shortDateLabel}</span>
                     </div>
-                    <div className="flex items-center gap-1.5 w-14 shrink-0">
+                    <div className="flex items-center gap-1 sm:gap-1.5 w-[52px] sm:w-14 shrink-0">
                       {renderWeatherIcon(day.weatherCode, true, 'w-4 h-4 shrink-0')}
                       <span
                         className={`num-tabular ${

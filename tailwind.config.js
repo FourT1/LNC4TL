@@ -4,6 +4,8 @@ export default {
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
   ],
+  // Chế độ Tối/Sáng theo thuộc tính data-theme trên <html> (ThemeProvider gắn); Sáng để dành (CH1)
+  darkMode: ['selector', '[data-theme="dark"]'],
   theme: {
     extend: {
       // Font hỗ trợ dấu tiếng Việt tốt; offline nên ưu tiên font hệ thống
@@ -26,11 +28,18 @@ export default {
           400: '#fbbf24',
           500: '#f59e0b',
         },
+        // 4 tầng bề mặt động theo palette ảnh tháng (mặc định Obsidian #090b10/#0e1118/#131722/#191f2e)
         obsidian: {
-          canvas: '#090b10',
-          rail: '#0e1118',
-          card: '#131722',
-          elevated: '#191f2e',
+          canvas: 'rgb(var(--surface-canvas-rgb) / <alpha-value>)',
+          rail: 'rgb(var(--surface-rail-rgb) / <alpha-value>)',
+          card: 'rgb(var(--surface-card-rgb) / <alpha-value>)',
+          elevated: 'rgb(var(--surface-elevated-rgb) / <alpha-value>)',
+        },
+        // Màu nhấn động: DEFAULT (viền/nền nhấn, ≥ 3:1), fg (chữ nhấn, ≥ 4.5:1), on (chữ trên nút nhấn)
+        accent: {
+          DEFAULT: 'rgb(var(--accent-rgb) / <alpha-value>)',
+          fg: 'rgb(var(--accent-fg-rgb) / <alpha-value>)',
+          on: 'rgb(var(--on-accent-rgb) / <alpha-value>)',
         },
       },
       animation: {

@@ -229,18 +229,21 @@ const JournalModal: React.FC<JournalModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm animate-in fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-6 max-md:items-end max-md:p-0 bg-black/60 backdrop-blur-sm animate-in fade-in"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg max-h-[90vh] flex flex-col bg-slate-900 border border-slate-700 rounded-xl shadow-2xl leading-relaxed"
+        className="w-full max-w-lg max-h-[90vh] max-md:max-w-none max-md:max-h-[92dvh] max-md:rounded-t-[24px] max-md:rounded-b-none max-md:pb-[env(safe-area-inset-bottom)] flex flex-col bg-slate-900 border border-slate-700 rounded-xl shadow-2xl leading-relaxed overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Thanh nắm kéo gợi ý Bottom Sheet trên Mobile */}
+        <div className="md:hidden w-10 h-1 rounded-full bg-slate-700 mx-auto mt-2.5 shrink-0" aria-hidden="true" />
+
         {/* Header */}
-        <div className="flex items-center justify-between flex-shrink-0 px-6 py-4 border-b border-slate-700/50">
+        <div className="flex items-center justify-between flex-shrink-0 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-700/50">
           <div className="min-w-0">
-            <h2 className="text-lg font-bold text-white">{headerTitle}</h2>
-            <p className="text-sm text-slate-400 mt-0.5 num-tabular">
+            <h2 className="text-base sm:text-lg font-bold text-white">{headerTitle}</h2>
+            <p className="text-xs sm:text-sm text-slate-400 mt-0.5 num-tabular">
               📅 {formatDMY(solarDate || date)}
             </p>
           </div>
@@ -248,14 +251,14 @@ const JournalModal: React.FC<JournalModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Đóng"
-            className="p-1 text-slate-400 hover:text-slate-200 transition-colors"
+            className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1 rounded-lg text-slate-400 hover:text-slate-200 transition-colors focus-ring inline-flex items-center justify-center shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" strokeWidth={1.5} />
           </button>
         </div>
 
         {/* Body */}
-        <div className="px-6 py-5 space-y-5 overflow-y-auto min-h-0 flex-1">
+        <div className="px-4 sm:px-6 py-4 sm:py-5 space-y-4 sm:space-y-5 overflow-y-auto min-h-0 flex-1">
           {error && (
             <p className="text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded px-3 py-1.5">
               {error}
@@ -270,7 +273,7 @@ const JournalModal: React.FC<JournalModalProps> = ({
             <div className="relative flex items-center">
               <input
                 type="text"
-                className="input-field pr-10 font-medium tracking-wide num-tabular"
+                className="input-field min-h-[44px] pr-11 text-base md:text-sm font-medium tracking-wide num-tabular"
                 placeholder="dd/mm/yyyy"
                 value={dmyInput}
                 onChange={handleDmyChange}
@@ -280,11 +283,11 @@ const JournalModal: React.FC<JournalModalProps> = ({
               <button
                 type="button"
                 onClick={() => hiddenPickerRef.current?.showPicker()}
-                className="absolute right-2 p-1.5 rounded text-slate-400 hover:text-amber-400 hover:bg-slate-700/50 transition-colors"
+                className="absolute right-1 md:right-2 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded text-slate-400 hover:text-amber-400 hover:bg-slate-700/50 transition-colors inline-flex items-center justify-center"
                 title="Mở lịch chọn ngày"
                 tabIndex={-1}
               >
-                <Calendar className="w-4 h-4" />
+                <Calendar className="w-4 h-4" strokeWidth={1.5} />
               </button>
               <input
                 ref={hiddenPickerRef}
@@ -305,7 +308,7 @@ const JournalModal: React.FC<JournalModalProps> = ({
               <div>
                 <label className="block text-sm text-slate-400 mb-1.5">Nội dung</label>
                 <textarea
-                  className="input-field"
+                  className="input-field text-base md:text-sm"
                   rows={4}
                   placeholder="Ghi chép về ngày hôm nay..."
                   value={content}
@@ -323,7 +326,7 @@ const JournalModal: React.FC<JournalModalProps> = ({
                       onClick={() => setMood(m === mood ? '' : m)}
                       aria-label={`Tâm trạng ${m}`}
                       aria-pressed={mood === m}
-                      className={`text-xl p-1 rounded-lg transition-all duration-150 ${
+                      className={`min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 inline-flex items-center justify-center text-xl p-1.5 md:p-1 rounded-lg transition-all duration-150 ${
                         mood === m
                           ? 'bg-amber-500/20 ring-1 ring-amber-500/40 scale-110'
                           : 'hover:bg-slate-800 opacity-60 hover:opacity-100'
@@ -340,7 +343,7 @@ const JournalModal: React.FC<JournalModalProps> = ({
                   Thẻ (phân cách bằng dấu phẩy)
                 </label>
                 <input
-                  className="input-field"
+                  className="input-field min-h-[44px] text-base md:text-sm"
                   type="text"
                   placeholder="sức khỏe, công việc, nghiệm lý..."
                   value={tags}
@@ -353,7 +356,7 @@ const JournalModal: React.FC<JournalModalProps> = ({
               <div>
                 <label className="block text-sm text-slate-400 mb-1.5">Tiêu đề</label>
                 <input
-                  className="input-field"
+                  className="input-field min-h-[44px] text-base md:text-sm"
                   type="text"
                   placeholder="Tên sự kiện..."
                   value={title}
@@ -364,7 +367,7 @@ const JournalModal: React.FC<JournalModalProps> = ({
               <div>
                 <label className="block text-sm text-slate-400 mb-1.5">Mô tả</label>
                 <textarea
-                  className="input-field"
+                  className="input-field text-base md:text-sm"
                   rows={3}
                   placeholder="Chi tiết về sự kiện..."
                   value={description}
@@ -380,7 +383,7 @@ const JournalModal: React.FC<JournalModalProps> = ({
                       key={value}
                       type="button"
                       onClick={() => setEventType(value)}
-                      className={`px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-all duration-150 ${
+                      className={`min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-all duration-150 inline-flex items-center justify-center ${
                         eventType === value
                           ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40'
                           : 'bg-slate-800 text-slate-400 border border-slate-700/50 hover:text-slate-200'
@@ -392,7 +395,7 @@ const JournalModal: React.FC<JournalModalProps> = ({
                 </div>
               </div>
 
-              <label className="flex items-center gap-2 cursor-pointer">
+              <label className="min-h-[44px] md:min-h-0 flex items-center gap-2.5 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={isRecurring}
@@ -406,15 +409,20 @@ const JournalModal: React.FC<JournalModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex justify-end gap-2 flex-shrink-0 px-6 py-4 border-t border-slate-700/50">
-          <button type="button" onClick={onClose} disabled={saving} className="btn-secondary">
+        <div className="flex justify-end gap-2 flex-shrink-0 px-4 sm:px-6 py-3.5 sm:py-4 border-t border-slate-700/50">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            className="btn-secondary min-h-[44px] max-md:flex-1 inline-flex items-center justify-center"
+          >
             Hủy
           </button>
           <button
             type="button"
             onClick={() => void handleSave()}
             disabled={saving}
-            className="btn-primary disabled:opacity-50"
+            className="btn-primary min-h-[44px] max-md:flex-1 inline-flex items-center justify-center disabled:opacity-50"
           >
             {saving ? 'Đang lưu...' : isEditing ? 'Cập nhật' : 'Lưu'}
           </button>

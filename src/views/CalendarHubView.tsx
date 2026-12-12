@@ -11,6 +11,8 @@ export interface CalendarHubViewProps {
   onSubViewChange: (sub: CalendarSubView) => void;
   selectedDate: Date;
   onDateChange: (date: Date) => void;
+  /** Báo tháng đang hiển thị trên lưới Lịch Tháng (đổi ảnh nền & palette theo tháng). */
+  onVisibleMonthChange?: (year: number, month0: number) => void;
   profile: PersonProfile | null;
   onRequireProfile: (
     featureName: string,
@@ -28,6 +30,7 @@ const CalendarHubView: React.FC<CalendarHubViewProps> = ({
   onSubViewChange,
   selectedDate,
   onDateChange,
+  onVisibleMonthChange,
   profile,
   onRequireProfile,
 }) => {
@@ -51,6 +54,7 @@ const CalendarHubView: React.FC<CalendarHubViewProps> = ({
         selectedDate={selectedDate}
         onDateSelect={onDateChange}
         onOpenDailyDetail={handleOpenDailyForDate}
+        onVisibleMonthChange={onVisibleMonthChange}
         profile={profile}
         onRequireProfile={onRequireProfile}
       />
@@ -59,13 +63,13 @@ const CalendarHubView: React.FC<CalendarHubViewProps> = ({
 
   return (
     <div className="w-full min-w-0">
-      <div className="w-full max-w-7xl mx-auto px-5 pt-4 flex items-center justify-end">
+      <div className="w-full max-w-7xl mx-auto px-3 md:px-5 pt-3 md:pt-4 flex items-center justify-start md:justify-end">
         <button
           type="button"
           onClick={() => onSubViewChange('month')}
-          className="px-3 py-1.5 rounded-lg bg-[#131722] hover:bg-[#191f2e] border border-slate-700/70 text-slate-200 hover:text-amber-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors focus-ring"
+          className="min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-xl md:rounded-lg bg-obsidian-card/90 md:bg-obsidian-card hover:bg-obsidian-elevated border border-slate-700/70 text-slate-200 hover:text-accent-fg text-xs font-semibold inline-flex items-center gap-1.5 backdrop-blur-md transition-colors focus-ring"
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
+          <ArrowLeft className="w-4 h-4 md:w-3.5 md:h-3.5 shrink-0" strokeWidth={1.5} />
           <span>Quay lại Lịch Tháng</span>
         </button>
       </div>

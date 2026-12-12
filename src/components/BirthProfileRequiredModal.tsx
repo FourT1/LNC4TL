@@ -115,10 +115,14 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       busy={busy}
+      mobileVariant="sheet"
       maxWidthClass="max-w-md"
-      panelClassName="rounded-2xl bg-[#191f2e] border border-amber-500/40 shadow-2xl overflow-hidden animate-palette-in"
+      backdropClassName="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 max-md:items-end max-md:p-0"
+      panelClassName="rounded-2xl max-md:rounded-t-[24px] max-md:rounded-b-none max-md:max-w-none max-md:max-h-[92dvh] max-md:pb-[env(safe-area-inset-bottom)] bg-obsidian-elevated border border-amber-500/40 shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-palette-in"
     >
-      <div className="px-5 py-4 bg-[#131722] border-b border-slate-800 flex items-center justify-between gap-3">
+      <div className="md:hidden w-10 h-1 rounded-full bg-slate-700 mx-auto mt-2.5 shrink-0" aria-hidden="true" />
+
+      <div className="px-4 sm:px-5 py-3.5 sm:py-4 bg-obsidian-card border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-300 shrink-0">
             <Sparkles className="w-5 h-5" strokeWidth={1.5} aria-hidden="true" />
@@ -138,14 +142,14 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
           type="button"
           disabled={busy}
           onClick={onClose}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors focus-ring"
+          className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors focus-ring inline-flex items-center justify-center shrink-0"
           aria-label="Đóng"
         >
           <X className="w-4 h-4" strokeWidth={1.5} />
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="p-5 space-y-4">
+      <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4 overflow-y-auto min-h-0 flex-1">
         {onlyMissingBirthTime ? (
           <div className="px-3.5 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs leading-relaxed flex items-start gap-2">
             <Clock
@@ -159,7 +163,7 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
             </span>
           </div>
         ) : (
-          <p className="text-xs text-slate-300 leading-relaxed bg-[#131722] border border-slate-800 rounded-xl px-3.5 py-2.5">
+          <p className="text-xs text-slate-300 leading-relaxed bg-obsidian-card border border-slate-800 rounded-xl px-3.5 py-2.5">
             {requirementLevel === 'full_chart' ? (
               <>
                 Tính năng <strong className="text-amber-300">{featureName}</strong> cần đầy đủ Ngày sinh Dương lịch, Giờ sinh Âm lịch và Giới tính để an sao Tử Vi chính xác.
@@ -188,7 +192,7 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Tên trên Lá Số & Lịch"
-              className="input-field text-sm"
+              className="input-field min-h-[44px] text-base md:text-sm"
               required
             />
           </div>
@@ -198,7 +202,7 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
             <AvatarPicker
               value={avatar}
               onChange={setAvatar}
-              className="input-field text-base w-16 text-center px-1 py-2"
+              className="input-field min-h-[44px] text-base w-16 text-center px-1 py-2"
               title="Chọn biểu tượng đại diện"
             />
           </div>
@@ -233,16 +237,16 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
             type="button"
             disabled={busy}
             onClick={onClose}
-            className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors focus-ring"
+            className="min-h-[44px] md:min-h-0 max-md:flex-1 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors focus-ring inline-flex items-center justify-center"
           >
             Để sau
           </button>
           <button
             type="submit"
             disabled={busy}
-            className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 transition-all disabled:opacity-50 focus-ring"
+            className="min-h-[44px] md:min-h-0 max-md:flex-1 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 focus-ring"
           >
-            <CheckCircle2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+            <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
             <span>{busy ? 'Đang lưu...' : 'Lưu & Mở Tính Năng'}</span>
           </button>
         </div>

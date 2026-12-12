@@ -14,6 +14,7 @@ import type {
 } from '../core/types';
 import { CURRENT_APP_VERSION } from '../core/version';
 import { checkForAppUpdate, openUpdateDownload, type UpdateCheckResult } from '../core/updater';
+import BrandEmblem from './shared/BrandEmblem';
 
 export interface SidebarProps {
   activeTab: TabId;
@@ -81,31 +82,35 @@ const Sidebar: React.FC<SidebarProps> = ({
     <aside
       className={`${
         collapsed ? 'w-[68px]' : 'w-[232px]'
-      } flex-shrink-0 h-full bg-[#0e1118] border-r border-slate-800/80 flex flex-col transition-[width] duration-200 select-none`}
+      } flex-shrink-0 h-full bg-obsidian-rail/[0.96] border-r border-slate-800/80 hidden md:flex flex-col transition-[width] duration-200 select-none`}
     >
-      {/* Đầu Sidebar: Thương hiệu + Nút thu gọn/mở rộng (Ctrl+B) */}
+      {/* Đầu Sidebar: Biểu tượng gốc + Thương hiệu + Nút thu gọn/mở rộng (Ctrl+B) */}
       <div
-        className={`h-[52px] px-3 border-b border-slate-800/80 flex items-center ${
-          collapsed ? 'justify-center' : 'justify-between'
-        } gap-2 shrink-0`}
+        className={`h-[52px] ${
+          collapsed ? 'px-1.5 justify-between gap-1' : 'px-3 justify-between gap-2'
+        } border-b border-slate-800/80 flex items-center shrink-0`}
       >
-        {!collapsed && (
-          <div className="min-w-0 pl-1">
-            <h1 className="text-sm font-bold text-amber-400 tracking-wide truncate leading-normal py-[0.08em] flex items-center gap-1.5">
-              <span className="text-amber-500/80 text-xs">✦</span>
-              <span>Lưu Nhật Các</span>
-            </h1>
-            <p className="text-[10px] text-slate-400 truncate leading-normal py-[0.08em]">
-              Không gian cá nhân
-            </p>
-          </div>
-        )}
+        <div className="flex items-center gap-2 min-w-0">
+          <BrandEmblem size={28} className="shrink-0" />
+          {!collapsed && (
+            <div className="min-w-0">
+              <h1 className="text-sm font-bold text-amber-400 tracking-wide truncate leading-normal py-[0.08em]">
+                Lưu Nhật Các
+              </h1>
+              <p className="text-[10px] text-slate-400 truncate leading-normal py-[0.08em]">
+                Không gian cá nhân
+              </p>
+            </div>
+          )}
+        </div>
         <button
           type="button"
           onClick={onToggleCollapse}
           title={collapsed ? 'Mở rộng thanh bên (Ctrl+B)' : 'Thu gọn thanh bên (Ctrl+B)'}
           aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-slate-800/70 transition-colors focus-ring shrink-0"
+          className={`${
+            collapsed ? 'p-1' : 'p-1.5'
+          } rounded-lg text-slate-400 hover:text-amber-300 hover:bg-slate-800/70 transition-colors focus-ring shrink-0`}
         >
           {collapsed ? (
             <PanelLeftOpen className="w-4 h-4" strokeWidth={1.5} />
@@ -136,13 +141,13 @@ const Sidebar: React.FC<SidebarProps> = ({
                     collapsed ? 'justify-center px-2' : 'justify-between px-2.5'
                   } py-2 rounded-lg text-sm font-medium transition-all duration-150 focus-ring ${
                     isActive
-                      ? 'bg-amber-500/15 text-amber-300 border-l-2 border-amber-400 shadow-[inset_0_1px_0_0_rgba(251,191,36,0.12)]'
-                      : 'text-slate-400 hover:text-slate-100 hover:bg-[#191f2e]/70 border-l-2 border-transparent'
+                      ? 'bg-accent/15 text-accent-fg border-l-2 border-accent shadow-[inset_0_1px_0_0_rgb(var(--accent-rgb)/0.12)]'
+                      : 'text-slate-400 hover:text-slate-100 hover:bg-obsidian-elevated/70 border-l-2 border-transparent'
                   }`}
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
                     <Icon
-                      className={`w-4 h-4 flex-shrink-0 ${isActive ? 'text-amber-400' : ''}`}
+                      className={`w-4 h-4 flex-shrink-0 ${isActive ? 'text-accent-fg' : ''}`}
                       strokeWidth={1.5}
                     />
                     {!collapsed && (
@@ -152,7 +157,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                   {!collapsed && (
                     <span
                       className={`text-[10px] font-mono num-tabular ${
-                        isActive ? 'text-amber-400/80' : 'text-slate-500'
+                        isActive ? 'text-accent-fg/80' : 'text-slate-500'
                       }`}
                     >
                       {shortcut}
@@ -173,7 +178,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           title={accountButtonTitle}
           className={`w-full ${
             collapsed ? 'p-2 justify-center' : 'px-2.5 py-2 justify-between'
-          } rounded-xl bg-[#131722] hover:bg-[#191f2e] border border-slate-700/60 hover:border-amber-500/40 flex items-center gap-2 text-left transition-all focus-ring`}
+          } rounded-xl bg-obsidian-card hover:bg-obsidian-elevated border border-slate-700/60 hover:border-amber-500/40 flex items-center gap-2 text-left transition-all focus-ring`}
         >
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-base shrink-0">{displayAvatar}</span>

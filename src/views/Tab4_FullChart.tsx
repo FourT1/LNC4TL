@@ -13,9 +13,11 @@ import { formatIsoDate } from '../core/date_utils';
 import { getNatalAiReadingFromDb } from '../data/db';
 import type { NatalAiReadingPayload } from '../data/natal_ai_readings';
 import { getProfileFingerprint } from '../data/profile_store';
-import PalaceCard from '../components/PalaceCard';
+import PalaceCard, { isMenhCung } from '../components/PalaceCard';
+import MobilePalaceDetailCard from '../components/chart/MobilePalaceDetailCard';
 import MasterTuViChatModal from '../components/MasterTuViChatModal';
 import { useMasterChatLauncher } from '../components/chat/useMasterChatLauncher';
+import { useIsMobileViewport } from '../components/theme/useThemeAssets';
 import rules from '../data/rules_dictionary.json';
 
 export interface Tab4Props {
@@ -70,9 +72,13 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
   embedded = false,
 }) => {
   const canRenderFullChart = hasFullNatalProfile(profile);
+  const isMobile = useIsMobileViewport();
   const [overlayMode, setOverlayMode] = useState<OverlayMode>('natal');
   const [overlayDate, setOverlayDate] = useState<Date>(selectedDate);
+  /** Index cung mở popup trên Desktop (null = đóng, không tự bật che màn hình) */
   const [selectedPalaceIdx, setSelectedPalaceIdx] = useState<number | null>(null);
+  /** Index cung hiển thị ở Thẻ Chi Tiết bên dưới lưới 4×4 trên Mobile (M-CH5: mặc định cung Mệnh) */
+  const [mobileSelectedIdx, setMobileSelectedIdx] = useState<number>(0);
   /** Chốt bảo vệ kép trước khi mở Hỏi Đại Sư Tử Vi AI */
   const { chatOpen, setChatOpen, openMasterChat: handleOpenMasterChat } =
     useMasterChatLauncher(onRequireProfile, canRenderFullChart);
@@ -124,6 +130,18 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
     }
   }, [profile, canRenderFullChart]);
 
+  // Tìm index cung Mệnh làm cung mặc định cho thẻ chi tiết trên Mobile (M-CH5)
+  const defaultMenhIdx = useMemo<number>(() => {
+    if (!chart || chart.palaces.length === 0) return 0;
+    const idx = chart.palaces.findIndex((p) => isMenhCung(p.name));
+    return idx >= 0 ? idx : 0;
+  }, [chart]);
+
+  useEffect(() => {
+    setMobileSelectedIdx(defaultMenhIdx);
+    setSelectedPalaceIdx(null);
+  }, [profileFp, defaultMenhIdx]);
+
   // Tính sao Lưu Nhật của ngày đang chọn
   const fullDailyHoroscope = useMemo<DailyHoroscope | null>(() => {
     if (!canRenderFullChart) return null;
@@ -153,14 +171,14 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
     return map;
   }, [horoscope, overlayMode]);
 
+  const containerPadding = embedded
+    ? 'px-3 py-3 md:px-5 md:pb-5 md:pt-3'
+    : 'px-3 py-3 md:p-5';
+
   if (!canRenderFullChart) {
     return (
-      <div
-        className={`w-full max-w-7xl mx-auto ${
-          embedded ? 'px-5 pb-5 pt-3' : 'p-5'
-        } min-w-0 animate-fade-in`}
-      >
-        <div className="card text-center py-12 space-y-3 border-amber-500/30">
+      <div className={`w-full max-w-7xl mx-auto ${containerPadding} min-w-0 animate-fade-in`}>
+        <div className="card max-md:rounded-[18px] text-center py-10 md:py-12 space-y-3 border-amber-500/30">
           <p className="text-base font-semibold text-white">
             Cần đầy đủ Ngày sinh &amp; Giờ sinh Âm lịch để lập Tinh Bàn 12 Cung
           </p>
@@ -172,9 +190,9 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
             <button
               type="button"
               onClick={() => onRequireProfile('Tinh Bàn 12 Cung', 'full_chart', () => {})}
-              className="btn-primary inline-flex items-center gap-1.5 mx-auto"
+              className="btn-primary min-h-[44px] inline-flex items-center justify-center gap-1.5 mx-auto focus-ring"
             >
-              <Sparkles className="w-4 h-4" />
+              <Sparkles className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
               <span>Hoàn thiện hồ sơ lá số</span>
             </button>
           )}
@@ -185,17 +203,22 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
 
   if (error || !chart || chart.palaces.length === 0) {
     return (
-      <div
-        className={`w-full max-w-7xl mx-auto ${
-          embedded ? 'px-5 pb-5 pt-3' : 'p-5'
-        } min-w-0 animate-fade-in`}
-      >
-        <div className="card text-center py-8">
-          <p className="text-red-400 text-sm">❌ {error || 'Không thể tải lá số Tử Vi'}</p>
+      <div className={`w-full max-w-7xl mx-auto ${containerPadding} min-w-0 animate-fade-in`}>
+        <div className="card max-md:rounded-[18px] text-center py-8">
+          <p className="text-red-400 text-sm">{error || 'Không thể tải lá số Tử Vi'}</p>
         </div>
       </div>
     );
   }
+
+  const handlePalaceClick = (idx: number) => {
+    setMobileSelectedIdx(idx);
+    if (!isMobile) {
+      setSelectedPalaceIdx((prev) => (prev === idx ? null : idx));
+    }
+  };
+
+  const activeIdx = isMobile ? mobileSelectedIdx : selectedPalaceIdx;
 
   const renderGrid = () => {
     const grid: (React.ReactNode | null)[][] = [
@@ -213,20 +236,35 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
         <PalaceCard
           key={idx}
           palace={palace}
-          isActive={selectedPalaceIdx === idx}
-          onClick={() => setSelectedPalaceIdx(selectedPalaceIdx === idx ? null : idx)}
+          isActive={activeIdx === idx}
+          onClick={() => handlePalaceClick(idx)}
           overlay={overlay}
         />
       );
     });
 
     const centerContent = (
-      <div className="col-span-2 row-span-2 min-w-0 min-h-0 overflow-hidden bg-[#0e1118]/70 border border-slate-700/40 rounded-xl p-5 flex flex-col items-center justify-center text-center leading-relaxed shadow-[inset_0_1px_0_0_rgba(255,255,255,0.03)]">
-        <div className="text-3xl mb-1.5">{profile.avatar}</div>
-        <h3 className="text-xl font-bold text-amber-400">{profile.name}</h3>
-        <p className="text-sm text-slate-400 mt-1 num-tabular">Sinh: {chart.solarDate}</p>
-        <p className="text-sm text-slate-400">Âm: {chart.lunarDate}</p>
-        <div className="mt-3 space-y-1 text-center">
+      <div className="col-span-2 row-span-2 min-w-0 min-h-0 overflow-hidden bg-obsidian-rail/90 md:bg-[#0e1118]/70 border border-accent/45 md:border-slate-700/40 rounded-xl p-2 md:p-5 flex flex-col items-center justify-center text-center leading-snug md:leading-relaxed shadow-[inset_0_1px_0_0_rgba(255,255,255,0.03)]">
+        <div className="hidden md:block text-3xl mb-1.5">{profile.avatar}</div>
+        <h3 className="text-xs md:text-xl font-bold text-amber-400 truncate py-[0.08em] max-w-full">
+          {profile.name}
+        </h3>
+        <p className="text-[11px] md:text-sm text-slate-300 md:text-slate-400 mt-0.5 md:mt-1 num-tabular truncate py-[0.08em] max-w-full">
+          <span className="hidden md:inline">Sinh: </span>
+          {chart.solarDate}
+        </p>
+        <p className="hidden md:block text-sm text-slate-400">Âm: {chart.lunarDate}</p>
+
+        {/* Tóm tắt Mệnh / Thân / Cục gọn cho Mobile 320px–390px, đầy đủ trên Desktop */}
+        <div className="md:hidden mt-1 space-y-0.5 text-center max-w-full">
+          <p className="text-[11px] truncate py-[0.08em]">
+            <span className="text-slate-400">Mệnh:</span>{' '}
+            <span className="text-amber-300 font-medium">{chart.soul}</span>
+          </p>
+          <p className="text-[11px] text-sky-300 truncate py-[0.08em]">{chart.fiveElement}</p>
+        </div>
+
+        <div className="hidden md:block mt-3 space-y-1 text-center">
           <p className="text-sm">
             <span className="text-slate-400">Mệnh:</span>{' '}
             <span className="text-amber-400 font-medium">{chart.soul}</span>
@@ -240,26 +278,30 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
             <span className="text-sky-400">{chart.fiveElement}</span>
           </p>
         </div>
+
         {overlayMode === 'daily' && horoscope && (
-          <div className="mt-2.5 pt-2 border-t border-slate-700/40 text-center">
-            <p className="text-xs text-sky-400 num-tabular">
-              Lưu Nhật: {formatIsoDate(overlayDate)}
+          <div className="mt-1 md:mt-2.5 pt-1 md:pt-2 border-t border-slate-700/40 text-center max-w-full">
+            <p className="text-[11px] md:text-xs text-sky-400 num-tabular truncate py-[0.08em]">
+              <span className="hidden md:inline">Lưu Nhật: </span>
+              {formatIsoDate(overlayDate)}
             </p>
           </div>
         )}
+
         <button
           type="button"
           onClick={handleOpenMasterChat}
-          className="mt-3 px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold transition-all flex items-center gap-1.5 focus-ring"
+          className="mt-1.5 md:mt-3 min-h-[36px] md:min-h-0 px-2.5 md:px-3 py-1 md:py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-[11px] md:text-xs font-semibold transition-all inline-flex items-center justify-center gap-1 md:gap-1.5 max-w-full focus-ring"
         >
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>Hỏi Đại Sư Tử Vi AI</span>
+          <Sparkles className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+          <span className="md:hidden truncate py-[0.08em]">Hỏi Đại Sư AI</span>
+          <span className="hidden md:inline">Hỏi Đại Sư Tử Vi AI</span>
         </button>
       </div>
     );
 
     return (
-      <div className="grid grid-cols-[repeat(4,minmax(0,1fr))] auto-rows-[minmax(160px,auto)] gap-2 w-full min-w-0">
+      <div className="grid grid-cols-[repeat(4,minmax(0,1fr))] gap-1 md:gap-2 auto-rows-[minmax(88px,auto)] md:auto-rows-[minmax(160px,auto)] w-full min-w-0">
         {grid[0].map((cell, col) => (
           <div key={`0-${col}`} className="min-w-0 h-full">
             {cell}
@@ -292,7 +334,7 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
 
     return (
       <div
-        className="fixed inset-0 z-40 flex items-center justify-center p-6 bg-black/50 backdrop-blur-sm"
+        className="hidden md:flex fixed inset-0 z-40 items-center justify-center p-6 bg-black/50 backdrop-blur-sm"
         onClick={() => setSelectedPalaceIdx(null)}
       >
         <div
@@ -309,10 +351,10 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
             <button
               type="button"
               onClick={() => setSelectedPalaceIdx(null)}
-              className="p-1 text-slate-400 hover:text-slate-200"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 focus-ring"
               aria-label="Đóng"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4" strokeWidth={1.5} />
             </button>
           </div>
 
@@ -406,24 +448,24 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
     );
   };
 
+  const mobileSelectedPalace = chart.palaces[mobileSelectedIdx] ?? chart.palaces[0];
+
   return (
     <div
-      className={`w-full max-w-7xl mx-auto ${
-        embedded ? 'px-5 pb-5 pt-3' : 'p-5'
-      } space-y-5 min-w-0 animate-fade-in`}
+      className={`w-full max-w-7xl mx-auto ${containerPadding} space-y-3.5 md:space-y-5 min-w-0 animate-fade-in`}
     >
       {/* Thanh chế độ Tiên Thiên / Lưu Nhật */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
+      <div className="flex items-center justify-between flex-wrap gap-2.5 md:gap-3">
         <p className="text-xs text-slate-400">
-          Bấm vào bất kỳ cung nào trên Tinh Bàn 12 cung để xem chi tiết chính tinh, phụ tinh &amp;
-          Tứ Hóa.
+          Chạm vào cung bất kỳ trên Tinh Bàn 12 cung để xem chi tiết chính tinh, phụ tinh &amp; Tứ
+          Hóa.
         </p>
-        <div className="flex items-center gap-2">
-          <div className="flex gap-1 p-1 rounded-lg bg-[#0e1118] border border-slate-800">
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex gap-1 p-1 rounded-lg bg-obsidian-rail border border-slate-800">
             <button
               type="button"
               onClick={() => setOverlayMode('natal')}
-              className={`px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-all focus-ring ${
+              className={`min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-1.5 md:py-1 rounded-md text-xs font-medium whitespace-nowrap transition-all focus-ring ${
                 overlayMode === 'natal'
                   ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
                   : 'text-slate-400 hover:text-slate-200 border border-transparent'
@@ -434,7 +476,7 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
             <button
               type="button"
               onClick={() => setOverlayMode('daily')}
-              className={`px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-all focus-ring ${
+              className={`min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-1.5 md:py-1 rounded-md text-xs font-medium whitespace-nowrap transition-all focus-ring ${
                 overlayMode === 'daily'
                   ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
                   : 'text-slate-400 hover:text-slate-200 border border-transparent'
@@ -453,22 +495,24 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
                   setOverlayDate(new Date(`${e.target.value}T00:00:00`));
                 }
               }}
-              className="input-field w-auto text-xs py-1.5 px-2.5 num-tabular"
+              className="input-field w-auto min-h-[44px] md:min-h-0 text-base md:text-xs py-1.5 px-2.5 num-tabular"
             />
           )}
         </div>
       </div>
 
       {/* Lá số cá nhân duy nhất */}
-      <div className="space-y-4 min-w-0">
-        <div className="card py-3 px-4 border-amber-500/30">
-          <div className="flex items-center justify-between flex-wrap gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="text-lg">{profile.avatar}</span>
-              <span className="text-base font-bold text-amber-400">
+      <div className="space-y-3.5 md:space-y-4 min-w-0">
+        <div className="card max-md:rounded-[18px] py-3 px-3.5 md:px-4 border-amber-500/30">
+          <div className="flex items-center justify-between flex-wrap gap-2.5 md:gap-3">
+            <div className="flex items-center gap-2.5 md:gap-3 min-w-0">
+              <span className="text-lg shrink-0">{profile.avatar}</span>
+              <span className="text-sm md:text-base font-bold text-amber-400 truncate py-[0.08em]">
                 Lá số của {profile.name}
               </span>
-              <span className="text-sm text-slate-400 num-tabular">{chart.solarDate}</span>
+              <span className="text-xs md:text-sm text-slate-400 num-tabular shrink-0">
+                {chart.solarDate}
+              </span>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               <span className="badge-gold">{chart.soul}</span>
@@ -476,26 +520,45 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
               <button
                 type="button"
                 onClick={handleOpenMasterChat}
-                className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors focus-ring"
+                className="min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors focus-ring"
               >
-                <Sparkles className="w-3.5 h-3.5" />
+                <Sparkles className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
                 <span>Hỏi Đại Sư Tử Vi AI</span>
               </button>
             </div>
           </div>
         </div>
 
-        {/* Lưới Tinh Bàn 12 Cung */}
+        {/* Lưới Tinh Bàn 12 Cung vuông 4×4 + Thiên Bàn 2×2 */}
         {renderGrid()}
+
+        {/* Thẻ Chi Tiết Cung Đang Chọn ngay dưới lưới 4×4 trên Mobile (Màn 4B, M-CH5) */}
+        {mobileSelectedPalace && (
+          <MobilePalaceDetailCard
+            palace={mobileSelectedPalace}
+            profileName={profile.name}
+            overlay={overlayData?.get(mobileSelectedIdx)}
+            overlayDateLabel={
+              overlayMode === 'daily' ? formatIsoDate(overlayDate) : undefined
+            }
+            getStarDesc={getStarDesc}
+          />
+        )}
 
         {/* Luận giải Lá số Tiên Thiên & Vận hạn tháng từ CSDL cá nhân */}
         {natalReading && natalReading.sections.length > 0 && (
-          <div className="card border-amber-500/25 space-y-3">
+          <div className="card max-md:rounded-[18px] border-amber-500/25 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-amber-400 shrink-0" />
-                  <h3 className="text-base font-bold text-amber-300">{natalReading.title}</h3>
+                  <BookOpen
+                    className="w-4 h-4 text-amber-400 shrink-0"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
+                  <h3 className="text-sm md:text-base font-bold text-amber-300">
+                    {natalReading.title}
+                  </h3>
                 </div>
                 {natalReading.subtitle && (
                   <p className="text-xs text-slate-400 mt-0.5">{natalReading.subtitle}</p>
@@ -506,16 +569,16 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
                 <button
                   type="button"
                   onClick={() => setReadingExpanded((v) => !v)}
-                  className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-medium inline-flex items-center gap-1 transition-colors"
+                  className="min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 md:py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-medium inline-flex items-center gap-1 transition-colors focus-ring"
                 >
                   {readingExpanded ? (
                     <>
-                      <ChevronUp className="w-3.5 h-3.5" />
+                      <ChevronUp className="w-4 h-4 md:w-3.5 md:h-3.5" strokeWidth={1.5} />
                       <span>Thu gọn</span>
                     </>
                   ) : (
                     <>
-                      <ChevronDown className="w-3.5 h-3.5" />
+                      <ChevronDown className="w-4 h-4 md:w-3.5 md:h-3.5" strokeWidth={1.5} />
                       <span>Mở rộng</span>
                     </>
                   )}
@@ -528,7 +591,7 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
                 {natalReading.sections.map((sec, sIdx) => (
                   <div
                     key={sIdx}
-                    className="rounded-xl bg-[#0e1118]/80 border border-slate-800 p-4 space-y-2"
+                    className="rounded-xl bg-obsidian-rail/80 border border-slate-800 p-3.5 md:p-4 space-y-2"
                   >
                     <h4 className="text-sm font-bold text-amber-300">{sec.heading}</h4>
                     <div className="space-y-1.5">
@@ -546,7 +609,7 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
         )}
       </div>
 
-      {/* Chi tiết 1 cung khi bấm */}
+      {/* Chi tiết 1 cung dạng Popup Modal trên Desktop */}
       {selectedPalaceIdx !== null && renderPalaceDetail()}
 
       {/* Hỏi Đại Sư Tử Vi AI Modal */}
