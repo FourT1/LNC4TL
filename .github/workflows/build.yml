@@ -1,0 +1,94 @@
+# Build bản Windows (NSIS) và Android (APK) mỗi lần đẩy code lên main hoặc mở PR.
+# APK được ký bằng khóa trong GitHub Secrets; chưa có khóa thì build bản debug để vẫn cài thử được.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      # npm run build = tsc + vite build. tauri.conf.json gọi pnpm nên dùng config phụ để bỏ bước đó (AGENTS.md mục 3).
+      - run: npm run build
+      - name: Build NSIS
+        shell: bash
+        run: |
+          echo '{"build":{"beforeBuildCommand":"echo frontend already built"}}' > .tauri-build.json
+          npx tauri build -b nsis -c .tauri-build.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-nsis
+          path: src-tauri/target/release/bundle/nsis/*.exe
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm run build
+      - name: Chuẩn bị khóa ký
+        id: sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "Chưa có khóa ký trong GitHub Secrets, build bản debug."
+            echo "mode=debug" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          {
+            echo "keyAlias=$KEY_ALIAS"
+            echo "password=$KEYSTORE_PASSWORD"
+            echo "storeFile=$RUNNER_TEMP/upload.jks"
+          } > src-tauri/gen/android/keystore.properties
+          echo "mode=release" >> "$GITHUB_OUTPUT"
+      - name: Build APK
+        env:
+          NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+        run: |
+          # versionCode tăng theo số lần chạy CI để cài đè bản cũ không lỗi.
+          echo "{\"build\":{\"beforeBuildCommand\":\"echo frontend already built\"},\"bundle\":{\"android\":{\"versionCode\":${{ github.run_number }}}}}" > .tauri-build.json
+          if [ "${{ steps.sign.outputs.mode }}" = "release" ]; then
+            npx tauri android build --apk --target aarch64 -c .tauri-build.json
+          else
+            npx tauri android build --apk --debug --target aarch64 -c .tauri-build.json
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk-${{ steps.sign.outputs.mode }}
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
