@@ -13,7 +13,7 @@ Mục tiêu là đưa bốn khối trong PDF *Hệ Thống Kiến Thức Tử Vi
 | 3. Tương tác cung và Tứ Hóa | Chọn được cung gốc để xem liên hệ, chuyển cung và truy đường Phi Hóa. Tách Tứ Hóa Sinh Niên, Phi Hóa theo can cung và Tự Hóa theo quy ước đã duyệt. |
 | 4. Vận hạn, ứng kỳ và định giờ sinh | Tính riêng Đại Vận, Lưu Niên, Tiểu vận, Lưu Nguyệt, Lưu Nhật. Đưa được căn cứ trùng điệp theo thời gian. Có chế độ so sánh giờ sinh khả dĩ bằng mốc đã xảy ra. |
 
-Phạm vi áp dụng cho lá số đầy đủ, luận tự động trên màn hình lá số và hội thoại Đại Sư AI. Tab Nhật Vận, So sánh cặp đôi, Trạch Cát và Thu Chi hiện dùng chung engine nên cần kiểm tra hồi quy. Tích hợp sâu các quy tắc mới vào điểm số của các tính năng này là quyết định riêng.
+Phạm vi áp dụng cho lá số đầy đủ, luận tự động trên màn hình lá số và hội thoại Đại Sư AI. Tab Nhật Vận và Trạch Cát hiện dùng chung engine nên cần kiểm tra hồi quy. Tích hợp sâu các quy tắc mới vào điểm số của các tính năng này là quyết định riêng.
 
 ## 2. Kiến trúc và luồng dữ liệu
 
@@ -93,7 +93,7 @@ Tiếp tục dùng `getNatalChart` và `getDailyHoroscope` cho các điểm gọ
 | Bộ chọn tri thức | Ưu tiên thuật ngữ kỹ thuật trong câu hỏi hiện tại, chẳng hạn Phi cung Tứ Hóa, Lập Thái Cực, Tự Hóa hoặc định giờ sinh. Chuẩn hóa dấu và từ đồng nghĩa. Dùng ngữ cảnh cũ để bổ sung ý còn thiếu và xếp đoạn theo liên quan trong dung lượng cho phép. |
 | Dữ liệu ngữ cảnh | Truyền các cung đã chọn, lý do chọn cung, mốc tra, lớp vận, sao và đường Hóa theo cùng cấu trúc. Kiểm tra tên sao trước khi lọc. Khi người dùng hỏi một sao cụ thể, giữ sao đó nếu xuất hiện trên lá số kể cả khi sao nằm ngoài danh sách tạp diệu ưu tiên. |
 | Chat và luận tự động | Dùng chung cấu trúc dữ kiện và cùng chỉ dẫn về cách viện dẫn sao/cung. Chat theo chủ đề và lịch sử hội thoại. Luận tự động dùng bộ chủ đề tổng quan cố định để chọn tri thức. Kiểm tra phần hướng dẫn bắt buộc khi người dùng đã tùy chỉnh persona. |
-| Bộ nhớ đệm | Kiểm tra khóa cache lá số, ngữ cảnh năm, hồ sơ gia đình và kết quả AI. Khóa mới phản ánh những đầu vào làm thay đổi kết quả, như giới tính, ngày/giờ, mốc xem và phiên bản quy tắc. Tái sử dụng dữ liệu đã tính khi cùng đầu vào và giữ lịch sử hội thoại cũ đọc được. |
+| Bộ nhớ đệm | Kiểm tra khóa cache lá số, ngữ cảnh năm, hồ sơ Bản Mệnh và kết quả AI. Khóa mới phản ánh những đầu vào làm thay đổi kết quả, như giới tính, ngày/giờ, mốc xem và phiên bản quy tắc. Tái sử dụng dữ liệu đã tính khi cùng đầu vào và giữ lịch sử hội thoại cũ đọc được. |
 
 Chạy ca tra cứu có dấu và không dấu. Kiểm thử các câu “Phi cung Tứ Hóa là gì?”, “Lập Thái Cực từ cung Phu Thê”, “Tự Hóa hướng tâm khác ly tâm thế nào?”, “Tiểu vận năm 2026 ở cung nào?” và “Tôi không chắc giờ sinh, có thể đối chiếu từ các mốc đã qua không?”. Kiểm tra payload gửi đi chứa đúng đoạn tri thức, dữ kiện lá số và phạm vi thời gian. Kiểm tra riêng câu hỏi chỉ cần giải thích lý thuyết và câu hỏi yêu cầu luận lá số cá nhân.
 
@@ -101,7 +101,7 @@ Chạy ca tra cứu có dấu và không dấu. Kiểm thử các câu “Phi cu
 
 | Skill | Nội dung cập nhật | Điểm áp dụng trong app |
 | --- | --- | --- |
-| [master-tuvi-knowledge](../.agents/skills/master-tuvi-knowledge/SKILL.md) | Tổ chức mục lục theo bốn khối PDF. Thêm cách tra quy tắc, nguồn, trường phái và dị bản. Bổ sung chỉ dẫn đọc đường Hóa và đánh giá ứng kỳ. Giữ các nhóm phong thủy và đối chiếu gia đình ở vị trí phù hợp. | Nội dung được duyệt dùng làm nguồn cho `tuvi_knowledge_base.ts` và dữ liệu tra cứu trong app. Skill trỏ về mục dữ liệu chuẩn để hạn chế hai bản nội dung lệch nhau. |
+| [master-tuvi-knowledge](../.agents/skills/master-tuvi-knowledge/SKILL.md) | Tổ chức mục lục theo bốn khối PDF. Thêm cách tra quy tắc, nguồn, trường phái và dị bản. Bổ sung chỉ dẫn đọc đường Hóa và đánh giá ứng kỳ. Giữ nhóm phong thủy ở vị trí phù hợp; bỏ nhóm đối chiếu gia đình/cặp đôi theo ADR 0002. | Nội dung được duyệt dùng làm nguồn cho `tuvi_knowledge_base.ts` và dữ liệu tra cứu trong app. Skill trỏ về mục dữ liệu chuẩn để hạn chế hai bản nội dung lệch nhau. |
 | [master-tuvi-ai](../.agents/skills/master-tuvi-ai/SKILL.md) | Giữ giọng văn và bố cục ba phần cho bài luận đầy đủ. Câu hỏi lý thuyết trả thẳng thuật ngữ. Câu hỏi lá số cá nhân nêu cung, sao và tầng thời gian làm căn cứ. Thêm mẫu đối thoại cho Phi Hóa, ứng kỳ có tín hiệu trái chiều và người chưa chắc giờ sinh. | Phản ánh vào persona trong `gateway_config.ts` và mẫu yêu cầu trong `master_tuvi_prompts.ts`. Kiểm tra cả chat, luận tự động và persona đã tùy chỉnh. |
 | [master-tuvi-guardrails](../.agents/skills/master-tuvi-guardrails/SKILL.md) | Sửa mục hiện khuyên tránh nói “chưa có dữ liệu”. Với biến số chưa có, nêu rõ điều cần biết hoặc lý do chỉ luận được một phần. Thêm yêu cầu phân biệt lá số gốc/lưu, Tiểu vận/Lưu Niên, dữ kiện tính được/diễn giải và kết quả/phỏng đoán giờ sinh. Xác nhận viết tắt khi chúng làm đổi người, cung hoặc thời điểm. | Đưa quy tắc bắt buộc vào phần hướng dẫn dùng chung để chế độ tự động và chat xử lý giống nhau. Lịch sử trò chuyện và dữ liệu hồ sơ được đọc như dữ kiện của phiên. |
 
@@ -128,7 +128,7 @@ Các mục về Dịch học và tri thức có thể chuẩn bị cùng đợt 
 
 ## 8. Kiểm tra và bàn giao sau khi triển khai
 
-- Kiểm tra qua đúng các điểm vào mà Tab Lá số, Nhật Vận, Cặp đôi, Trạch Cát, Thu Chi và AI đang dùng. Dùng ca dữ liệu tổng hợp cho các kiểm thử hồi quy.
+- Kiểm tra qua đúng các điểm vào mà Tab Lá số, Nhật Vận, Trạch Cát và AI đang dùng. Dùng ca dữ liệu tổng hợp cho các kiểm thử hồi quy.
 - Phân biệt ba lớp kiểm chứng gồm dữ liệu engine tính được, ngữ cảnh thật gửi cho AI và câu trả lời AI qua gateway. Với lỗi sai sao/cung, xác định lớp phát sinh trước khi sửa.
 - Trước khi ghi các file đang có thay đổi cục bộ, đối chiếu lại bằng `git diff`. Các file đã thấy trong đợt rà soát gồm `master_tuvi_prompts.ts`, `gateway_config.ts`, `gateway_transport.ts` và `types.ts`. `tuvi_context_engine.ts`, `tuvi_knowledge_base.ts` cùng ba skill Tử Vi hiện chưa được Git theo dõi.
 - Với các đợt sửa `src/`, chạy theo thứ tự `npx tsc --noEmit -p tsconfig.json`, `npm run build`, build Tauri và bộ cài NSIS, rồi mở bản release và xác nhận cửa sổ Lưu Nhật Các. Dùng `scripts/build-app.ps1` theo quy ước dự án. Khi bàn giao ghi SHA, file đã sửa, file còn dở, đường dẫn EXE, bộ cài và giờ build.
