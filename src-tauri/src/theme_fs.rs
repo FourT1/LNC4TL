@@ -232,27 +232,36 @@ pub async fn theme_pick_folder(
     window: WebviewWindow,
     state: State<'_, ThemeAllowlist>,
 ) -> Result<Option<Vec<PickedExternalFile>>, String> {
-    let picked = file_dialog(&app, &window)
-        .set_title("Chọn thư mục gói ảnh giao diện")
-        .blocking_pick_folder();
-    let Some(picked) = picked else {
-        return Ok(None);
-    };
-    let dir = picked
-        .into_path()
-        .map_err(|e| format!("Đường dẫn thư mục không hợp lệ: {}", e))?;
+    // Android/iOS: plugin dialog không có chọn thư mục, chỉ chọn được từng ảnh.
+    #[cfg(mobile)]
+    {
+        let _ = (&app, &window, &state);
+        return Err("Điện thoại chưa hỗ trợ chọn thư mục, hãy chọn từng ảnh.".into());
+    }
+    #[cfg(desktop)]
+    {
+        let picked = file_dialog(&app, &window)
+            .set_title("Chọn thư mục gói ảnh giao diện")
+            .blocking_pick_folder();
+        let Some(picked) = picked else {
+            return Ok(None);
+        };
+        let dir = picked
+            .into_path()
+            .map_err(|e| format!("Đường dẫn thư mục không hợp lệ: {}", e))?;
 
-    let mut files = Vec::new();
-    scan_image_files(&dir, false, &mut files);
-    let mobile = dir.join(MOBILE_SUBDIR);
-    if mobile.is_dir() {
-        scan_image_files(&mobile, true, &mut files);
+        let mut files = Vec::new();
+        scan_image_files(&dir, false, &mut files);
+        let mobile = dir.join(MOBILE_SUBDIR);
+        if mobile.is_dir() {
+            scan_image_files(&mobile, true, &mut files);
+        }
+        files.truncate(MAX_SCAN_FILES);
+        for f in &files {
+            allowlist_insert(&state, Path::new(&f.path));
+        }
+        Ok(Some(files))
     }
-    files.truncate(MAX_SCAN_FILES);
-    for f in &files {
-        allowlist_insert(&state, Path::new(&f.path));
-    }
-    Ok(Some(files))
 }
 
 /// Mở hộp chọn một ảnh (png/jpg/jpeg/webp) để đổi lẻ một ô.

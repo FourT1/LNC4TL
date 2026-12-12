@@ -1,7 +1,5 @@
-#[cfg(target_os = "windows")]
 use std::process::Command;
 
-#[cfg(target_os = "windows")]
 use crate::curl_runner::apply_no_window;
 use crate::curl_runner::{run_feed_get, run_simple_get};
 
