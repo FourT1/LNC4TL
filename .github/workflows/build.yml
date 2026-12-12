@@ -78,9 +78,10 @@ jobs:
           } > src-tauri/gen/android/keystore.properties
           echo "mode=release" >> "$GITHUB_OUTPUT"
       - name: Build APK
-        env:
-          NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: |
+          # Runner ubuntu có sẵn NDK; ANDROID_NDK_LATEST_HOME là biến môi trường của runner (không có trong context env).
+          export NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)}"
+          echo "NDK_HOME=$NDK_HOME"
           # versionCode tăng theo số lần chạy CI để cài đè bản cũ không lỗi.
           echo "{\"build\":{\"beforeBuildCommand\":\"echo frontend already built\"},\"bundle\":{\"android\":{\"versionCode\":${{ github.run_number }}}}}" > .tauri-build.json
           if [ "${{ steps.sign.outputs.mode }}" = "release" ]; then
