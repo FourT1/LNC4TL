@@ -1,6 +1,11 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
+// Khi chạy `tauri android dev` lên điện thoại thật, Tauri đặt TAURI_DEV_HOST là IP của PC.
+// (repo không cài @types/node nên khai báo tối thiểu cho `process`)
+declare const process: { env: Record<string, string | undefined> };
+const host = process.env.TAURI_DEV_HOST;
+
 // https://vitejs.dev/config/
 export default defineConfig(async () => ({
   plugins: [react()],
@@ -11,6 +16,8 @@ export default defineConfig(async () => ({
   server: {
     port: 1420,
     strictPort: true,
+    host: host || false,
+    hmr: host ? { protocol: "ws", host, port: 1421 } : undefined,
     watch: {
       ignored: ["**/src-tauri/**"],
     },
