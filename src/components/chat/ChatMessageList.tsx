@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Sparkles } from 'lucide-react';
 import type { AiChatMessage } from '../../core/types';
 import SimpleMarkdown from '../shared/SimpleMarkdown';
@@ -16,8 +16,32 @@ const ChatMessageList: React.FC<ChatMessageListProps> = ({
   messages,
   thinking,
   chatEndRef,
-}) => (
-  <div className="flex-1 overflow-y-auto p-6 space-y-4">
+}) => {
+  const listRef = useRef<HTMLDivElement | null>(null);
+  // Người dùng đang ở gần cuối danh sách (≤ 80px) hay đang cuộn lên đọc phần trước.
+  const nearBottomRef = useRef(true);
+
+  // Khi khung co lại (bàn phím mở làm WebView thấp đi), nếu đang ở cuối thì giữ ở cuối
+  // để câu trả lời mới nhất của Đại Sư vẫn nằm ngay trên ô nhập.
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      if (nearBottomRef.current) el.scrollTop = el.scrollHeight;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  return (
+  <div
+    ref={listRef}
+    onScroll={(e) => {
+      const el = e.currentTarget;
+      nearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 80;
+    }}
+    className="flex-1 overflow-y-auto p-6 space-y-4"
+  >
     {messages.length === 0 && !thinking && (
       <div className="flex justify-start">
         <div className="max-w-[88%] rounded-2xl px-5 py-4 text-sm leading-relaxed bg-slate-800/75 border border-slate-700/60 text-slate-200 shadow-lg">
@@ -65,6 +89,7 @@ const ChatMessageList: React.FC<ChatMessageListProps> = ({
 
     <div ref={chatEndRef} />
   </div>
-);
+  );
+};
 
 export default ChatMessageList;

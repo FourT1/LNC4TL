@@ -1,6 +1,10 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { Send } from 'lucide-react';
 import { MASTER_QUICK_PROMPTS } from '../../core/ai_chat_service';
+import { useIsMobileViewport } from '../theme/useThemeAssets';
+
+/** Chiều cao tối đa của ô nhập (~5 dòng × 24px + đệm); vượt thì cuộn bên trong. */
+const TEXTAREA_MAX_HEIGHT = 132;
 
 interface ChatComposerProps {
   profileName: string;
@@ -20,7 +24,29 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
   isLocked,
   onQuestionChange,
   onSend,
-}) => (
+}) => {
+  const isMobile = useIsMobileViewport();
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  // Ô nhập tự cao theo nội dung: đo scrollHeight sau mỗi lần đổi chữ, chặn ở TEXTAREA_MAX_HEIGHT.
+  // Gửi xong (question rỗng) thì tự về 1 dòng.
+  useLayoutEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const next = Math.min(el.scrollHeight, TEXTAREA_MAX_HEIGHT);
+    el.style.height = `${next}px`;
+    el.style.overflowY = el.scrollHeight > TEXTAREA_MAX_HEIGHT ? 'auto' : 'hidden';
+  }, [question, isMobile]);
+
+  // Mobile dùng placeholder ngắn để không bị cắt chữ cạnh nút Thỉnh Giáo.
+  const placeholder = isLocked
+    ? 'Phiên trò chuyện đang tạm dừng. Vui lòng quay lại sau...'
+    : isMobile
+      ? 'Hỏi Đại Sư về vận mệnh, tài lộc…'
+      : `Hỏi Đại Sư Tử Vi về vận mệnh, tài lộc, phong thủy của ${profileName}...`;
+
+  return (
   <>
     {/* Thanh gợi ý câu hỏi 1 chạm (Quick Prompts) cuộn ngang mượt */}
     <div className="px-3 md:px-6 py-2 md:py-2.5 bg-obsidian-rail/90 md:bg-slate-950/60 border-t border-slate-800 flex items-center gap-1.5 md:gap-2 overflow-x-auto no-scrollbar [scrollbar-width:none] [&::-webkit-scrollbar]:hidden shrink-0">
@@ -46,7 +72,8 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
       className="px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:p-4 bg-obsidian-rail/95 md:bg-slate-950/90 backdrop-blur-lg md:backdrop-blur-none border-t border-slate-800 flex items-end gap-2 md:gap-2.5 shrink-0"
     >
       <textarea
-        rows={2}
+        ref={textareaRef}
+        rows={1}
         value={question}
         disabled={isLocked}
         onChange={(e) => onQuestionChange(e.target.value)}
@@ -56,11 +83,7 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
             onSend();
           }
         }}
-        placeholder={
-          isLocked
-            ? 'Phiên trò chuyện đang tạm dừng. Vui lòng quay lại sau...'
-            : `Hỏi Đại Sư Tử Vi về vận mệnh, tài lộc, phong thủy của ${profileName}...`
-        }
+        placeholder={placeholder}
         className="input-field flex-1 text-base md:text-sm resize-none py-2 min-h-[44px] disabled:opacity-50"
       />
       <button
@@ -73,6 +96,7 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
       </button>
     </form>
   </>
-);
+  );
+};
 
 export default ChatComposer;
