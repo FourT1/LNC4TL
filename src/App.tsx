@@ -110,6 +110,9 @@ const App: React.FC = () => {
   const [mobileAccountOpen, setMobileAccountOpen] = useState(false);
   // DEMO nền Tinh Bàn: nút ✦ chuyển vòng Ảnh tháng → Galaxy → Trống đồng (lưu localStorage)
   const [chartBackdrop, cycleChartBackdrop] = useChartBackdrop();
+  // Nút ✦ đổi nền chỉ có ở Tinh Bàn và Lịch tháng (không ở Hồ Sơ mobile)
+  const showBackdropToggle =
+    (activeTab === 'chart' || (activeTab === 'calendar' && calendarSubView === 'month')) && !mobileAccountOpen;
   const [loginRegisterPrompt, setLoginRegisterPrompt] = useState(false);
   const [profileGate, setProfileGate] = useState<{
     featureName: string;
@@ -440,6 +443,23 @@ const App: React.FC = () => {
           reminderCount={upcomingSpecialEvents.length + upcomingHolidays.length}
           isAdmin={isAdmin}
           mobileTab={mobileTab}
+          mobileExtraAction={
+            showBackdropToggle ? (
+              <button
+                type="button"
+                onClick={cycleChartBackdrop}
+                aria-label={`Nền Lịch & Tinh Bàn: ${CHART_BACKDROP_LABEL[chartBackdrop]} — bấm để đổi (demo)`}
+                title={`Nền: ${CHART_BACKDROP_LABEL[chartBackdrop]} — bấm để đổi`}
+                className={`min-w-[40px] min-h-[40px] p-2 rounded-lg border inline-flex items-center justify-center transition-all focus-ring ${
+                  chartBackdrop === 'month'
+                    ? 'bg-obsidian-card border-slate-700/60 text-slate-300'
+                    : 'bg-amber-500/20 border-amber-400/50 text-amber-200'
+                }`}
+              >
+                <Sparkles className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            ) : undefined
+          }
         />
 
         {/* Vùng làm việc: wrapper không cuộn giữ lớp nền (ảnh tháng + Hero linh vật), chỉ <main> cuộn */}
@@ -454,22 +474,21 @@ const App: React.FC = () => {
           />
 
           {/* DEMO: nút ✦ chuyển nền (Ảnh tháng → Galaxy → Trống đồng), ở Tinh Bàn và Lịch tháng */}
-          {(activeTab === 'chart' || (activeTab === 'calendar' && calendarSubView === 'month')) &&
-            !mobileAccountOpen && (
+          {showBackdropToggle && (
             <button
               type="button"
               onClick={cycleChartBackdrop}
               aria-label={`Nền Lịch & Tinh Bàn: ${CHART_BACKDROP_LABEL[chartBackdrop]} — bấm để đổi (demo)`}
               title={`Nền: ${CHART_BACKDROP_LABEL[chartBackdrop]} — bấm để đổi`}
-              className={`absolute z-20 right-3 bottom-3 md:right-5 md:bottom-5 w-11 md:w-auto h-11 md:pl-3 md:pr-3.5 rounded-full border backdrop-blur-md shadow-lg inline-flex items-center justify-center gap-1.5 text-xs font-semibold transition-all focus-ring ${
+              className={`max-md:hidden absolute z-20 right-5 bottom-5 h-11 pl-3 pr-3.5 rounded-full border backdrop-blur-md shadow-lg inline-flex items-center justify-center gap-1.5 text-xs font-semibold transition-all focus-ring ${
                 chartBackdrop === 'month'
                   ? 'bg-slate-900/70 border-slate-700 text-slate-300 hover:text-amber-300'
                   : 'bg-amber-500/25 border-amber-400/60 text-amber-200'
               }`}
             >
               <Sparkles className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
-              {/* Mobile chỉ hiện biểu tượng để không che cung Mệnh góc dưới phải */}
-              <span className="hidden md:inline">{CHART_BACKDROP_LABEL[chartBackdrop]}</span>
+              {/* Desktop: nút nổi góc dưới phải; Mobile dùng nút trên thanh trên (mobileExtraAction) */}
+              <span>{CHART_BACKDROP_LABEL[chartBackdrop]}</span>
             </button>
           )}
 

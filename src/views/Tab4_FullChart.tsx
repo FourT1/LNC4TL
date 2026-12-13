@@ -482,11 +482,11 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
 
   return (
     <div
-      className={`w-full max-w-7xl mx-auto ${containerPadding} space-y-3.5 md:space-y-5 min-w-0 animate-fade-in`}
+      className={`w-full max-w-7xl mx-auto ${containerPadding} space-y-3 md:space-y-5 min-w-0 animate-fade-in`}
     >
       {/* Thanh chế độ Tiên Thiên / Lưu Nhật */}
       <div className="flex items-center justify-between flex-wrap gap-2.5 md:gap-3">
-        <p className="text-xs text-slate-400">
+        <p className="hidden md:block text-xs text-slate-400">
           Chạm vào cung bất kỳ trên Tinh Bàn 12 cung để xem chi tiết chính tinh, phụ tinh &amp; Tứ
           Hóa.
         </p>
@@ -495,7 +495,7 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
             <button
               type="button"
               onClick={() => setOverlayMode('natal')}
-              className={`relative min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-1.5 md:py-1 rounded-md text-xs font-medium whitespace-nowrap transition-all focus-ring ${
+              className={`relative min-h-[34px] md:min-h-0 px-3.5 md:px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-all focus-ring ${
                 overlayMode === 'natal'
                   ? dongSon
                     ? 'text-amber-300 border border-transparent'
@@ -514,7 +514,7 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
             <button
               type="button"
               onClick={() => setOverlayMode('daily')}
-              className={`relative min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-1.5 md:py-1 rounded-md text-xs font-medium whitespace-nowrap transition-all focus-ring ${
+              className={`relative min-h-[34px] md:min-h-0 px-3.5 md:px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-all focus-ring ${
                 overlayMode === 'daily'
                   ? dongSon
                     ? 'text-sky-300 border border-transparent'
@@ -541,7 +541,7 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
                   setOverlayDate(new Date(`${e.target.value}T00:00:00`));
                 }
               }}
-              className="input-field w-auto min-h-[44px] md:min-h-0 text-base md:text-xs py-1.5 px-2.5 num-tabular"
+              className="input-field w-auto min-h-[40px] md:min-h-0 text-base md:text-xs py-1.5 px-2.5 num-tabular"
             />
           )}
         </div>
@@ -549,7 +549,8 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
 
       {/* Lá số cá nhân duy nhất */}
       <div className="space-y-3.5 md:space-y-4 min-w-0">
-        <div className="card max-md:rounded-[18px] py-3 px-3.5 md:px-4 border-amber-500/30">
+        {/* Mobile ẩn: tên, ngày sinh, Mệnh, Cục và nút Hỏi Đại Sư đã có ở ô Thiên Bàn giữa lưới */}
+        <div className="max-md:hidden card py-3 px-4 border-amber-500/30">
           <div className="flex items-center justify-between flex-wrap gap-2.5 md:gap-3">
             <div className="flex items-center gap-2.5 md:gap-3 min-w-0">
               <span className="text-lg shrink-0">{profile.avatar}</span>
@@ -593,7 +594,7 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
 
         {/* Luận giải Lá số Tiên Thiên & Vận hạn tháng từ CSDL cá nhân */}
         {natalReading && natalReading.sections.length > 0 && (
-          <div className="card max-md:rounded-[18px] border-amber-500/25 space-y-3">
+          <div className="card max-md:rounded-[16px] max-md:p-3.5 border-amber-500/25 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
@@ -607,7 +608,9 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
                   </h3>
                 </div>
                 {natalReading.subtitle && (
-                  <p className="text-xs text-slate-400 mt-0.5">{natalReading.subtitle}</p>
+                  <p className={`text-xs text-slate-400 mt-0.5 ${readingExpanded ? '' : 'max-md:hidden'}`}>
+                    {natalReading.subtitle}
+                  </p>
                 )}
               </div>
               <div className="flex items-center gap-2">
@@ -615,7 +618,7 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
                 <button
                   type="button"
                   onClick={() => setReadingExpanded((v) => !v)}
-                  className="min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 md:py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-medium inline-flex items-center gap-1 transition-colors focus-ring"
+                  className="min-h-[36px] md:min-h-0 px-3 md:px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-medium inline-flex items-center gap-1 transition-colors focus-ring"
                 >
                   {readingExpanded ? (
                     <>

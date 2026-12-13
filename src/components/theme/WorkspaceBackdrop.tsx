@@ -20,6 +20,7 @@ const FADE_MS = 300;
 
 /** Độ rõ nền dùng chung (CH3): ảnh tháng & linh vật. */
 const BACKDROP_OPACITY = 'var(--backdrop-opacity, 0.45)';
+const ACCOUNT_SCENE_OPACITY = '0.25';
 /** Hào quang Hero = 55% độ rõ nền (≈ 0.25 khi nền 0.45) — CH3. */
 const AURA_OPACITY = 'calc(var(--backdrop-opacity, 0.45) * 0.55)';
 /** DEMO Galaxy: ảnh tháng mờ bớt còn ~0.12 để sao nổi rõ mà vẫn giữ chút màu của tháng. */
@@ -202,7 +203,14 @@ const WorkspaceBackdrop: React.FC<WorkspaceBackdropProps> = ({
   // Đàn chim Lạc bay trên ảnh tháng ở Lịch tháng (không ở Nhật Vận, không ở Hồ Sơ)
   const showFlock = onCalendarMonth;
   // Trống đồng tự vẽ nền sơn mài → ẩn ảnh tháng; Galaxy giữ ảnh tháng mờ ~0.12.
-  const sceneOpacity = showDrum ? '0' : showGalaxy ? GALAXY_SCENE_OPACITY : BACKDROP_OPACITY;
+  // Hồ Sơ (mobile) nhiều biểu mẫu → ảnh tháng mờ hơn (0.25) cho chữ dễ đọc
+  const sceneOpacity = showDrum
+    ? '0'
+    : showGalaxy
+    ? GALAXY_SCENE_OPACITY
+    : isAccountView
+    ? ACCOUNT_SCENE_OPACITY
+    : BACKDROP_OPACITY;
 
   return (
     <div

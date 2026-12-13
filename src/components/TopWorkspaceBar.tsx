@@ -29,6 +29,8 @@ export interface TopWorkspaceBarProps {
   isAdmin: boolean;
   /** Tab đang hoạt động trên Mobile (< 768px) để hiển thị tiêu đề ngắn & huy hiệu ADMIN. */
   mobileTab?: MobileTabId;
+  /** Nút phụ chỉ hiện trên Mobile ở cụm phải (vd. nút ✦ đổi nền) — tránh nút nổi đè nội dung. */
+  mobileExtraAction?: React.ReactNode;
 }
 
 interface WorkspaceMeta {
@@ -46,6 +48,7 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
   reminderCount,
   isAdmin,
   mobileTab,
+  mobileExtraAction,
 }) => {
   const [backupOpen, setBackupOpen] = useState(false);
   const [busyBackup, setBusyBackup] = useState(false);
@@ -120,7 +123,7 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
   };
 
   return (
-    <header className="min-h-[52px] md:h-[52px] pt-[env(safe-area-inset-top)] md:pt-0 shrink-0 bg-obsidian-rail/95 md:bg-obsidian-rail/[0.96] max-md:backdrop-blur-lg border-b border-slate-800/80 px-3 md:px-4 lg:px-5 flex items-center justify-between gap-2 md:gap-3 z-20">
+    <header className="min-h-[48px] md:h-[52px] pt-[env(safe-area-inset-top)] md:pt-0 shrink-0 bg-obsidian-rail/95 md:bg-obsidian-rail/[0.96] max-md:backdrop-blur-lg border-b border-slate-800/80 px-3 md:px-4 lg:px-5 flex items-center justify-between gap-2 md:gap-3 z-20">
       {/* Cụm Trái Mobile (< 768px): BrandEmblem + Tiêu đề ngắn + Huy hiệu ADMIN ở tab Hồ Sơ */}
       <div className="flex md:hidden items-center gap-2 min-w-0">
         <BrandEmblem size={28} className="shrink-0" />
@@ -167,12 +170,13 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
 
       {/* Cụm Phải: Nút Chuông Chào Ngày Mới + Popover Sao lưu SQLite (Admin trên Tauri) */}
       <div className="flex items-center gap-1.5 md:gap-2 shrink-0">
+        {mobileExtraAction && <div className="md:hidden flex">{mobileExtraAction}</div>}
         <button
           type="button"
           onClick={onOpenReminder}
           title="Mở Thông báo hàng ngày (nhắc việc & thời tiết)"
           aria-label="Mở Thông báo hàng ngày"
-          className="relative min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-2 rounded-lg bg-obsidian-card hover:bg-obsidian-elevated border border-slate-700/60 hover:border-amber-500/40 text-amber-300 transition-all focus-ring inline-flex items-center justify-center"
+          className="relative min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 p-2 rounded-lg bg-obsidian-card hover:bg-obsidian-elevated border border-slate-700/60 hover:border-amber-500/40 text-amber-300 transition-all focus-ring inline-flex items-center justify-center"
         >
           <Bell className="w-4 h-4" strokeWidth={1.5} />
           {reminderCount > 0 && (
@@ -192,7 +196,7 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
               }}
               aria-expanded={backupOpen}
               title="Sao lưu & Khôi phục dữ liệu SQLite (Quản trị)"
-              className={`min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-2 rounded-lg border transition-all focus-ring inline-flex items-center justify-center gap-1.5 text-xs font-medium ${
+              className={`min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 p-2 rounded-lg border transition-all focus-ring inline-flex items-center justify-center gap-1.5 text-xs font-medium ${
                 backupOpen
                   ? 'bg-obsidian-elevated border-accent/60 text-accent-fg'
                   : 'bg-obsidian-card hover:bg-obsidian-elevated border-slate-700/60 text-slate-300 hover:text-white'

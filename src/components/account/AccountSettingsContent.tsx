@@ -84,7 +84,7 @@ export const AccountSettingsContent: React.FC<AccountSettingsContentProps> = ({
 
   const tabButtonBase =
     mode === 'page'
-      ? 'min-h-[44px] shrink-0 px-3.5 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors focus-ring'
+      ? 'min-h-[40px] flex-1 shrink-0 px-2.5 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors focus-ring'
       : 'py-2 px-2 max-sm:min-h-[44px] max-sm:shrink-0 max-sm:px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-colors focus-ring';
 
   const renderTabButtons = () => (
@@ -99,7 +99,7 @@ export const AccountSettingsContent: React.FC<AccountSettingsContentProps> = ({
         }`}
       >
         <UserCheck className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-        <span className="truncate leading-normal py-[0.08em]">Hồ sơ cá nhân</span>
+        <span className="truncate leading-normal py-[0.08em]">{mode === 'page' ? 'Hồ sơ' : 'Hồ sơ cá nhân'}</span>
       </button>
 
       {isAdmin && (
@@ -113,7 +113,7 @@ export const AccountSettingsContent: React.FC<AccountSettingsContentProps> = ({
           }`}
         >
           <Sparkles className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-          <span className="truncate leading-normal py-[0.08em]">AI Gateway</span>
+          <span className="truncate leading-normal py-[0.08em]">{mode === 'page' ? 'AI' : 'AI Gateway'}</span>
         </button>
       )}
 
@@ -127,7 +127,7 @@ export const AccountSettingsContent: React.FC<AccountSettingsContentProps> = ({
         }`}
       >
         <KeyRound className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-        <span className="truncate leading-normal py-[0.08em]">Đổi mật khẩu</span>
+        <span className="truncate leading-normal py-[0.08em]">{mode === 'page' ? 'Mật khẩu' : 'Đổi mật khẩu'}</span>
       </button>
 
       <button
@@ -231,8 +231,8 @@ export const AccountSettingsContent: React.FC<AccountSettingsContentProps> = ({
   if (mode === 'page') {
     return (
       <div className="w-full max-w-3xl mx-auto px-3 py-3 space-y-3 min-w-0 animate-fade-in">
-        {/* Dải định danh tài khoản gọn (không có nút X đóng) */}
-        <div className="px-3.5 py-2.5 rounded-[18px] bg-obsidian-rail/90 border border-slate-800 flex items-center justify-between gap-2 text-xs min-w-0">
+        {/* Dải định danh: bỏ trên mobile (ADMIN đã ở thanh trên, email ở thẻ hồ sơ) */}
+        <div className="hidden px-3.5 py-2.5 rounded-[18px] bg-obsidian-rail/90 border border-slate-800 flex items-center justify-between gap-2 text-xs min-w-0">
           <p className="text-slate-400 truncate leading-normal py-[0.08em] min-w-0">
             Đang đăng nhập:{' '}
             <strong className="text-amber-300">
@@ -251,35 +251,35 @@ export const AccountSettingsContent: React.FC<AccountSettingsContentProps> = ({
         <div
           role="tablist"
           aria-label="Mục cài đặt tài khoản"
-          className="flex overflow-x-auto no-scrollbar gap-1.5 p-2 rounded-[18px] bg-obsidian-rail/90 border border-slate-800"
+          className="flex overflow-x-auto no-scrollbar gap-1 p-1.5 rounded-[16px] bg-obsidian-rail/90 border border-slate-800"
         >
           {renderTabButtons()}
         </div>
 
         {/* Thân thẻ bán đặc */}
-        <div className="bg-obsidian-card/[0.88] backdrop-blur-md rounded-[18px] p-4 border border-slate-800/80 space-y-4 min-w-0">
+        <div className="bg-obsidian-card/[0.88] backdrop-blur-md rounded-[16px] p-3 border border-slate-800/80 space-y-3 min-w-0">
           {renderActiveSection()}
         </div>
 
         {/* 2 nút thao tác tài khoản full-touch cuối trang */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             disabled={busy}
             onClick={onStartRegisterNewAccount}
-            className="w-full min-h-[44px] px-4 py-2.5 rounded-[18px] bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-xs font-semibold flex items-center justify-center gap-2 transition-all focus-ring disabled:opacity-50"
+            className="w-full min-h-[40px] px-3 py-2 rounded-[14px] bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-xs font-semibold flex items-center justify-center gap-2 transition-all focus-ring disabled:opacity-50"
           >
             <UserPlus className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-            <span className="truncate py-[0.08em]">Đăng Ký Tài Khoản Mới</span>
+            <span className="truncate py-[0.08em]">Đăng ký mới</span>
           </button>
           <button
             type="button"
             disabled={busy}
             onClick={onLogout}
-            className="w-full min-h-[44px] px-4 py-2.5 rounded-[18px] bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/40 text-xs font-semibold flex items-center justify-center gap-2 transition-all focus-ring disabled:opacity-50"
+            className="w-full min-h-[40px] px-3 py-2 rounded-[14px] bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/40 text-xs font-semibold flex items-center justify-center gap-2 transition-all focus-ring disabled:opacity-50"
           >
             <LogOut className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-            <span className="truncate py-[0.08em]">Đăng Xuất / Đổi Tài Khoản</span>
+            <span className="truncate py-[0.08em]">Đăng xuất</span>
           </button>
         </div>
       </div>

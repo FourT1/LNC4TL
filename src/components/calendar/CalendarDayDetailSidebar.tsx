@@ -67,17 +67,17 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
   const showHolidaysCard = !!selectedDayHoliday || upcomingHolidays.length > 0;
 
   return (
-    <div className="space-y-3.5 md:space-y-4 min-w-0">
+    <div className="space-y-3 md:space-y-4 min-w-0">
       {/* 1. Card Chi tiết ngày — linh vật ngày (Địa Chi × giới tính) phủ nền 45% */}
-      <div className="card max-md:rounded-[18px] max-md:p-4 relative overflow-hidden isolate">
+      <div className="card max-md:rounded-[16px] max-md:p-3.5 relative overflow-hidden isolate">
         <DayMascotCardLayer info={selectedDayDetail} date={selectedDay} gender={mascotGender} />
         <div className="relative z-10">
-          <h3 className="text-base font-bold text-white mb-3 num-tabular">
+          <h3 className="text-[15px] md:text-base font-bold text-white mb-2 md:mb-3 num-tabular">
             📅 Chi tiết ngày ({formatDMY(selectedDay)})
           </h3>
 
           {selectedDayDetail ? (
-            <div className="space-y-3">
+            <div className="space-y-2.5 md:space-y-3">
               {selectedDayHoliday && (
                 <div className="px-3 py-2 rounded-lg bg-purple-950/60 border border-purple-400/50 text-purple-200 text-sm font-medium flex items-center gap-2">
                   <span className="text-base leading-none">🪷</span>
@@ -86,12 +86,12 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
               )}
 
               <div>
-                <p className="text-sm text-amber-400">
+                <p className="text-[13px] md:text-sm text-amber-400">
                   Âm lịch:{' '}
                   {selectedDayDetail.lunarDay === 15 ? 'Ngày Rằm' : selectedDayDetail.lunarDayName}{' '}
                   {selectedDayDetail.lunarMonthName}
                 </p>
-                <p className="text-sm text-slate-400 mt-0.5">
+                <p className="text-[13px] md:text-sm text-slate-400 mt-0.5">
                   Ngày {selectedDayDetail.dayCanChi} • Tháng {selectedDayDetail.monthCanChi}
                 </p>
                 <div className="flex flex-wrap gap-1.5 mt-2">
@@ -117,11 +117,12 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
                       style={{ width: `${dayScore.overall}%` }}
                     />
                   </div>
-                  <p className="text-sm text-slate-400 mt-1 leading-relaxed">
+                  <p className="text-[13px] md:text-sm text-slate-400 mt-1 leading-relaxed max-md:line-clamp-2">
                     {dayScore.summary}
                   </p>
+                  {/* Mobile bỏ phân tích điểm chi tiết (đã có ở Nhật Vận) để thẻ gọn */}
                   {dayScore.details.length > 0 && (
-                    <ul className="mt-1 space-y-0.5">
+                    <ul className="hidden md:block mt-1 space-y-0.5">
                       {dayScore.details.slice(0, 4).map((d, i) => (
                         <li key={i} className="text-xs text-slate-500 leading-relaxed">
                           • {d}
@@ -136,7 +137,7 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenDailyDetail(selectedDay)}
-                  className="w-full mt-2 min-h-[44px] md:min-h-0 px-3 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all focus-ring"
+                  className="w-full md:mt-2 min-h-[40px] md:min-h-0 px-3 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all focus-ring"
                 >
                   <span>Xem Chi tiết Nhật Vận</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />

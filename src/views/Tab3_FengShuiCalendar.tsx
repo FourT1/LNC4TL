@@ -401,7 +401,7 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
       } min-w-0 animate-fade-in`}
     >
       {/* Header + 2 nút thao tác đầu trang (Mobile chia 2 cột 44px, Desktop flex phải) */}
-      <div className="flex flex-wrap items-center gap-2 mb-3 md:mb-4">
+      <div className="hidden md:flex flex-wrap items-center gap-2 mb-4">
         <div className="flex items-center gap-2 min-w-0">
           <CalendarDays className="w-5 h-5 text-amber-400 shrink-0" strokeWidth={1.5} />
           <h1 className="text-base md:text-lg font-bold text-white truncate py-[0.08em]">
@@ -432,26 +432,30 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-3.5 md:gap-4 min-w-0">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 md:gap-4 min-w-0">
         {/* Calendar (2/3) */}
         <div className="xl:col-span-2 min-w-0">
-          <div className="card max-md:rounded-[18px] max-md:p-3.5 mb-3 md:mb-4">
-            <div className="flex items-center justify-between gap-2">
+          <div className="card max-md:rounded-[16px] max-md:p-2 mb-2 md:mb-4">
+            <div className="flex items-center justify-between gap-1.5 md:gap-2">
               <button
                 type="button"
                 onClick={() => goMonth(-1)}
                 aria-label="Tháng trước"
-                className="btn-secondary p-2 min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0 focus-ring"
+                className="btn-secondary p-1.5 min-[380px]:p-2 min-w-[34px] min-h-[36px] min-[380px]:min-w-[40px] min-[380px]:min-h-[40px] md:min-w-[44px] md:min-h-[44px] flex items-center justify-center shrink-0 focus-ring"
               >
                 <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
               </button>
-              <div className="text-center min-w-0">
-                <h2 className="text-base md:text-lg font-bold text-white num-tabular">
+              <div className="text-center min-w-0 flex-1">
+                <h2 className="text-[14px] min-[380px]:text-[15px] md:text-lg font-bold text-white num-tabular leading-tight whitespace-nowrap">
                   {monthNames[currentMonth]}, {currentYear}
                 </h2>
                 {lunarMonthInfo && (
-                  <p className="text-xs md:text-sm text-amber-400/70 mt-0.5 truncate py-[0.08em]">
-                    Âm lịch: {lunarMonthInfo.lunarMonthName} năm {lunarMonthInfo.yearCanChi}
+                  <p className="text-[11px] md:text-sm text-amber-400/70 md:mt-0.5 truncate py-[0.08em]">
+                    <span className="hidden md:inline">Âm lịch: </span>
+                    {lunarMonthInfo.lunarMonthName}
+                    <span className="hidden md:inline"> năm </span>
+                    <span className="md:hidden"> · </span>
+                    {lunarMonthInfo.yearCanChi}
                   </p>
                 )}
               </div>
@@ -459,10 +463,33 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
                 type="button"
                 onClick={() => goMonth(1)}
                 aria-label="Tháng sau"
-                className="btn-secondary p-2 min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0 focus-ring"
+                className="btn-secondary p-1.5 min-[380px]:p-2 min-w-[34px] min-h-[36px] min-[380px]:min-w-[40px] min-[380px]:min-h-[40px] md:min-w-[44px] md:min-h-[44px] flex items-center justify-center shrink-0 focus-ring"
               >
                 <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
               </button>
+              {/* Mobile: 2 thao tác đầu trang thu thành nút biểu tượng ngay trong hàng tháng */}
+              <div className="md:hidden flex items-center gap-1 min-[380px]:gap-1.5 shrink-0 pl-1 min-[380px]:pl-1.5 border-l border-slate-700/50">
+                <button
+                  type="button"
+                  onClick={() => openModal('event', selectedDay)}
+                  aria-label="Thêm sự kiện cho ngày đang chọn"
+                  title="Thêm sự kiện"
+                  className="btn-rose-gold !p-0 w-9 h-9 min-[380px]:w-10 min-[380px]:h-10 flex items-center justify-center focus-ring"
+                >
+                  <CalendarPlus className="w-4 h-4 text-amber-300" strokeWidth={1.5} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onRequireProfile('Tìm Ngày Đẹp', 'birth_date', () => setTrachNhatOpen(true))
+                  }
+                  aria-label="Tìm ngày đẹp"
+                  title="Tìm Ngày Đẹp"
+                  className="btn-primary !p-0 w-9 h-9 min-[380px]:w-10 min-[380px]:h-10 flex items-center justify-center focus-ring"
+                >
+                  <Sparkles className="w-4 h-4" strokeWidth={1.5} />
+                </button>
+              </div>
             </div>
           </div>
 
@@ -475,7 +502,7 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
             </div>
           ) : (
             <>
-              <div className="card max-md:rounded-[18px] max-md:p-3">
+              <div className="card max-md:rounded-[16px] max-md:p-2">
                 <div className="grid grid-cols-[repeat(7,minmax(0,1fr))] gap-1 md:gap-1.5 mb-1.5 md:mb-2">
                   {dayOfWeekHeaders.map((h) => (
                     <div
@@ -514,7 +541,7 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
                             ? 'Bấm để xem nhanh • Bấm đúp để mở Chi tiết Nhật Vận'
                             : undefined
                         }
-                        className={`relative min-w-0 p-1 md:p-1.5 rounded-lg border text-center leading-normal transition-all duration-150 min-h-[50px] md:min-h-[66px] focus-ring
+                        className={`relative min-w-0 p-1 md:p-1.5 rounded-lg border text-center leading-normal transition-all duration-150 min-h-[46px] md:min-h-[66px] focus-ring
                           ${cell.isCurrentMonth ? '' : 'opacity-30'}
                           ${calClass}
                           ${selected ? 'ring-2 ring-amber-400 shadow-md shadow-amber-500/15' : ''}
@@ -536,7 +563,11 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
                               : 'text-slate-400'
                           }`}
                         >
-                          {formatCellLunarLabel(cell.lunarDay)}
+                          {/* Mobile ô hẹp: nhãn ngắn "1/11", "Rằm" để không bị cắt chữ; desktop giữ nhãn đầy đủ */}
+                          <span className="md:hidden">
+                            {cell.lunarDay === 1 ? 'M1' : cell.lunarDay === 15 ? 'Rằm' : formatCellLunarLabel(cell.lunarDay)}
+                          </span>
+                          <span className="hidden md:inline">{formatCellLunarLabel(cell.lunarDay)}</span>
                         </div>
                         {hasEvents && (
                           <div className="absolute top-1 right-1 w-2 h-2 rounded-full bg-gradient-to-r from-rose-400 to-amber-300 shadow-sm" />
@@ -547,7 +578,17 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
                 </div>
               </div>
 
-              <div className="mt-3 space-y-2">
+              <div className="md:hidden mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px]">
+                <span className="flex items-center gap-1 text-rose-200"><i className="w-2.5 h-2.5 rounded-sm bg-gradient-to-br from-rose-400 via-amber-300 to-rose-500" />Sự kiện</span>
+                <span className="flex items-center gap-1 text-purple-200"><i className="w-2.5 h-2.5 rounded-sm bg-purple-500/80" />Ngày lễ</span>
+                {(['excellent', 'good', 'neutral', 'caution'] as DayCategory[]).map((cat) => (
+                  <span key={cat} className="flex items-center gap-1 text-slate-400">
+                    <i className={`w-2.5 h-2.5 rounded-sm ${categoryColor[cat]}`} />
+                    {categoryLabel[cat]}
+                  </span>
+                ))}
+              </div>
+              <div className="hidden md:block mt-3 space-y-2">
                 <div className="flex flex-wrap items-center justify-center gap-x-4 md:gap-x-6 gap-y-1.5 md:gap-y-2">
                   <div className="flex items-center gap-2">
                     <div className="w-3.5 h-3.5 rounded bg-gradient-to-br from-rose-400 via-amber-300 to-rose-500 border border-amber-300 shadow-sm shrink-0" />

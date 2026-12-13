@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { CheckCircle2, Sparkles, UserCheck } from 'lucide-react';
+import { CheckCircle2, Pencil, Sparkles, UserCheck } from 'lucide-react';
 import type { AuthSession, PersonProfile } from '../../core/types';
 import {
   UNKNOWN_BIRTH_TIME_INDEX,
@@ -65,6 +65,9 @@ const PersonalProfileSection: React.FC<PersonalProfileSectionProps> = ({
 
   const isFullNatal = hasFullNatalProfile(profile);
   const hasBirthDateOnly = !isFullNatal && hasBirthDateProfile(profile);
+  // Mobile: hồ sơ đã đủ thì mặc định chỉ hiện thẻ tóm tắt; bấm "Chỉnh sửa" mới mở biểu mẫu
+  const [editing, setEditing] = useState(false);
+  const formOpenOnMobile = editing || !isFullNatal;
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -111,9 +114,9 @@ const PersonalProfileSection: React.FC<PersonalProfileSectionProps> = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 md:space-y-4">
       {/* Thẻ tóm tắt trạng thái Hồ sơ Mệnh Lý hiện tại */}
-      <div className="p-4 rounded-xl bg-[#131722] border border-slate-800 flex items-start justify-between gap-3 flex-wrap">
+      <div className="p-3.5 md:p-4 rounded-xl bg-[#131722] border border-slate-800 flex items-start justify-between gap-3 flex-wrap">
         <div className="flex items-start gap-3 min-w-0">
           <div className="w-11 h-11 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-2xl shrink-0">
             {profile?.avatar || session.avatar || '🐉'}
@@ -151,7 +154,18 @@ const PersonalProfileSection: React.FC<PersonalProfileSectionProps> = ({
           </div>
         </div>
 
-        <div className="shrink-0">
+        <div className="shrink-0 flex items-center gap-2">
+          {isFullNatal && (
+            <button
+              type="button"
+              onClick={() => setEditing((v) => !v)}
+              aria-expanded={editing}
+              className="md:hidden min-h-[36px] px-3 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 focus-ring"
+            >
+              <Pencil className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
+              {editing ? 'Đóng' : 'Chỉnh sửa'}
+            </button>
+          )}
           {isFullNatal ? (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-[11px] font-semibold text-emerald-300">
               <UserCheck className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
@@ -169,13 +183,15 @@ const PersonalProfileSection: React.FC<PersonalProfileSectionProps> = ({
       {/* Biểu mẫu chỉnh sửa Hồ sơ cá nhân */}
       <form
         onSubmit={handleSave}
-        className="p-4 rounded-xl bg-[#131722] border border-slate-800 space-y-4"
+        className={`p-3.5 md:p-4 rounded-xl bg-[#131722] border border-slate-800 space-y-3 md:space-y-4 ${
+          formOpenOnMobile ? '' : 'max-md:hidden'
+        }`}
       >
         <div>
           <h3 className="text-xs font-bold uppercase tracking-wider text-amber-300">
             Thông tin Hồ sơ Mệnh Lý Cá nhân
           </h3>
-          <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+          <p className="hidden md:block text-[11px] text-slate-400 mt-0.5 leading-relaxed">
             Mọi tính toán Lịch Vạn Niên, Trạch Nhật, Tinh Bàn 12 Cung và Đại Sư Tử Vi AI đều căn cứ trực tiếp trên hồ sơ này.
           </p>
         </div>
@@ -218,7 +234,10 @@ const PersonalProfileSection: React.FC<PersonalProfileSectionProps> = ({
           layout="stacked"
         />
 
-        <p className="text-[11px] text-slate-400 leading-relaxed">
+        <p className="md:hidden text-[11px] text-slate-400 leading-relaxed">
+          Chưa rõ giờ sinh vẫn dùng được Tìm Ngày Đẹp; có giờ sinh mới mở đủ Tinh Bàn &amp; Nhật Vận.
+        </p>
+        <p className="hidden md:block text-[11px] text-slate-400 leading-relaxed">
           Nếu chưa nhớ chính xác giờ sinh, bạn có thể để <strong>Chưa rõ giờ sinh</strong> để dùng Tìm Ngày Đẹp (Trạch Nhật); khi bổ sung giờ sinh Âm lịch sẽ mở khoá trọn vẹn Tinh Bàn 12 Cung và Nhật Vận.
         </p>
 

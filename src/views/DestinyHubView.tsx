@@ -36,8 +36,8 @@ const DestinyHubView: React.FC<DestinyHubViewProps> = ({
   const dongSon = chartBackdrop === 'drum';
   return (
     <div className="w-full min-w-0" data-chart-theme={dongSon ? 'dongson' : undefined}>
-      {/* Thanh chế độ xem Tinh Bàn */}
-      <div className="w-full max-w-7xl mx-auto px-5 pt-4 flex flex-wrap items-center justify-between gap-3">
+      {/* Thanh chế độ xem Tinh Bàn — mobile ẩn (chỉ 1 lựa chọn, trùng tiêu đề thanh trên) */}
+      <div className="hidden md:flex w-full max-w-7xl mx-auto px-5 pt-4 flex-wrap items-center justify-between gap-3">
         <div
           className="inline-flex items-center gap-1 p-1 rounded-xl bg-obsidian-rail border border-slate-800"
           role="tablist"
