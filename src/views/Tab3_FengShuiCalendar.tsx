@@ -15,7 +15,7 @@ import {
   getVietnameseHoliday,
   type UpcomingHoliday,
 } from '../core/calendar_engine';
-import { formatIsoDate } from '../core/date_utils';
+import { formatIsoDate, formatLunarMonthShort } from '../core/date_utils';
 import {
   deleteEvent,
   getEventsByMonth,
@@ -27,6 +27,12 @@ import JournalModal from '../components/JournalModal';
 import TrachNhatPanel from '../components/TrachNhatPanel';
 import { useMonthlyCalendarScores } from '../components/calendar/useMonthlyCalendarScores';
 import CalendarDayDetailSidebar from '../components/calendar/CalendarDayDetailSidebar';
+import { motion } from 'motion/react';
+import { useHorizontalSwipe } from '../components/shared/useHorizontalSwipe';
+import { useShouldReduceMotion } from '../components/vendor/animate-ui/utils';
+
+/** Khoá localStorage: người dùng đã vuốt đổi tháng ít nhất 1 lần → ẩn gợi ý. */
+const SWIPE_HINT_KEY = 'lnc4tl.monthSwipeHintSeen';
 
 export interface Tab3Props {
   selectedDate: Date;
@@ -292,7 +298,19 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
     setCurrentMonth(m - 1);
   };
 
+  // Hướng đổi tháng gần nhất (+1 sau, -1 trước) để lưới trượt đúng chiều
+  const [monthDir, setMonthDir] = useState<1 | -1>(1);
+  const reduceMotion = useShouldReduceMotion();
+  const [swipeHintSeen, setSwipeHintSeen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(SWIPE_HINT_KEY) === '1';
+    } catch {
+      return true;
+    }
+  });
+
   const goMonth = (delta: number) => {
+    setMonthDir(delta > 0 ? 1 : -1);
     let newMonth = currentMonth + delta;
     let newYear = currentYear;
     if (newMonth < 0) {
@@ -305,6 +323,27 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
     setCurrentMonth(newMonth);
     setCurrentYear(newYear);
   };
+
+  // Mobile: vuốt trái → tháng sau, vuốt phải → tháng trước (thay 2 nút ‹ ›)
+  const markSwiped = () => {
+    if (swipeHintSeen) return;
+    setSwipeHintSeen(true);
+    try {
+      localStorage.setItem(SWIPE_HINT_KEY, '1');
+    } catch {
+      /* bỏ qua */
+    }
+  };
+  const monthSwipe = useHorizontalSwipe({
+    onSwipeLeft: () => {
+      markSwiped();
+      goMonth(1);
+    },
+    onSwipeRight: () => {
+      markSwiped();
+      goMonth(-1);
+    },
+  });
 
   const dayHasEvents = (date: Date): boolean => {
     const key = formatIsoDate(date);
@@ -434,36 +473,41 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 md:gap-4 min-w-0">
         {/* Calendar (2/3) */}
-        <div className="xl:col-span-2 min-w-0">
+        {/* Vùng nhận vuốt đổi tháng: thẻ tiêu đề tháng + lưới ngày */}
+        <div className="xl:col-span-2 min-w-0" {...monthSwipe}>
           <div className="card max-md:rounded-[16px] max-md:p-2 mb-2 md:mb-4">
             <div className="flex items-center justify-between gap-1.5 md:gap-2">
               <button
                 type="button"
                 onClick={() => goMonth(-1)}
                 aria-label="Tháng trước"
-                className="btn-secondary p-1.5 min-[380px]:p-2 min-w-[34px] min-h-[36px] min-[380px]:min-w-[40px] min-[380px]:min-h-[40px] md:min-w-[44px] md:min-h-[44px] flex items-center justify-center shrink-0 focus-ring"
+                className="max-md:hidden btn-secondary p-1.5 min-[380px]:p-2 min-w-[34px] min-h-[36px] min-[380px]:min-w-[40px] min-[380px]:min-h-[40px] md:min-w-[44px] md:min-h-[44px] flex items-center justify-center shrink-0 focus-ring"
               >
                 <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
               </button>
-              <div className="text-center min-w-0 flex-1">
+              <div className="max-md:text-left max-md:pl-1.5 md:text-center min-w-0 flex-1">
                 <h2 className="text-[14px] min-[380px]:text-[15px] md:text-lg font-bold text-white num-tabular leading-tight whitespace-nowrap">
                   {monthNames[currentMonth]}, {currentYear}
                 </h2>
                 {lunarMonthInfo && (
                   <p className="text-[11px] md:text-sm text-amber-400/70 md:mt-0.5 truncate py-[0.08em]">
-                    <span className="hidden md:inline">Âm lịch: </span>
-                    {lunarMonthInfo.lunarMonthName}
-                    <span className="hidden md:inline"> năm </span>
-                    <span className="md:hidden"> · </span>
+                    {/* Mobile: "AL tháng 11 · Bính Ngọ"; desktop: "Âm lịch: Tháng Mười Một năm Bính Ngọ" */}
+                    <span className="md:hidden">
+                      AL {formatLunarMonthShort(lunarMonthInfo.lunarMonth, lunarMonthInfo.isLeapMonth)} ·{' '}
+                    </span>
+                    <span className="hidden md:inline">Âm lịch: {lunarMonthInfo.lunarMonthName} năm </span>
                     {lunarMonthInfo.yearCanChi}
                   </p>
+                )}
+                {!swipeHintSeen && (
+                  <p className="md:hidden text-[10px] text-slate-500 leading-tight">‹ vuốt để đổi tháng ›</p>
                 )}
               </div>
               <button
                 type="button"
                 onClick={() => goMonth(1)}
                 aria-label="Tháng sau"
-                className="btn-secondary p-1.5 min-[380px]:p-2 min-w-[34px] min-h-[36px] min-[380px]:min-w-[40px] min-[380px]:min-h-[40px] md:min-w-[44px] md:min-h-[44px] flex items-center justify-center shrink-0 focus-ring"
+                className="max-md:hidden btn-secondary p-1.5 min-[380px]:p-2 min-w-[34px] min-h-[36px] min-[380px]:min-w-[40px] min-[380px]:min-h-[40px] md:min-w-[44px] md:min-h-[44px] flex items-center justify-center shrink-0 focus-ring"
               >
                 <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
               </button>
@@ -514,7 +558,14 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
                   ))}
                 </div>
 
-                <div className="grid grid-cols-[repeat(7,minmax(0,1fr))] gap-1 md:gap-1.5">
+                {/* Lưới ngày trượt nhẹ theo hướng đổi tháng (tắt khi giảm chuyển động) */}
+                <motion.div
+                  key={`${currentYear}-${currentMonth}`}
+                  initial={reduceMotion ? false : { x: monthDir * 28, opacity: 0 }}
+                  animate={{ x: 0, opacity: 1 }}
+                  transition={{ duration: 0.2, ease: 'easeOut' }}
+                  className="grid grid-cols-[repeat(7,minmax(0,1fr))] gap-1 md:gap-1.5"
+                >
                   {calendarDays.map((cell, idx) => {
                     const cellScore = cell.score;
                     const selected = isSelectedDay(cell.date);
@@ -563,9 +614,9 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
                               : 'text-slate-400'
                           }`}
                         >
-                          {/* Mobile ô hẹp: nhãn ngắn "1/11", "Rằm" để không bị cắt chữ; desktop giữ nhãn đầy đủ */}
+                          {/* Mobile ô hẹp: ngày âm chỉ là số (Mùng 1 → "1", Rằm → "15", vẫn tô vàng); desktop giữ nhãn đầy đủ */}
                           <span className="md:hidden">
-                            {cell.lunarDay === 1 ? 'M1' : cell.lunarDay === 15 ? 'Rằm' : formatCellLunarLabel(cell.lunarDay)}
+                            {cell.lunarDay === 0 ? '—' : cell.lunarDay}
                           </span>
                           <span className="hidden md:inline">{formatCellLunarLabel(cell.lunarDay)}</span>
                         </div>
@@ -575,7 +626,7 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
                       </button>
                     );
                   })}
-                </div>
+                </motion.div>
               </div>
 
               <div className="md:hidden mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px]">

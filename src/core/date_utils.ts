@@ -41,3 +41,16 @@ export function formatDaysLeft(daysLeft: number): string {
   if (daysLeft === 1) return 'Ngày mai';
   return `Còn ${daysLeft} ngày`;
 }
+
+/**
+ * Ngày âm dạng số gọn cho mobile: "5/11"; tháng nhuận thêm hậu tố "n" → "5/4n".
+ * (Ngày Rằm = 15, Mùng 1 = 1 — hiển thị bằng số, màu vàng do UI quyết định.)
+ */
+export function formatLunarShort(day: number, month: number, isLeapMonth = false): string {
+  return `${day}/${month}${isLeapMonth ? 'n' : ''}`;
+}
+
+/** Tháng âm dạng số gọn: "tháng 11", tháng nhuận "tháng 4n". */
+export function formatLunarMonthShort(month: number, isLeapMonth = false): string {
+  return `tháng ${month}${isLeapMonth ? 'n' : ''}`;
+}

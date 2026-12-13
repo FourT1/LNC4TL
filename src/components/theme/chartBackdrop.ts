@@ -48,7 +48,18 @@ function readMode(): ChartBackdrop {
   return 'drum';
 }
 
-/** Chế độ nền Tinh Bàn hiện tại + hàm chuyển sang chế độ kế tiếp. */
+/** Đặt chế độ nền (Hồ Sơ → Giao diện) và báo mọi component đang nghe. */
+export function setChartBackdrop(next: ChartBackdrop): void {
+  if (!availableModes().includes(next)) return;
+  try {
+    localStorage.setItem(STORAGE_KEY, next);
+  } catch {
+    /* chỉ đổi trong phiên này */
+  }
+  window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
+/** Chế độ nền Lịch & Tinh Bàn hiện tại + hàm chuyển sang chế độ kế tiếp. */
 export function useChartBackdrop(): [ChartBackdrop, () => void] {
   const [mode, setMode] = useState<ChartBackdrop>(readMode);
 

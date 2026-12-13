@@ -104,11 +104,13 @@ const PalaceCard: React.FC<PalaceCardProps> = ({
 
         <div className="flex items-center gap-1 flex-shrink-0">
           {palace.isBodyPalace && (
+            // Cung Thân: vòng tròn vàng nhỏ chữ "T" thay nhãn "THÂN" để tên cung không bị cắt
             <span
-              className="px-1 md:px-1.5 py-0 md:py-0.5 rounded text-[11px] md:text-[10px] leading-tight font-bold bg-amber-500/20 text-amber-300 border border-amber-400/50 flex-shrink-0"
+              className="w-3.5 h-3.5 md:w-4 md:h-4 rounded-full text-[9px] md:text-[10px] leading-none font-bold bg-amber-500/25 text-amber-300 border border-amber-400/60 flex items-center justify-center flex-shrink-0"
               title="Cung Thân (chủ hậu vận)"
+              aria-label="Cung Thân"
             >
-              THÂN
+              T
             </span>
           )}
           {/* Chấm Tứ Hóa phụ tinh & chấm xanh Lưu Nhật chỉ hiện ở ô compact Mobile */}

@@ -8,7 +8,7 @@ import type {
 } from '../../core/types';
 import type { UpcomingHoliday } from '../../core/calendar_engine';
 import type { UpcomingSpecialEvent } from '../../data/db';
-import { formatDMY, formatDaysLeft } from '../../core/date_utils';
+import { formatDMY, formatDaysLeft, formatLunarShort } from '../../core/date_utils';
 import DayMascotCardLayer from '../theme/DayMascotCardLayer';
 
 const categoryColor: Record<DayCategory, string> = {
@@ -87,9 +87,20 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
 
               <div>
                 <p className="text-[13px] md:text-sm text-amber-400">
-                  Âm lịch:{' '}
-                  {selectedDayDetail.lunarDay === 15 ? 'Ngày Rằm' : selectedDayDetail.lunarDayName}{' '}
-                  {selectedDayDetail.lunarMonthName}
+                  {/* Mobile: "AL: 5/11" (tháng nhuận "5/4n"); desktop giữ chữ đầy đủ */}
+                  <span className="md:hidden num-tabular">
+                    AL:{' '}
+                    {formatLunarShort(
+                      selectedDayDetail.lunarDay,
+                      selectedDayDetail.lunarMonth,
+                      selectedDayDetail.isLeapMonth
+                    )}
+                  </span>
+                  <span className="hidden md:inline">
+                    Âm lịch:{' '}
+                    {selectedDayDetail.lunarDay === 15 ? 'Ngày Rằm' : selectedDayDetail.lunarDayName}{' '}
+                    {selectedDayDetail.lunarMonthName}
+                  </span>
                 </p>
                 <p className="text-[13px] md:text-sm text-slate-400 mt-0.5">
                   Ngày {selectedDayDetail.dayCanChi} • Tháng {selectedDayDetail.monthCanChi}

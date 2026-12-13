@@ -29,8 +29,6 @@ export interface TopWorkspaceBarProps {
   isAdmin: boolean;
   /** Tab đang hoạt động trên Mobile (< 768px) để hiển thị tiêu đề ngắn & huy hiệu ADMIN. */
   mobileTab?: MobileTabId;
-  /** Nút phụ chỉ hiện trên Mobile ở cụm phải (vd. nút ✦ đổi nền) — tránh nút nổi đè nội dung. */
-  mobileExtraAction?: React.ReactNode;
 }
 
 interface WorkspaceMeta {
@@ -48,7 +46,6 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
   reminderCount,
   isAdmin,
   mobileTab,
-  mobileExtraAction,
 }) => {
   const [backupOpen, setBackupOpen] = useState(false);
   const [busyBackup, setBusyBackup] = useState(false);
@@ -170,7 +167,6 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
 
       {/* Cụm Phải: Nút Chuông Chào Ngày Mới + Popover Sao lưu SQLite (Admin trên Tauri) */}
       <div className="flex items-center gap-1.5 md:gap-2 shrink-0">
-        {mobileExtraAction && <div className="md:hidden flex">{mobileExtraAction}</div>}
         <button
           type="button"
           onClick={onOpenReminder}

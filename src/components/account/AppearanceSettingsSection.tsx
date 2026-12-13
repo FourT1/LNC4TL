@@ -47,6 +47,7 @@ import {
 } from '../../data/theme/custom_theme_fs';
 import { importImageToSlot } from '../../data/theme/image_import';
 import { useTheme } from '../theme/ThemeProvider';
+import ChartBackdropPicker from '../theme/ChartBackdropPicker';
 
 export interface AppearanceSettingsSectionProps {
   busy: boolean;
@@ -349,6 +350,15 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
             </span>
           </button>
         </div>
+      </section>
+
+      {/* a2) Nền động cho Lịch tháng & Tinh Bàn (thay nút ✦ trước đây) */}
+      <section className={sectionBox}>
+        <div>
+          <h3 className={sectionTitle}>Nền Lịch &amp; Tinh Bàn</h3>
+          <p className={sectionHint}>Áp cho Lịch tháng và Tinh Bàn 12 Cung; đổi là thấy ngay.</p>
+        </div>
+        <ChartBackdropPicker />
       </section>
 
       {/* b) Độ rõ nền */}

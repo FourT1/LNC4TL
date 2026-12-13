@@ -23,7 +23,7 @@ import type {
   ProfileRequirementLevel,
 } from '../core/types';
 import { getLunarDateInfo } from '../core/calendar_engine';
-import { formatDMY, formatIsoDate } from '../core/date_utils';
+import { formatDMY, formatIsoDate, formatLunarShort } from '../core/date_utils';
 import { getDailyHoroscope, getNatalChart } from '../core/tuvi_engine';
 import { scoreDayForPerson } from '../core/trach_cat_engine';
 import { getEventsByDate, getJournalsByDate } from '../data/db';
@@ -287,9 +287,8 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
                 className="md:hidden mt-0.5 text-[11px] leading-snug truncate py-[0.08em]"
                 title={`Âm lịch: ${lunarInfo.lunarDayName} ${lunarInfo.lunarMonthName} — Ngày ${lunarInfo.dayCanChi}, năm ${lunarInfo.yearCanChi} (${lunarInfo.zodiac})${lunarInfo.jieQi ? ` — Tiết ${lunarInfo.jieQi}` : ''}`}
               >
-                <span className="text-amber-400 font-medium">
-                  {lunarInfo.lunarDayName} {lunarInfo.lunarMonthName}
-                  {lunarInfo.isLeapMonth ? ' (nhuận)' : ''}
+                <span className="text-amber-400 font-medium num-tabular">
+                  AL {formatLunarShort(lunarInfo.lunarDay, lunarInfo.lunarMonth, lunarInfo.isLeapMonth)}
                 </span>
                 <span className="text-slate-400">
                   {' · '}
