@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { useEscapeKey } from './useKeyboardShortcut';
 
 export type MobileModalVariant = 'center' | 'sheet' | 'fullscreen';
@@ -53,7 +54,9 @@ const ModalShell: React.FC<ModalShellProps> = ({
         ? ' max-md:max-w-none max-md:h-[100dvh] max-md:max-h-[100dvh] max-md:rounded-none max-md:border-0'
         : '';
 
-  return (
+  // Render thẳng vào document.body: nếu để trong <main> (relative z-10 tạo stacking context
+  // riêng) thì z-50 của lớp phủ bị thanh trên và thanh 4 tab Mobile vẽ đè lên.
+  return createPortal(
     <div
       className={`${backdropClassName}${mobileBackdropExtra}`}
       onClick={() => {
@@ -68,7 +71,8 @@ const ModalShell: React.FC<ModalShellProps> = ({
       >
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Calendar } from 'lucide-react';
 import type { JournalEntry, CalendarEvent } from '../core/types';
 import { formatDMY, getLunarDateInfo } from '../core/calendar_engine';
@@ -227,7 +228,9 @@ const JournalModal: React.FC<JournalModalProps> = ({
       ? 'Sửa Sự Kiện'
       : 'Thêm Sự Kiện';
 
-  return (
+  // Render vào document.body để lớp phủ nằm trên thanh trên / thanh 4 tab Mobile
+  // (<main> có z-10 tạo stacking context riêng).
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-6 max-md:items-end max-md:p-0 bg-black/60 backdrop-blur-sm animate-in fade-in"
       onClick={onClose}
@@ -428,7 +431,8 @@ const JournalModal: React.FC<JournalModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 

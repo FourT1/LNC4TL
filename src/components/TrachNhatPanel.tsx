@@ -4,6 +4,7 @@
 // cột kết quả, thẻ ngày. Component không tự tính lịch, chỉ gọi engine.
 // ============================================================================
 import React, { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowLeft, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import type { PersonProfile } from '../core/types';
 import { useEscapeKey } from './shared/useKeyboardShortcut';
@@ -61,7 +62,9 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
     }
   };
 
-  return (
+  // Render vào document.body để lớp phủ nằm trên thanh trên / thanh 4 tab Mobile
+  // (<main> có z-10 tạo stacking context riêng).
+  return createPortal(
     <div
       className="fixed inset-0 z-50 overflow-y-auto max-md:bg-obsidian-canvas md:bg-slate-950/80 md:backdrop-blur-sm animate-fade-in"
       onClick={onClose}
@@ -173,7 +176,8 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 
