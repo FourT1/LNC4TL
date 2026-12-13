@@ -39,6 +39,32 @@ if ($unauth.Count -gt 0) { Write-Warning 'Có thiết bị chưa cho phép gỡ 
 if ($ready.Count -eq 0) {
   throw 'Chưa có điện thoại nào kết nối adb. Cắm cáp USB (chế độ Truyền tệp, bật Gỡ lỗi USB) hoặc ghép nối Gỡ lỗi qua Wi-Fi.'
 }
+# Gỡ lỗi Wi-Fi hay tạo 2 kết nối cho cùng một máy (IP:cổng và tên mDNS); Tauri sẽ hỏi chọn máy và treo.
+# Gộp theo số serial phần cứng (ro.serialno): giữ 1 kết nối (ưu tiên -Device, rồi IP:cổng), ngắt các kết nối trùng.
+$bySerial = @{}
+foreach ($s in $ready) {
+  $hw = (& $adb -s $s shell getprop ro.serialno 2>$null | Out-String).Trim()
+  if (-not $hw) { $hw = $s }
+  if (-not $bySerial.ContainsKey($hw)) { $bySerial[$hw] = @() }
+  $bySerial[$hw] += $s
+}
+$kept = @()
+foreach ($hw in $bySerial.Keys) {
+  $group = @($bySerial[$hw])
+  # `adb disconnect` chỉ ngắt được kết nối dạng IP:cổng (tên mDNS bị gắn thêm :5555 nên báo lỗi),
+  # nên giữ kết nối không phải IP (mDNS / USB) nếu có, và ngắt các kết nối IP:cổng trùng.
+  $ipRe = '^\d+\.\d+\.\d+\.\d+:\d+$'
+  $keep = $group | Where-Object { $_ -notmatch $ipRe } | Select-Object -First 1
+  if (-not $keep) { $keep = $group | Where-Object { $_ -eq $Device } | Select-Object -First 1 }
+  if (-not $keep) { $keep = $group[0] }
+  foreach ($dup in $group | Where-Object { $_ -ne $keep }) {
+    if ($dup -match $ipRe) { & $adb disconnect $dup | Out-Null }
+    Write-Host "Ngắt kết nối trùng: $dup (cùng máy với $keep)"
+  }
+  if ($group -contains $Device) { $Device = $keep }
+  $kept += $keep
+}
+$ready = $kept
 if ($Device) {
   if ($ready -notcontains $Device) { throw "Không thấy thiết bị '$Device'. Đang có: $($ready -join ', ')" }
 } elseif ($ready.Count -gt 1) {
