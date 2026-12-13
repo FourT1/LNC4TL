@@ -63,7 +63,8 @@ const CalendarHubView: React.FC<CalendarHubViewProps> = ({
 
   return (
     <div className="w-full min-w-0">
-      <div className="w-full max-w-7xl mx-auto px-3 md:px-5 pt-3 md:pt-4 flex items-center justify-start md:justify-end">
+      {/* Nút quay lại chỉ có trên desktop: mobile đã có tab Lịch ở thanh dưới */}
+      <div className="hidden md:flex w-full max-w-7xl mx-auto px-5 pt-4 items-center justify-end">
         <button
           type="button"
           onClick={() => onSubViewChange('month')}

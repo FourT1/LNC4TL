@@ -180,7 +180,7 @@
   }
 
   .palace-cell {
-    @apply bg-slate-900/60 border border-slate-700/40 rounded-lg p-2.5 h-full min-h-[140px] min-w-0 overflow-hidden
+    @apply bg-slate-900/45 backdrop-blur-sm border border-slate-700/40 rounded-lg p-2.5 h-full min-h-[140px] min-w-0 overflow-hidden
            flex flex-col leading-normal hover:border-amber-500/30 transition-all duration-200 cursor-pointer;
   }
 
@@ -238,4 +238,32 @@
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
+}
+
+/* DEMO Trống đồng: font Việt chỉ áp dụng trong phân hệ Tinh Bàn khi bật nền Trống đồng */
+[data-chart-theme='dongson'] {
+  font-family: 'Be Vietnam Pro', 'Segoe UI', Roboto, Arial, sans-serif;
+}
+[data-chart-theme='dongson'] .ds-display {
+  font-family: 'Viaoda Libre', 'Be Vietnam Pro', Georgia, serif;
+  /* Viaoda Libre chỉ có độ đậm 400 → tránh trình duyệt tô đậm giả */
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+/* Đàn chim Lạc ở Lịch tháng: bay ngang từ ngoài mép trái sang ngoài mép phải + nhấp nhô nhẹ */
+@keyframes lac-fly {
+  from { transform: translateX(-20vw); }
+  to { transform: translateX(115vw); }
+}
+@keyframes lac-bob {
+  0%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-8px); }
+  65% { transform: translateY(5px); }
+}
+.lac-fly { animation: lac-fly 80s linear infinite; will-change: transform; }
+.lac-bob { animation: lac-bob 10s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .lac-fly { animation: none; transform: translateX(var(--lac-still-x, 20vw)); }
+  .lac-bob { animation: none; }
 }

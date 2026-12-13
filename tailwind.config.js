@@ -22,6 +22,8 @@ export default {
           'Arial',
           'sans-serif',
         ],
+        // DEMO Trống đồng: font tiêu đề lấy cảm hứng văn hoá Việt (chỉ có độ đậm 400)
+        display: ['"Viaoda Libre"', '"Be Vietnam Pro"', 'Georgia', 'serif'],
       },
       colors: {
         gold: {

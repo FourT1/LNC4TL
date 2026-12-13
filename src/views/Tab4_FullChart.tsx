@@ -18,6 +18,9 @@ import MobilePalaceDetailCard from '../components/chart/MobilePalaceDetailCard';
 import MasterTuViChatModal from '../components/MasterTuViChatModal';
 import { useMasterChatLauncher } from '../components/chat/useMasterChatLauncher';
 import { useIsMobileViewport } from '../components/theme/useThemeAssets';
+import { emitPalacePulse, useChartBackdrop } from '../components/theme/chartBackdrop';
+import { HighlightPill } from '../components/vendor/animate-ui/HighlightPill';
+import { Particles, ParticlesEffect } from '../components/vendor/animate-ui/Particles';
 import rules from '../data/rules_dictionary.json';
 
 export interface Tab4Props {
@@ -83,7 +86,13 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
   const { chatOpen, setChatOpen, openMasterChat: handleOpenMasterChat } =
     useMasterChatLauncher(onRequireProfile, canRenderFullChart);
   const [natalReading, setNatalReading] = useState<NatalAiReadingPayload | null>(null);
-  const [readingExpanded, setReadingExpanded] = useState(true);
+  // Mặc định thu gọn luận giải AI để UI gọn; người dùng bấm "Mở rộng" khi muốn đọc
+  const [readingExpanded, setReadingExpanded] = useState(false);
+  // DEMO Trống đồng: highlight trượt, vụn vàng khi chọn cung, gợn sáng trên nền
+  const [chartBackdrop] = useChartBackdrop();
+  const dongSon = chartBackdrop === 'drum';
+  /** Lần bung vụn vàng gần nhất: cung nào và đếm số lần (đổi key để chạy lại hiệu ứng). */
+  const [burst, setBurst] = useState<{ idx: number; n: number }>({ idx: -1, n: 0 });
 
   const profileFp = getProfileFingerprint(profile);
   const readingYear = overlayDate.getFullYear();
@@ -213,6 +222,10 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
 
   const handlePalaceClick = (idx: number) => {
     setMobileSelectedIdx(idx);
+    if (dongSon) {
+      emitPalacePulse();
+      setBurst((b) => ({ idx, n: b.n + 1 }));
+    }
     if (!isMobile) {
       setSelectedPalaceIdx((prev) => (prev === idx ? null : idx));
     }
@@ -232,7 +245,7 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
       if (idx >= 12) return;
       const pos = palaceGridPositions[idx];
       const overlay = overlayData?.get(idx);
-      grid[pos.row][pos.col] = (
+      const card = (
         <PalaceCard
           key={idx}
           palace={palace}
@@ -241,12 +254,29 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
           overlay={overlay}
         />
       );
+      grid[pos.row][pos.col] = dongSon ? (
+        // Vụn vàng bung từ giữa cung vừa chạm (Animate UI · particles)
+        <Particles key={idx} className="h-full min-w-0" animate={burst.idx === idx}>
+          {card}
+          <ParticlesEffect
+            key={burst.n}
+            count={10}
+            radius={46}
+            duration={0.9}
+            holdDelay={0.02}
+            style={{ top: '50%' }}
+            className="w-1.5 h-1.5 rounded-full bg-amber-300 shadow-[0_0_6px_rgba(253,230,138,0.9)] z-20"
+          />
+        </Particles>
+      ) : (
+        card
+      );
     });
 
     const centerContent = (
-      <div className="col-span-2 row-span-2 min-w-0 min-h-0 overflow-hidden bg-obsidian-rail/90 md:bg-[#0e1118]/70 border border-accent/45 md:border-slate-700/40 rounded-xl p-2 md:p-5 flex flex-col items-center justify-center text-center leading-snug md:leading-relaxed shadow-[inset_0_1px_0_0_rgba(255,255,255,0.03)]">
+      <div className="col-span-2 row-span-2 min-w-0 min-h-0 overflow-hidden bg-obsidian-rail/60 md:bg-[#0e1118]/50 backdrop-blur-md border border-accent/45 md:border-slate-700/40 rounded-xl p-2 md:p-5 flex flex-col items-center justify-center text-center leading-snug md:leading-relaxed shadow-[inset_0_1px_0_0_rgba(255,255,255,0.03)]">
         <div className="hidden md:block text-3xl mb-1.5">{profile.avatar}</div>
-        <h3 className="text-xs md:text-xl font-bold text-amber-400 truncate py-[0.08em] max-w-full">
+        <h3 className="ds-display text-xs md:text-xl font-bold text-amber-400 truncate py-[0.08em] max-w-full">
           {profile.name}
         </h3>
         <p className="text-[11px] md:text-sm text-slate-300 md:text-slate-400 mt-0.5 md:mt-1 num-tabular truncate py-[0.08em] max-w-full">
@@ -465,24 +495,40 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
             <button
               type="button"
               onClick={() => setOverlayMode('natal')}
-              className={`min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-1.5 md:py-1 rounded-md text-xs font-medium whitespace-nowrap transition-all focus-ring ${
+              className={`relative min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-1.5 md:py-1 rounded-md text-xs font-medium whitespace-nowrap transition-all focus-ring ${
                 overlayMode === 'natal'
-                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                  ? dongSon
+                    ? 'text-amber-300 border border-transparent'
+                    : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
                   : 'text-slate-400 hover:text-slate-200 border border-transparent'
               }`}
             >
-              Tiên Thiên
+              {dongSon && overlayMode === 'natal' && (
+                <HighlightPill
+                  group="overlay-mode"
+                  className="rounded-md bg-amber-500/20 border border-amber-500/40"
+                />
+              )}
+              <span className="relative z-10">Tiên Thiên</span>
             </button>
             <button
               type="button"
               onClick={() => setOverlayMode('daily')}
-              className={`min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-1.5 md:py-1 rounded-md text-xs font-medium whitespace-nowrap transition-all focus-ring ${
+              className={`relative min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-1.5 md:py-1 rounded-md text-xs font-medium whitespace-nowrap transition-all focus-ring ${
                 overlayMode === 'daily'
-                  ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
+                  ? dongSon
+                    ? 'text-sky-300 border border-transparent'
+                    : 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
                   : 'text-slate-400 hover:text-slate-200 border border-transparent'
               }`}
             >
-              Lưu Nhật
+              {dongSon && overlayMode === 'daily' && (
+                <HighlightPill
+                  group="overlay-mode"
+                  className="rounded-md bg-sky-500/20 border border-sky-500/40"
+                />
+              )}
+              <span className="relative z-10">Lưu Nhật</span>
             </button>
           </div>
 
@@ -507,7 +553,7 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
           <div className="flex items-center justify-between flex-wrap gap-2.5 md:gap-3">
             <div className="flex items-center gap-2.5 md:gap-3 min-w-0">
               <span className="text-lg shrink-0">{profile.avatar}</span>
-              <span className="text-sm md:text-base font-bold text-amber-400 truncate py-[0.08em]">
+              <span className="ds-display text-sm md:text-base font-bold text-amber-400 truncate py-[0.08em]">
                 Lá số của {profile.name}
               </span>
               <span className="text-xs md:text-sm text-slate-400 num-tabular shrink-0">

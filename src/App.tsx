@@ -48,6 +48,10 @@ import DestinyHubView from './views/DestinyHubView';
 import { useKeyboardShortcut, isTypingTarget } from './components/shared/useKeyboardShortcut';
 import ThemeProvider, { type ViewMonth } from './components/theme/ThemeProvider';
 import WorkspaceBackdrop from './components/theme/WorkspaceBackdrop';
+import {
+  CHART_BACKDROP_LABEL,
+  useChartBackdrop,
+} from './components/theme/chartBackdrop';
 
 /** Phím tắt Alt+số → phân hệ tương ứng. */
 const TAB_SHORTCUTS: Record<string, TabId> = {
@@ -104,6 +108,8 @@ const App: React.FC = () => {
   const [authSession, setAuthSession] = useState<AuthSession | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [mobileAccountOpen, setMobileAccountOpen] = useState(false);
+  // DEMO nền Tinh Bàn: nút ✦ chuyển vòng Ảnh tháng → Galaxy → Trống đồng (lưu localStorage)
+  const [chartBackdrop, cycleChartBackdrop] = useChartBackdrop();
   const [loginRegisterPrompt, setLoginRegisterPrompt] = useState(false);
   const [profileGate, setProfileGate] = useState<{
     featureName: string;
@@ -444,7 +450,28 @@ const App: React.FC = () => {
             selectedDate={selectedDate}
             gender={activeProfile?.gender}
             isAccountView={mobileAccountOpen}
+            chartBackdrop={chartBackdrop}
           />
+
+          {/* DEMO: nút ✦ chuyển nền (Ảnh tháng → Galaxy → Trống đồng), ở Tinh Bàn và Lịch tháng */}
+          {(activeTab === 'chart' || (activeTab === 'calendar' && calendarSubView === 'month')) &&
+            !mobileAccountOpen && (
+            <button
+              type="button"
+              onClick={cycleChartBackdrop}
+              aria-label={`Nền Lịch & Tinh Bàn: ${CHART_BACKDROP_LABEL[chartBackdrop]} — bấm để đổi (demo)`}
+              title={`Nền: ${CHART_BACKDROP_LABEL[chartBackdrop]} — bấm để đổi`}
+              className={`absolute z-20 right-3 bottom-3 md:right-5 md:bottom-5 w-11 md:w-auto h-11 md:pl-3 md:pr-3.5 rounded-full border backdrop-blur-md shadow-lg inline-flex items-center justify-center gap-1.5 text-xs font-semibold transition-all focus-ring ${
+                chartBackdrop === 'month'
+                  ? 'bg-slate-900/70 border-slate-700 text-slate-300 hover:text-amber-300'
+                  : 'bg-amber-500/25 border-amber-400/60 text-amber-200'
+              }`}
+            >
+              <Sparkles className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+              {/* Mobile chỉ hiện biểu tượng để không che cung Mệnh góc dưới phải */}
+              <span className="hidden md:inline">{CHART_BACKDROP_LABEL[chartBackdrop]}</span>
+            </button>
+          )}
 
         <main className="relative z-10 h-full min-w-0 overflow-y-auto overflow-x-hidden pb-5 md:pb-0">
           {/* Banner thông báo cập nhật phiên bản mới (Auto-Update) */}

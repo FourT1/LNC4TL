@@ -8,6 +8,8 @@ import {
   Plus,
   RefreshCw,
   MessageSquare,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { hasFullNatalProfile } from '../core/auth';
 import type {
@@ -111,6 +113,8 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  // Thẻ Luận Giải Nhật Vận AI mặc định thu gọn cho UI gọn (không lưu trạng thái)
+  const [aiExpanded, setAiExpanded] = useState(false);
   const { chatOpen, setChatOpen, openMasterChat: handleOpenMasterChat } =
     useMasterChatLauncher(onRequireProfile, canRenderNatal);
 
@@ -243,7 +247,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
       } space-y-3.5 md:space-y-4 min-w-0 animate-fade-in`}
     >
       {/* Date Banner gọn chuẩn PC & Mobile 2B */}
-      <div className="card-glass max-md:rounded-[18px] max-md:px-3 py-3.5 md:py-4 glow-gold">
+      <div className="card-glass max-md:rounded-[18px] max-md:px-2 max-md:py-1.5 md:py-4 glow-gold">
         <div className="flex items-center justify-between gap-2 md:gap-4">
           <button
             type="button"
@@ -255,23 +259,40 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
             <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
           </button>
 
-          <div className="text-center min-w-0">
-            <div className="flex items-center justify-center gap-2 flex-wrap">
-              <h2 className="text-base md:text-lg font-bold text-white num-tabular">
+          <div className="text-center min-w-0 flex-1">
+            <div className="flex items-center justify-center gap-1.5 md:gap-2 flex-wrap">
+              <h2 className="text-sm md:text-lg font-bold text-white num-tabular">
                 {formatDateVN(currentDate)}
               </h2>
               {!isViewingToday && (
                 <button
                   type="button"
                   onClick={goToday}
-                  className="max-md:min-h-[44px] max-md:px-3 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/40 hover:bg-amber-500/25 inline-flex items-center transition-colors focus-ring"
+                  className="max-md:min-h-[28px] max-md:px-2 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/40 hover:bg-amber-500/25 inline-flex items-center transition-colors focus-ring"
                 >
                   Về hôm nay
                 </button>
               )}
             </div>
+            {/* Mobile: âm lịch + can chi + tiết khí gộp MỘT dòng 11px, cắt ngắn khi quá dài */}
             {lunarInfo && (
-              <div className="mt-1 flex flex-wrap items-center justify-center gap-x-2.5 md:gap-x-3 gap-y-0.5 text-xs md:text-sm">
+              <p
+                className="md:hidden mt-0.5 text-[11px] leading-snug truncate py-[0.08em]"
+                title={`Âm lịch: ${lunarInfo.lunarDayName} ${lunarInfo.lunarMonthName} — Ngày ${lunarInfo.dayCanChi}, năm ${lunarInfo.yearCanChi} (${lunarInfo.zodiac})${lunarInfo.jieQi ? ` — Tiết ${lunarInfo.jieQi}` : ''}`}
+              >
+                <span className="text-amber-400 font-medium">
+                  {lunarInfo.lunarDayName} {lunarInfo.lunarMonthName}
+                  {lunarInfo.isLeapMonth ? ' (nhuận)' : ''}
+                </span>
+                <span className="text-slate-400">
+                  {' · '}
+                  {lunarInfo.dayCanChi} · {lunarInfo.yearCanChi}
+                </span>
+                {lunarInfo.jieQi && <span className="text-emerald-400"> · {lunarInfo.jieQi}</span>}
+              </p>
+            )}
+            {lunarInfo && (
+              <div className="hidden md:flex mt-1 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-sm">
                 <span className="text-amber-400 font-medium">
                   Âm lịch: {lunarInfo.lunarDayName} {lunarInfo.lunarMonthName}
                   {lunarInfo.isLeapMonth ? ' (nhuận)' : ''}
@@ -511,7 +532,11 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
       {/* Panel rộng phía dưới: Luận Giải Nhật Vận AI cá nhân */}
       {dailyAi && (
         <div className="card-glass max-md:rounded-[18px] max-md:p-4 border-amber-500/30 glow-gold space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-slate-700/50">
+          <div
+            className={`flex flex-wrap items-center justify-between gap-2.5 ${
+              aiExpanded ? 'pb-3 border-b border-slate-700/50' : ''
+            }`}
+          >
             <div className="flex flex-wrap items-center gap-2 min-w-0">
               <Sparkles className="w-5 h-5 text-amber-400 shrink-0" strokeWidth={1.5} />
               <h3 className="text-sm md:text-base font-bold text-amber-300 num-tabular">
@@ -523,7 +548,11 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
               <span className="badge-gold hidden sm:inline-flex">Ngày {dailyAi.dayCanChi}</span>
               <button
                 type="button"
-                onClick={() => void handleUpgradeDailyAi()}
+                onClick={() => {
+                  // Bấm độn sâu thì mở thẻ để thấy kết quả mới
+                  setAiExpanded(true);
+                  void handleUpgradeDailyAi();
+                }}
                 disabled={upgradingAi}
                 className="min-h-[44px] sm:min-h-0 px-2.5 py-2 sm:py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 hover:text-amber-300 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 focus-ring"
                 title="Bấm độn sâu qua AI Gateway cho ngày đang xem"
@@ -544,9 +573,29 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
                 <MessageSquare className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
                 <span className="truncate py-[0.08em]">Hỏi Đại Sư Tử Vi AI</span>
               </button>
+              <button
+                type="button"
+                onClick={() => setAiExpanded((v) => !v)}
+                aria-expanded={aiExpanded}
+                className="col-span-2 sm:col-span-1 min-h-[44px] sm:min-h-0 px-2.5 py-2 sm:py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-medium inline-flex items-center justify-center gap-1 transition-colors focus-ring"
+              >
+                {aiExpanded ? (
+                  <>
+                    <ChevronUp className="w-4 h-4 sm:w-3.5 sm:h-3.5" strokeWidth={1.5} />
+                    <span>Thu gọn</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="w-4 h-4 sm:w-3.5 sm:h-3.5" strokeWidth={1.5} />
+                    <span>Xem luận giải</span>
+                  </>
+                )}
+              </button>
             </div>
           </div>
 
+          {aiExpanded && (
+          <>
           {/* Khí vận chung của ngày */}
           <div className="card-subtle">
             <p className="text-sm text-slate-200 leading-relaxed">
@@ -588,6 +637,8 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
                 {dailyAi.personalAdvice}
               </p>
             </div>
+          )}
+          </>
           )}
         </div>
       )}

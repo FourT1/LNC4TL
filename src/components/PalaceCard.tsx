@@ -70,8 +70,8 @@ const PalaceCard: React.FC<PalaceCardProps> = ({
 }) => {
   const baseCellClass = isActive ? 'palace-cell-active' : 'palace-cell';
   const mobileSurfaceClass = isActive
-    ? 'max-md:bg-obsidian-elevated/[0.92] max-md:border-accent max-md:ring-1 max-md:ring-accent/40 max-md:backdrop-blur-md'
-    : 'max-md:bg-obsidian-card/[0.88] max-md:backdrop-blur-md';
+    ? 'max-md:bg-obsidian-elevated/[0.70] max-md:border-accent max-md:ring-1 max-md:ring-accent/40 max-md:backdrop-blur-md'
+    : 'max-md:bg-obsidian-card/[0.55] max-md:backdrop-blur-md';
   const nameIsMenh = isMenhCung(palace.name);
   const hasOverlay = Boolean(overlay && (overlay.stars.length > 0 || overlay.mutagens.length > 0));
   const minorMutagenColors = palace.minorStars
@@ -95,7 +95,7 @@ const PalaceCard: React.FC<PalaceCardProps> = ({
       {/* Dòng 1: Tên cung + chỉ báo THÂN / Tứ Hóa / Lưu */}
       <div className="mb-1 md:mb-1.5 flex items-center md:items-baseline justify-between md:justify-start gap-1 min-w-0">
         <span
-          className={`text-[11px] md:text-base leading-snug font-bold truncate py-[0.08em] min-w-0 ${
+          className={`ds-display text-[11px] md:text-base leading-snug font-bold truncate py-[0.08em] min-w-0 ${
             nameIsMenh ? 'text-amber-400' : 'text-slate-200'
           }`}
         >

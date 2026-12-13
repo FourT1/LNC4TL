@@ -6,6 +6,8 @@ import type {
   ProfileRequirementLevel,
 } from '../core/types';
 import Tab4_FullChart from './Tab4_FullChart';
+import { useChartBackdrop } from '../components/theme/chartBackdrop';
+import { SplittingText } from '../components/vendor/animate-ui/SplittingText';
 
 export interface DestinyHubViewProps {
   subView: ChartSubView;
@@ -29,8 +31,11 @@ const DestinyHubView: React.FC<DestinyHubViewProps> = ({
   profile,
   onRequireProfile,
 }) => {
+  // DEMO Trống đồng: bật font Việt + chuyển động Animate UI cho cả phân hệ Tinh Bàn
+  const [chartBackdrop] = useChartBackdrop();
+  const dongSon = chartBackdrop === 'drum';
   return (
-    <div className="w-full min-w-0">
+    <div className="w-full min-w-0" data-chart-theme={dongSon ? 'dongson' : undefined}>
       {/* Thanh chế độ xem Tinh Bàn */}
       <div className="w-full max-w-7xl mx-auto px-5 pt-4 flex flex-wrap items-center justify-between gap-3">
         <div
@@ -50,7 +55,19 @@ const DestinyHubView: React.FC<DestinyHubViewProps> = ({
             }`}
           >
             <Compass className="w-3.5 h-3.5" />
-            <span>Tinh Bàn 12 Cung</span>
+            {dongSon ? (
+              // Tiêu đề hiện lần lượt từng chữ khi mở tab (Animate UI · splitting)
+              <SplittingText
+                text="Tinh Bàn 12 Cung"
+                className="ds-display text-sm"
+                initial={{ y: 10, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ duration: 0.45, ease: 'easeOut' }}
+                stagger={0.04}
+              />
+            ) : (
+              <span>Tinh Bàn 12 Cung</span>
+            )}
           </button>
         </div>
       </div>

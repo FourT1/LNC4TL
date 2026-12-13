@@ -10,6 +10,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { CalendarSubView, TabId } from '../../core/types';
 import { useDayMascot, useMonthScene } from './useThemeAssets';
+import GalaxyBackdrop from './GalaxyBackdrop';
+import DongSonDrum from './DongSonDrum';
+import LacFlock from './LacBird';
+import { supportsWebGL2, type ChartBackdrop } from './chartBackdrop';
 
 /** Thời lượng crossfade ảnh nền (≤ 300ms theo plan §2.4). */
 const FADE_MS = 300;
@@ -18,6 +22,8 @@ const FADE_MS = 300;
 const BACKDROP_OPACITY = 'var(--backdrop-opacity, 0.45)';
 /** Hào quang Hero = 55% độ rõ nền (≈ 0.25 khi nền 0.45) — CH3. */
 const AURA_OPACITY = 'calc(var(--backdrop-opacity, 0.45) * 0.55)';
+/** DEMO Galaxy: ảnh tháng mờ bớt còn ~0.12 để sao nổi rõ mà vẫn giữ chút màu của tháng. */
+const GALAXY_SCENE_OPACITY = '0.12';
 
 interface CrossfadeImageProps {
   src: string | null;
@@ -102,7 +108,8 @@ interface HeroAmbientStageProps {
  * "Hero Ambient Stage" 2 lớp cho subtab Chi tiết Nhật Vận (Q9A/Q9B):
  *  - Desktop: lớp 1 hào quang (ảnh 16:9 cover, blur 36px, opacity = nền × 0.55);
  *    lớp 2 tượng (ảnh 1:1 contain, cao 94%, tâm đặt ở 65% chiều ngang, tan biên mềm).
- *  - Mobile (max-md): khung 460px trên cùng, contain top, tan biên dưới về màu canvas.
+ *  - Mobile (max-md): hào quang 16:9 mờ phủ kín toàn màn (mọi tỉ lệ máy) + tượng 1:1 rộng bằng màn
+ *    ở trên cùng, tan biên dưới vào hào quang.
  */
 const HeroAmbientStage: React.FC<HeroAmbientStageProps> = ({ selectedDate, gender }) => {
   const mascot = useDayMascot(null, selectedDate, gender);
@@ -136,9 +143,21 @@ const HeroAmbientStage: React.FC<HeroAmbientStageProps> = ({ selectedDate, gende
         />
       </div>
 
-      {/* Mobile — ghim cố định khung 460px dưới Top Header 52px, contain top, tan biên dưới (Q9B) */}
+      {/* Mobile lớp 1 — hào quang phủ KÍN toàn màn (mọi tỉ lệ máy: dài, Fold, tablet nhỏ) */}
+      <div className="fixed inset-0 md:hidden overflow-hidden">
+        <CrossfadeImage
+          src={mascot.src16x9}
+          opacity={AURA_OPACITY}
+          className="absolute inset-0 w-full h-full object-cover scale-125"
+          style={{ filter: 'blur(28px)' }}
+        />
+        {/* Phủ tối dần xuống dưới để chữ trên các thẻ luôn dễ đọc */}
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-obsidian-canvas/30 to-obsidian-canvas/70" />
+      </div>
+
+      {/* Mobile lớp 2 — tượng linh vật ở trên cùng, rộng bằng màn, mép dưới tan vào hào quang */}
       <div
-        className="fixed top-[calc(52px+env(safe-area-inset-top))] inset-x-0 h-[460px] md:hidden"
+        className="fixed top-[calc(52px+env(safe-area-inset-top))] inset-x-0 aspect-square max-h-[70vh] md:hidden"
         style={{ WebkitMaskImage: mobileMask, maskImage: mobileMask }}
       >
         <CrossfadeImage
@@ -158,6 +177,8 @@ export interface WorkspaceBackdropProps {
   gender?: '男' | '女' | null;
   /** Đang mở trang Hồ sơ inline trên Mobile → chỉ giữ ảnh tháng, tắt Hero linh vật. */
   isAccountView?: boolean;
+  /** DEMO: nền tab Tinh Bàn — ảnh tháng / Galaxy / Trống đồng (xem chartBackdrop.ts). */
+  chartBackdrop?: ChartBackdrop;
 }
 
 const WorkspaceBackdrop: React.FC<WorkspaceBackdropProps> = ({
@@ -166,10 +187,22 @@ const WorkspaceBackdrop: React.FC<WorkspaceBackdropProps> = ({
   selectedDate,
   gender,
   isAccountView = false,
+  chartBackdrop = 'month',
 }) => {
   const scene = useMonthScene();
   // Điều kiện DUY NHẤT hiển thị linh vật toàn vùng: Lịch → Chi tiết Nhật Vận (và không ở Hồ Sơ)
   const showHero = activeTab === 'calendar' && calendarSubView === 'daily' && !isAccountView;
+  // DEMO nền Tinh Bàn: chỉ ở tab Tinh Bàn, không ở Hồ Sơ; Galaxy cần WebGL2 (không thì giữ ảnh tháng)
+  const onChart = activeTab === 'chart' && !isAccountView;
+  // Lịch tháng dùng chung lựa chọn nền với Tinh Bàn (đồng bộ phong cách); Nhật Vận/Hồ Sơ giữ nền riêng
+  const onCalendarMonth = activeTab === 'calendar' && calendarSubView === 'month' && !isAccountView;
+  const themed = onChart || onCalendarMonth;
+  const showGalaxy = themed && chartBackdrop === 'galaxy' && supportsWebGL2();
+  const showDrum = themed && chartBackdrop === 'drum';
+  // Đàn chim Lạc bay trên ảnh tháng ở Lịch tháng (không ở Nhật Vận, không ở Hồ Sơ)
+  const showFlock = onCalendarMonth;
+  // Trống đồng tự vẽ nền sơn mài → ẩn ảnh tháng; Galaxy giữ ảnh tháng mờ ~0.12.
+  const sceneOpacity = showDrum ? '0' : showGalaxy ? GALAXY_SCENE_OPACITY : BACKDROP_OPACITY;
 
   return (
     <div
@@ -187,10 +220,13 @@ const WorkspaceBackdrop: React.FC<WorkspaceBackdropProps> = ({
       >
         <CrossfadeImage
           src={scene.src}
-          opacity={BACKDROP_OPACITY}
+          opacity={sceneOpacity}
           className="absolute inset-0 w-full h-full object-cover max-md:object-[center_40%] md:object-[center_45%]"
         />
       </div>
+      {showGalaxy && <GalaxyBackdrop />}
+      {showDrum && <DongSonDrum placement={onChart ? 'chart' : 'calendar'} />}
+      {showFlock && <LacFlock />}
       {showHero && <HeroAmbientStage selectedDate={selectedDate} gender={gender} />}
     </div>
   );
