@@ -209,6 +209,9 @@ const App: React.FC = () => {
 
   const commitMobileTab = useCallback(
     (target: MobileTabId) => {
+      // Vào lại tab Nhật Vận từ tab khác → luôn mở ngày hôm nay
+      // (nút "Xem Chi tiết Nhật Vận" ở Lịch đi đường khác nên vẫn giữ ngày đã chọn)
+      if (target === 'daily' && mobileTab !== 'daily') setSelectedDate(new Date());
       const next = applyMobileTabState(
         { activeTab, calendarSubView, mobileAccountOpen },
         target
@@ -217,7 +220,7 @@ const App: React.FC = () => {
       setCalendarSubView(next.calendarSubView);
       setMobileAccountOpen(next.mobileAccountOpen);
     },
-    [activeTab, calendarSubView, mobileAccountOpen]
+    [activeTab, calendarSubView, mobileAccountOpen, mobileTab]
   );
 
   const handleMobileTabChange = useCallback(

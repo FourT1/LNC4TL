@@ -5,7 +5,7 @@
 // ============================================================================
 import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, CalendarSearch, SlidersHorizontal, X } from 'lucide-react';
 import type { PersonProfile } from '../core/types';
 import { useEscapeKey } from './shared/useKeyboardShortcut';
 import { useMonthScene } from './theme/useThemeAssets';
@@ -102,7 +102,7 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
                 <ArrowLeft className="w-5 h-5" strokeWidth={1.5} />
               </button>
               <div className="hidden md:flex w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 items-center justify-center shrink-0">
-                <Sparkles className="w-5 h-5 text-amber-400" strokeWidth={1.5} />
+                <CalendarSearch className="w-5 h-5 text-amber-400" strokeWidth={1.5} />
               </div>
               <div className="min-w-0">
                 <h2

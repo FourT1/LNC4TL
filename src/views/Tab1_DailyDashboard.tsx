@@ -36,6 +36,7 @@ import { getActiveProfile, getProfileFingerprint } from '../data/profile_store';
 import JournalModal from '../components/JournalModal';
 import MasterTuViChatModal from '../components/MasterTuViChatModal';
 import { useMasterChatLauncher } from '../components/chat/useMasterChatLauncher';
+import { useHorizontalSwipe } from '../components/shared/useHorizontalSwipe';
 
 export interface Tab1Props {
   selectedDate: Date;
@@ -228,6 +229,12 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
 
   const isViewingToday = formatIsoDate(currentDate) === formatIsoDate(new Date());
 
+  // Mobile: vuốt trái → ngày kế tiếp, vuốt phải → ngày trước (thay 2 nút ‹ ›)
+  const daySwipe = useHorizontalSwipe({
+    onSwipeLeft: () => goDay(1),
+    onSwipeRight: () => goDay(-1),
+  });
+
   const handleJournalSaved = async () => {
     setJournals(await getJournalsByDate(dateStr));
   };
@@ -254,12 +261,19 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
       } space-y-3 md:space-y-4 min-w-0 animate-fade-in`}
     >
       {/* Date Banner gọn chuẩn PC & Mobile 2B */}
-      <div className="card-glass max-md:rounded-[18px] max-md:px-2 max-md:py-1.5 md:py-4 glow-gold">
+      {/* Mobile: ô ngày tô vàng khi đang xem hôm nay (thay nút "Về hôm nay"); vuốt ngang để đổi ngày */}
+      <div
+        {...daySwipe}
+        className={`card-glass max-md:rounded-[18px] max-md:px-2 max-md:py-1.5 md:py-4 glow-gold ${
+          isViewingToday ? 'max-md:!border-amber-400/70 max-md:!bg-amber-500/15' : ''
+        }`}
+      >
         <div className="flex items-center justify-between gap-2 md:gap-4">
+          <ChevronLeft className="md:hidden w-4 h-4 text-slate-400/40 shrink-0" strokeWidth={1.5} aria-hidden="true" />
           <button
             type="button"
             onClick={() => goDay(-1)}
-            className="btn-secondary p-2 min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0 focus-ring"
+            className="max-md:hidden btn-secondary p-2 min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0 focus-ring"
             title="Ngày trước"
             aria-label="Ngày trước"
           >
@@ -268,14 +282,18 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
 
           <div className="text-center min-w-0 flex-1">
             <div className="flex items-center justify-center gap-1.5 md:gap-2 flex-wrap">
-              <h2 className="text-sm md:text-lg font-bold text-white num-tabular">
+              <h2
+                className={`text-sm md:text-lg font-bold num-tabular ${
+                  isViewingToday ? 'max-md:text-amber-300 md:text-white' : 'text-white'
+                }`}
+              >
                 {formatDateVN(currentDate)}
               </h2>
               {!isViewingToday && (
                 <button
                   type="button"
                   onClick={goToday}
-                  className="max-md:min-h-[28px] max-md:px-2 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/40 hover:bg-amber-500/25 inline-flex items-center transition-colors focus-ring"
+                  className="hidden md:inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/40 hover:bg-amber-500/25 items-center transition-colors focus-ring"
                 >
                   Về hôm nay
                 </button>
@@ -313,10 +331,11 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
             )}
           </div>
 
+          <ChevronRight className="md:hidden w-4 h-4 text-slate-400/40 shrink-0" strokeWidth={1.5} aria-hidden="true" />
           <button
             type="button"
             onClick={() => goDay(1)}
-            className="btn-secondary p-2 min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0 focus-ring"
+            className="max-md:hidden btn-secondary p-2 min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0 focus-ring"
             title="Ngày kế tiếp"
             aria-label="Ngày kế tiếp"
           >
@@ -331,7 +350,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
         <div className="lg:col-span-3 space-y-3 md:space-y-4 min-w-0">
           {/* Thông tin & Điểm ngày */}
           {lunarInfo && (
-            <div className="card-glass max-md:rounded-[16px] max-md:p-3.5">
+            <div {...daySwipe} className="card-glass max-md:rounded-[16px] max-md:p-3.5">
               <h3 className="text-[15px] md:text-base font-bold text-white mb-2 md:mb-3 flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-amber-400 shrink-0" strokeWidth={1.5} />
                 Thông Tin Ngày

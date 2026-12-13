@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { CalendarDays, CalendarPlus, CalendarSearch, ChevronLeft, ChevronRight } from 'lucide-react';
 import { hasFullNatalProfile, meetsProfileRequirement } from '../core/auth';
 import type {
   CalendarEvent,
@@ -31,8 +31,6 @@ import { motion } from 'motion/react';
 import { useHorizontalSwipe } from '../components/shared/useHorizontalSwipe';
 import { useShouldReduceMotion } from '../components/vendor/animate-ui/utils';
 
-/** Khoá localStorage: người dùng đã vuốt đổi tháng ít nhất 1 lần → ẩn gợi ý. */
-const SWIPE_HINT_KEY = 'lnc4tl.monthSwipeHintSeen';
 
 export interface Tab3Props {
   selectedDate: Date;
@@ -301,13 +299,6 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
   // Hướng đổi tháng gần nhất (+1 sau, -1 trước) để lưới trượt đúng chiều
   const [monthDir, setMonthDir] = useState<1 | -1>(1);
   const reduceMotion = useShouldReduceMotion();
-  const [swipeHintSeen, setSwipeHintSeen] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(SWIPE_HINT_KEY) === '1';
-    } catch {
-      return true;
-    }
-  });
 
   const goMonth = (delta: number) => {
     setMonthDir(delta > 0 ? 1 : -1);
@@ -325,24 +316,9 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
   };
 
   // Mobile: vuốt trái → tháng sau, vuốt phải → tháng trước (thay 2 nút ‹ ›)
-  const markSwiped = () => {
-    if (swipeHintSeen) return;
-    setSwipeHintSeen(true);
-    try {
-      localStorage.setItem(SWIPE_HINT_KEY, '1');
-    } catch {
-      /* bỏ qua */
-    }
-  };
   const monthSwipe = useHorizontalSwipe({
-    onSwipeLeft: () => {
-      markSwiped();
-      goMonth(1);
-    },
-    onSwipeRight: () => {
-      markSwiped();
-      goMonth(-1);
-    },
+    onSwipeLeft: () => goMonth(1),
+    onSwipeRight: () => goMonth(-1),
   });
 
   const dayHasEvents = (date: Date): boolean => {
@@ -465,7 +441,7 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
             className="btn-primary min-h-[44px] md:min-h-0 max-md:px-3 flex items-center justify-center gap-1.5 focus-ring"
             title="Tìm ngày đẹp theo việc cần làm"
           >
-            <Sparkles className="w-4 h-4 shrink-0" strokeWidth={1.5} />
+            <CalendarSearch className="w-4 h-4 shrink-0" strokeWidth={1.5} />
             <span className="truncate py-[0.08em]">Tìm Ngày Đẹp</span>
           </button>
         </div>
@@ -485,7 +461,9 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
               >
                 <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
               </button>
-              <div className="max-md:text-left max-md:pl-1.5 md:text-center min-w-0 flex-1">
+              {/* Mobile: ‹ › mờ (chỉ báo vuốt, không bấm được) kẹp phần chữ; phần chữ căn giữa vùng còn lại (trừ 2 icon) */}
+              <ChevronLeft className="md:hidden w-4 h-4 text-slate-400/40 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+              <div className="text-center min-w-0 flex-1">
                 <h2 className="text-[14px] min-[380px]:text-[15px] md:text-lg font-bold text-white num-tabular leading-tight whitespace-nowrap">
                   {monthNames[currentMonth]}, {currentYear}
                 </h2>
@@ -499,10 +477,8 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
                     {lunarMonthInfo.yearCanChi}
                   </p>
                 )}
-                {!swipeHintSeen && (
-                  <p className="md:hidden text-[10px] text-slate-500 leading-tight">‹ vuốt để đổi tháng ›</p>
-                )}
               </div>
+              <ChevronRight className="md:hidden w-4 h-4 text-slate-400/40 shrink-0" strokeWidth={1.5} aria-hidden="true" />
               <button
                 type="button"
                 onClick={() => goMonth(1)}
@@ -531,7 +507,7 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
                   title="Tìm Ngày Đẹp"
                   className="btn-primary !p-0 w-9 h-9 min-[380px]:w-10 min-[380px]:h-10 flex items-center justify-center focus-ring"
                 >
-                  <Sparkles className="w-4 h-4" strokeWidth={1.5} />
+                  <CalendarSearch className="w-4 h-4" strokeWidth={1.5} />
                 </button>
               </div>
             </div>
