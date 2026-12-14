@@ -139,14 +139,18 @@ if ($NoPublish) {
 
 # ---------------------------------------------------------------------------
 Step '7. Commit, gắn tag, push'
+# Máy chưa đặt danh tính git thì dùng danh tính mặc định của dự án (không sửa cấu hình git)
+$gitId = @()
+if (-not (git config user.email)) { $gitId = @('-c', 'user.name=LNC4TL', '-c', 'user.email=lnc4tl@local') }
 git add -- $confPath
 # Lần phát hành trùng số phiên bản đang ghi (ví dụ bản đầu 0.2.0) thì không có gì để commit
 git diff --cached --quiet
 if ($LASTEXITCODE -ne 0) {
-  git commit -m "release: v$Version" -m $Changelog
+  git @gitId commit -m "release: v$Version" -m $Changelog
   if ($LASTEXITCODE -ne 0) { throw 'Commit thất bại.' }
 }
-git tag -a "v$Version" -m "v$Version"
+git @gitId tag -a "v$Version" -m "v$Version"
+if ($LASTEXITCODE -ne 0) { throw 'Gắn tag thất bại.' }
 git push origin main
 if ($LASTEXITCODE -ne 0) { throw 'Push nhánh main thất bại.' }
 git push origin "v$Version"
