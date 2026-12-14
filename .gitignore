@@ -23,3 +23,5 @@ graphify-out/
 .agents/plugins/graphify-mcp/
 
 media/
+# Tệp phát hành do scripts/release.ps1 tạo
+dist-release/

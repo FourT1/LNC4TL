@@ -35,6 +35,8 @@ import {
   subscribeProfileStore,
 } from './data/profile_store';
 import { checkForAppUpdate, openUpdateDownload, type UpdateCheckResult } from './core/updater';
+import { hasNativeApkUpdater } from './core/android_updater';
+import UpdateDialog from './components/UpdateDialog';
 import Sidebar from './components/Sidebar';
 import TopWorkspaceBar from './components/TopWorkspaceBar';
 import ReminderPopup from './components/ReminderPopup';
@@ -273,12 +275,18 @@ const App: React.FC = () => {
     setUpcomingHolidays(holidays);
     setUpcomingSpecialEvents(specialEvents);
     setReminderOpen(true);
+  }, []);
 
-    void checkForAppUpdate().then((res) => {
-      if (res && res.hasUpdate) {
-        setUpdateAvailable(res);
-      }
-    });
+  // Kiểm tra bản mới mỗi lần mở app (không phụ thuộc đăng nhập).
+  // Android có cầu nối LncUpdater → hộp thoại tải & cài APK; còn lại (Windows) → băng thông báo.
+  const nativeApkUpdater = hasNativeApkUpdater();
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void checkForAppUpdate().then((res) => {
+        if (res && res.hasUpdate) setUpdateAvailable(res);
+      });
+    }, 2500);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -457,8 +465,12 @@ const App: React.FC = () => {
 
 
         <main className="relative z-10 h-full min-w-0 overflow-y-auto overflow-x-hidden pb-5 md:pb-0">
-          {/* Banner thông báo cập nhật phiên bản mới (Auto-Update) */}
-          {updateAvailable && updateAvailable.hasUpdate && (
+          {/* Android: hộp thoại Cập nhật / Để sau ("Để sau" → hỏi lại lần mở app tới) */}
+          {updateAvailable && updateAvailable.hasUpdate && nativeApkUpdater && (
+            <UpdateDialog update={updateAvailable} onLater={() => setUpdateAvailable(null)} />
+          )}
+          {/* Windows: banner thông báo cập nhật phiên bản mới */}
+          {updateAvailable && updateAvailable.hasUpdate && !nativeApkUpdater && (
             <div className="mx-3 md:mx-5 mt-3 px-4 py-2.5 bg-obsidian-card border border-amber-500/50 rounded-xl text-xs flex flex-wrap items-center justify-between gap-3 shadow-lg animate-fade-in">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="p-1.5 rounded-lg bg-amber-500/20 text-amber-400 shrink-0">

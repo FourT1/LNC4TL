@@ -81,7 +81,8 @@ for ($i = 0; $i -lt 20; $i++) {
 }
 
 $info = Get-Item -LiteralPath $exe
-$nsis = Join-Path $root 'src-tauri\target\release\bundle\nsis\Lưu Nhật Các_0.1.0_x64-setup.exe'
+# Bộ cài mới nhất (tên chứa số phiên bản lấy từ tauri.conf.json)
+$nsis = (Get-ChildItem -LiteralPath (Join-Path $root 'src-tauri\target\release\bundle\nsis') -Filter '*_x64-setup.exe' | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
 Write-Host ''
 Write-Host 'XONG — đã build và chạy lại app.' -ForegroundColor Green
 Write-Host ('  EXE  : ' + $exe + '  (' + $info.LastWriteTime.ToString('dd/MM/yyyy HH:mm') + ')')

@@ -84,7 +84,7 @@ LNC4TL/
 │   ├── ai-gateway/         # Trạm trung chuyển AI cục bộ (server.mjs, supabase-edge-index.ts)
 │   ├── build-app.ps1       # Script build 5 bước (TSC, Vite, đóng app, NSIS, mở lại app)
 │   ├── start-ai-gateway.ps1# Khởi động/khởi động lại trạm AI Gateway trên cổng 8787
-│   └── publish-update.ps1  # Nâng version, đóng gói và gửi thông báo cập nhật
+│   └── release.ps1         # Phát hành bản mới: build APK đã ký + bộ cài Windows, tạo GitHub Release
 ├── docs/                   # Tài liệu thiết kế nghiệp vụ (BA_PLAN_QUAN_LY_THU_CHI_SAU.md)
 ├── AGENTS.md               # Quy ước bắt buộc khi làm việc trong repository
 └── package.json
@@ -157,7 +157,7 @@ Sau khi mở ứng dụng, vào **Cài Đặt Tài Khoản → Tài Khoản & Ga
 
 ### Phát hành phiên bản cập nhật
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\publish-update.ps1 -Version "0.2.1" -Changelog "Mô tả thay đổi"
+powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version "0.2.1" -Changelog "Mô tả thay đổi"
 ```
 
 ---

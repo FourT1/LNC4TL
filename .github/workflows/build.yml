@@ -58,25 +58,6 @@ jobs:
           workspaces: src-tauri
       - run: npm ci
       - run: npm run build
-      - name: Chuẩn bị khóa ký
-        id: sign
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-        run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "Chưa có khóa ký trong GitHub Secrets, build bản debug."
-            echo "mode=debug" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
-          {
-            echo "keyAlias=$KEY_ALIAS"
-            echo "password=$KEYSTORE_PASSWORD"
-            echo "storeFile=$RUNNER_TEMP/upload.jks"
-          } > src-tauri/gen/android/keystore.properties
-          echo "mode=release" >> "$GITHUB_OUTPUT"
       - name: Build APK
         run: |
           # Runner ubuntu có sẵn NDK; ANDROID_NDK_LATEST_HOME là biến môi trường của runner (không có trong context env).
@@ -84,12 +65,9 @@ jobs:
           echo "NDK_HOME=$NDK_HOME"
           # versionCode tăng theo số lần chạy CI để cài đè bản cũ không lỗi.
           echo "{\"build\":{\"beforeBuildCommand\":\"echo frontend already built\"},\"bundle\":{\"android\":{\"versionCode\":${{ github.run_number }}}}}" > .tauri-build.json
-          if [ "${{ steps.sign.outputs.mode }}" = "release" ]; then
-            npx tauri android build --apk --target aarch64 --target x86_64 -c .tauri-build.json
-          else
-            npx tauri android build --apk --debug --target aarch64 --target x86_64 -c .tauri-build.json
-          fi
+          # CI chỉ kiểm tra build (bản debug). Bản phát hành ký bằng khóa trên máy chủ app qua scripts/release.ps1.
+          npx tauri android build --apk --debug --target aarch64 --target x86_64 -c .tauri-build.json
       - uses: actions/upload-artifact@v4
         with:
-          name: android-apk-${{ steps.sign.outputs.mode }}
+          name: android-apk-debug
           path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk

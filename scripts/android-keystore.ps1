@@ -6,12 +6,14 @@ $ErrorActionPreference = 'Stop'
 $KeyDir   = Join-Path $env:USERPROFILE 'LNC-keystore'
 $KeyFile  = Join-Path $KeyDir 'lnc4tl-upload.jks'
 $Alias    = 'upload'
-$Secrets  = 'https://github.com/FourT1/LNC4TL/settings/secrets/actions/new'
 
-function Pause-Step($msg) { Write-Host ''; Read-Host "$msg  (Enter để tiếp tục)" | Out-Null }
 
 # 1. Cần keytool (đi kèm Java)
 $keytool = Get-Command keytool -ErrorAction SilentlyContinue
+# Không có trên PATH thì dùng JDK cài sẵn cho Android trên máy này
+if (-not $keytool -and (Test-Path 'C:\Users\Admin\Android\jdk-17\bin\keytool.exe')) {
+    $keytool = Get-Command 'C:\Users\Admin\Android\jdk-17\bin\keytool.exe'
+}
 if (-not $keytool) {
     Write-Host 'Chưa có keytool (Java). Cài bằng lệnh sau rồi mở cửa sổ PowerShell MỚI và chạy lại script:' -ForegroundColor Yellow
     Write-Host '    winget install Microsoft.OpenJDK.17'
@@ -39,27 +41,13 @@ while ($true) {
 
 # Truyền mật khẩu qua biến môi trường để không lộ trên dòng lệnh
 $env:LNC_KS_PASS = $s1
-& keytool -genkeypair -v -keystore $KeyFile -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 10000 `
+& $keytool.Source -genkeypair -v -keystore $KeyFile -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 10000 `
     -alias $Alias -dname 'CN=Luu Nhat Cac, O=LNC4TL, C=VN' -storepass:env LNC_KS_PASS -keypass:env LNC_KS_PASS
 Remove-Item Env:LNC_KS_PASS
 if (-not (Test-Path $KeyFile)) { throw 'keytool không tạo được khóa.' }
 Write-Host "Đã tạo khóa: $KeyFile" -ForegroundColor Green
 
-# 4. Đưa lên GitHub Secrets (làm tay trên web, 3 secret)
-$b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($KeyFile))
-Set-Clipboard -Value $b64
-Write-Host ''
-Write-Host 'Bước tiếp theo: thêm 3 secret trên GitHub. Trang thêm secret sẽ mở ra.' -ForegroundColor Cyan
-Start-Process $Secrets
-Pause-Step 'Secret 1: Name = ANDROID_KEYSTORE_BASE64, Secret = dán (Ctrl+V), nội dung đã có sẵn trong clipboard. Bấm "Add secret".'
-Set-Clipboard -Value $Alias
-Start-Process $Secrets
-Pause-Step "Secret 2: Name = ANDROID_KEY_ALIAS, Secret = $Alias (đã có trong clipboard). Bấm ""Add secret""."
-Set-Clipboard -Value ' '
-Start-Process $Secrets
-Pause-Step 'Secret 3: Name = ANDROID_KEYSTORE_PASSWORD, Secret = mật khẩu bạn vừa đặt (tự gõ). Bấm "Add secret".'
-
-# 5. Backup
+# 4. Backup (khóa chỉ nằm trên máy này, KHÔNG đưa lên GitHub)
 Write-Host ''
 Write-Host 'QUAN TRỌNG: backup khóa ngay.' -ForegroundColor Yellow
 Write-Host "  - Chép file $KeyFile lên Google Drive/USB (ít nhất 2 nơi)."
@@ -67,4 +55,4 @@ Write-Host '  - Lưu mật khẩu vào trình quản lý mật khẩu.'
 Write-Host '  - Không commit file .jks vào repo.'
 Start-Process explorer.exe -ArgumentList "`"$KeyDir`""
 Write-Host ''
-Write-Host 'Xong. Lần build CI tiếp theo sẽ ra APK đã ký.' -ForegroundColor Green
+Write-Host 'Xong. Phát hành bản mới bằng: powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version x.y.z -Changelog "..."' -ForegroundColor Green

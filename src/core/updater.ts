@@ -1,9 +1,9 @@
 import { CURRENT_APP_VERSION, isNewerVersionAvailable, type AppVersionInfo } from './version';
 import { fetchWithTimeout } from './shared/http';
-import { openExternalUrl } from './shared/runtime';
+import { isAndroidRuntime, openExternalUrl } from './shared/runtime';
 import { safeTrim } from './shared/text';
 
-const APP_VERSION_STORAGE_KEY = 'lnc4tl:latest_app_version_v1';
+const APP_VERSION_STORAGE_KEY = 'lnc4tl:latest_app_version_v2';
 
 /** Đường dẫn trang phát hành GitHub Releases mặc định của Lưu Nhật Các */
 export const GITHUB_RELEASES_PAGE_URL = 'https://github.com/FourT1/LNC4TL/releases/latest';
@@ -58,12 +58,14 @@ export function sanitizeUpdateDownloadUrl(rawUrl?: string): string {
   return GITHUB_RELEASES_PAGE_URL;
 }
 
-/** Chọn URL bộ cài Windows ưu tiên từ danh sách asset của GitHub Release */
+/** Chọn tệp cài theo nền tảng: Android lấy `.apk`, Windows lấy `.exe`/`.msi` */
 function pickReleaseDownloadUrl(release: GitHubReleaseResponse): string {
   const assets = Array.isArray(release.assets) ? release.assets : [];
+  const wantApk = isAndroidRuntime();
   const installer = assets.find((a) => {
     const name = (a.name || '').toLowerCase();
-    return Boolean(a.browser_download_url) && (name.endsWith('.exe') || name.endsWith('.msi'));
+    if (!a.browser_download_url) return false;
+    return wantApk ? name.endsWith('.apk') : name.endsWith('.exe') || name.endsWith('.msi');
   });
   return sanitizeUpdateDownloadUrl(installer?.browser_download_url || release.html_url);
 }

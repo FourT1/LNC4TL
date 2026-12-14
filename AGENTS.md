@@ -47,6 +47,9 @@ powershell -ExecutionPolicy Bypass -File scripts\build-app.ps1
 ## 3. Cách build trên máy này
 - Máy **không có `pnpm`** trên PATH, nhưng `tauri.conf.json` đặt
   `beforeBuildCommand: "pnpm build"` → **không sửa `tauri.conf.json`**.
+  Ngoại lệ duy nhất: trường `"version"` — nguồn số phiên bản duy nhất của app
+  (Android `versionName`/`versionCode` và `src/core/version.ts` lấy từ đây), do
+  `scripts\release.ps1` ghi khi phát hành.
   Tạo config tạm để bỏ qua bước build frontend trùng lặp:
 
 ```powershell
@@ -61,6 +64,13 @@ Remove-Item -LiteralPath .tauri-build.json -Force
 - Output:
   - `src-tauri\target\release\lnc4tl.exe`
   - `src-tauri\target\release\bundle\nsis\Lưu Nhật Các_0.1.0_x64-setup.exe`
+
+## 3b. Phát hành bản mới (APK + bộ cài Windows)
+- Chạy trên nhánh `main`, không còn thay đổi chưa commit:
+  `powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version x.y.z -Changelog "..."`
+- Script hỏi mật khẩu khóa ký (người dùng tự gõ), build, gắn tag `vx.y.z`, push và tạo GitHub Release.
+  App tự hỏi cập nhật ở lần mở tiếp theo (Android: `UpdateDialog` + `ApkUpdater.kt`; Windows: băng thông báo).
+- Khóa ký chỉ nằm ở `%USERPROFILE%\LNC-keystore`, không commit, không đưa lên GitHub. Agent không nhập mật khẩu khóa.
 
 ## 4. Encoding / kiểu xuống dòng
 - `src/core/trach_nhat_engine.ts`: **LF**.

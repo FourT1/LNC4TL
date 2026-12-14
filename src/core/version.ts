@@ -2,8 +2,9 @@
 // version.ts — Quản lý phiên bản phần mềm & Thông tin cập nhật (LNC4TL)
 // ============================================================================
 
-export const CURRENT_APP_VERSION = '0.2.0';
-export const CURRENT_BUILD_DATE = '18/11/2026';
+// Lấy từ src-tauri/tauri.conf.json lúc build (vite.config.ts → define); không ghi tay ở đây.
+export const CURRENT_APP_VERSION: string = __APP_VERSION__;
+export const CURRENT_BUILD_DATE: string = __APP_BUILD_DATE__;
 
 export interface AppVersionInfo {
   latestVersion: string;
