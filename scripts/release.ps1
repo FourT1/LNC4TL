@@ -46,7 +46,8 @@ $gh = $null
 if (-not $NoPublish) {
   $branch = (git rev-parse --abbrev-ref HEAD).Trim()
   if ($branch -ne 'main') { throw "Phải phát hành từ nhánh main (đang ở '$branch')." }
-  $dirty = git status --porcelain --untracked-files=no
+  # So nội dung (git diff), bỏ qua tệp chỉ khác kiểu xuống dòng do công cụ build tự sinh lại
+  $dirty = git -c core.safecrlf=false diff --name-only HEAD --
   if ($dirty) { throw ("Còn thay đổi chưa commit:" + [Environment]::NewLine + ($dirty -join [Environment]::NewLine)) }
   if (git tag --list "v$Version") { throw "Tag v$Version đã tồn tại." }
   $ghCmd = Get-Command gh -ErrorAction SilentlyContinue
