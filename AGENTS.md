@@ -24,21 +24,28 @@
   ```
 - Khi bàn giao, ghi SHA của HEAD và các tệp còn sửa dở. Sang phiên sau, dùng `git diff --name-status <SHA-đã-ghi> HEAD` để tìm các tệp đổi qua commit, rồi xem `git diff <SHA-đã-ghi> HEAD -- <tệp>` ở phần liên quan. `git status` còn liệt kê tệp mới chưa được theo dõi (`??`). Với tệp đang có người cùng sửa, đối chiếu lại diff ngay trước khi ghi.
 
-### 2.3. Luôn build lại và chạy lại phần mềm
+### 2.3. Ưu tiên điện thoại — luôn build lại và kiểm tra trên giao diện điện thoại
+
+Từ bản 0.2.1 dự án **tập trung phát triển cho điện thoại (Android)**, **tạm dừng cập nhật bản máy tính**:
+không thiết kế, không kiểm thử, không phát hành bản Windows cho tới khi người dùng yêu cầu lại.
+Chỉ sửa nhánh mobile (`max-md:`); các lớp `md:` giữ nguyên.
 
 Mỗi khi **thêm / sửa / xoá chức năng, tính năng** (bất kỳ thay đổi nào trong `src/`),
-**không được dừng ở việc sửa code**. Phải làm đủ 4 bước, đúng thứ tự:
+**không được dừng ở việc sửa code**. Phải làm đủ các bước, đúng thứ tự:
 
 1. `npx tsc --noEmit -p tsconfig.json` → phải **0 lỗi**.
 2. `npm run build` → build lại frontend vào `dist/`.
-3. Build lại app Tauri + bộ cài NSIS (xem mục 3).
-4. **Chạy lại phần mềm**: đóng tiến trình `lnc4tl` đang chạy (nếu có) rồi mở
-   `src-tauri\target\release\lnc4tl.exe`, xác nhận cửa sổ "Lưu Nhật Các" hiện ra.
+3. **Kiểm tra trên giao diện cỡ điện thoại** kèm ảnh chụp: chạy `npm run dev` (cổng 1420) và mở
+   trong trình duyệt ở khung 375×812 với user agent Android. Máy này **không chạy được trình giả lập
+   Android** (chưa bật hypervisor), nên bàn phím ảo chỉ giả lập được bằng cách co chiều cao khung nhìn;
+   hành vi thật phải do người dùng xác nhận trên máy thật sau khi phát hành.
+4. Build APK debug để chắc phần Android còn biên dịch được (xem biến môi trường trong `scripts\release.ps1`):
+   `npx tauri android build --apk --debug --target aarch64 -c .tauri-build.json`.
 
-Chỉ báo "đã cập nhật" **sau khi** app mới chạy được. Báo cáo cần nêu: file đã sửa,
-đường dẫn `.exe`, bộ cài NSIS và giờ build.
+Chỉ báo "đã cập nhật" **sau khi** đã kiểm tra xong. Báo cáo cần nêu: file đã sửa, ảnh chụp đã kiểm tra,
+phần nào chưa kiểm tra được trên máy thật.
 
-Chạy gộp toàn bộ quy trình:
+Build bộ cài Windows (mục 3) là **tuỳ chọn**, chỉ làm khi người dùng yêu cầu:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\build-app.ps1
@@ -65,11 +72,13 @@ Remove-Item -LiteralPath .tauri-build.json -Force
   - `src-tauri\target\release\lnc4tl.exe`
   - `src-tauri\target\release\bundle\nsis\Lưu Nhật Các_0.1.0_x64-setup.exe`
 
-## 3b. Phát hành bản mới (APK + bộ cài Windows)
+## 3b. Phát hành bản mới (chỉ APK)
 - Chạy trên nhánh `main`, không còn thay đổi chưa commit:
   `powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version x.y.z -Changelog "..."`
-- Script hỏi mật khẩu khóa ký (người dùng tự gõ), build, gắn tag `vx.y.z`, push và tạo GitHub Release.
-  App tự hỏi cập nhật ở lần mở tiếp theo (Android: `UpdateDialog` + `ApkUpdater.kt`; Windows: băng thông báo).
+- Script hỏi mật khẩu khóa ký (người dùng tự gõ), build APK, gắn tag `vx.y.z`, push và tạo GitHub Release
+  **chỉ kèm APK**. Thêm `-WithWindows` nếu muốn build và đính kèm cả bộ cài Windows.
+  App Android tự hỏi cập nhật ở lần mở tiếp theo (`UpdateDialog` + `ApkUpdater.kt`). Bản Windows không báo
+  cập nhật khi bản phát hành mới không có tệp `.exe` (`src/core/updater.ts`).
 - Khóa ký chỉ nằm ở `%USERPROFILE%\LNC-keystore`, không commit, không đưa lên GitHub. Agent không nhập mật khẩu khóa.
 
 ## 4. Encoding / kiểu xuống dòng
