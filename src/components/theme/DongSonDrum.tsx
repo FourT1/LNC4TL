@@ -86,23 +86,18 @@ const Layer: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   </svg>
 );
 
-/** Vị trí đặt mặt trống: Tinh Bàn (giữa, sau lưới cung) hoặc Lịch tháng (lệch góc dưới phải, nhạt hơn). */
-export type DrumPlacement = 'chart' | 'calendar';
+/**
+ * Mặt trống đặt MỘT chỗ cho mọi màn hình (Đăng nhập, Lịch, Nhật Vận, Tinh Bàn, Hồ Sơ):
+ * tâm trống trùng tâm màn hình; mobile rộng 150% bề ngang (cắt đều hai bên), desktop ~92% cạnh ngắn.
+ * Nhờ vậy chuyển màn hình trống không nhảy chỗ và các vành quay liên tục.
+ */
+const DRUM_FRAME = 'left-1/2 top-1/2 w-[150vw] md:w-[min(92vh,92vw)]';
 
-const DRUM_FRAME: Record<DrumPlacement, string> = {
-  // Tinh Bàn: mobile tâm ~60% chiều cao, rộng 150% màn; desktop ~92% chiều cao, chính giữa
-  chart:
-    'left-1/2 top-[60%] md:top-1/2 w-[150vw] md:w-[min(92vh,92vw)] opacity-80',
-  // Lịch tháng: tâm gần góc dưới phải → chỉ lộ ~1/3 mặt trống thành vòng cung lớn sau lưới ngày
-  calendar:
-    'left-[85%] top-[92%] md:left-[80%] md:top-[62%] w-[170vw] md:w-[min(115vh,95vw)] opacity-50',
-};
+/** Độ đậm mặt trống dùng chung cho mọi màn hình (0–1). */
+export const DRUM_OPACITY = 0.6;
 
-/** Tâm vùng sáng của nền sơn mài đặt gần tâm trống. */
-const LACQUER_CENTER: Record<DrumPlacement, string> = {
-  chart: '50% 58%',
-  calendar: '75% 80%',
-};
+/** Tâm vùng sáng của nền sơn mài trùng tâm trống. */
+const LACQUER_CENTER = '50% 50%';
 
 /** Nền sơn mài: nâu cánh gián ở tâm → đen son ở rìa, điểm đỏ thắm phía dưới + hạt nhiễu tĩnh. */
 export const LacquerBackdrop: React.FC<{ center?: string }> = ({ center = '50% 58%' }) => (
@@ -118,7 +113,10 @@ export const LacquerBackdrop: React.FC<{ center?: string }> = ({ center = '50% 5
   </>
 );
 
-const DongSonDrum: React.FC<{ placement?: DrumPlacement }> = ({ placement = 'chart' }) => {
+const DongSonDrum: React.FC<{
+  /** Bật gợn sáng + chim tăng tốc khi chạm cung (chỉ ở Tinh Bàn). */
+  pulseEnabled?: boolean;
+}> = ({ pulseEnabled = false }) => {
   const reduce = useShouldReduceMotion();
   const rotOuter = useMotionValue(0);
   const rotMid = useMotionValue(0);
@@ -138,8 +136,8 @@ const DongSonDrum: React.FC<{ placement?: DrumPlacement }> = ({ placement = 'cha
   });
 
   usePalacePulse(() => {
-    // Gợn sáng chỉ ở Tinh Bàn (chạm cung); Lịch giữ yên tĩnh
-    if (reduce || placement !== 'chart') return;
+    // Gợn sáng chỉ ở Tinh Bàn (chạm cung); các màn hình khác giữ yên tĩnh
+    if (reduce || !pulseEnabled) return;
     setPulseKey((k) => k + 1);
     birdBoost.jump(10);
     birdBoost.set(1);
@@ -154,10 +152,13 @@ const DongSonDrum: React.FC<{ placement?: DrumPlacement }> = ({ placement = 'cha
 
   return (
     <div className="max-md:fixed max-md:inset-0 md:absolute md:inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
-      <LacquerBackdrop center={LACQUER_CENTER[placement]} />
+      <LacquerBackdrop center={LACQUER_CENTER} />
 
-      {/* Khung mặt trống: vị trí / cỡ / độ đậm theo placement (xem DRUM_FRAME) */}
-      <div className={`absolute aspect-square -translate-x-1/2 -translate-y-1/2 ${DRUM_FRAME[placement]}`}>
+      {/* Khung mặt trống: cùng vị trí / cỡ / độ đậm ở mọi màn hình (xem DRUM_FRAME, DRUM_OPACITY) */}
+      <div
+        className={`absolute aspect-square -translate-x-1/2 -translate-y-1/2 ${DRUM_FRAME}`}
+        style={{ opacity: DRUM_OPACITY }}
+      >
         {/* Vành ngoài: răng cưa + vòng chấm, xoay thuận chiều 300 giây/vòng */}
         <motion.div className="absolute inset-0" style={{ rotate: rotOuter }}>
           <Layer>

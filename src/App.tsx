@@ -53,6 +53,8 @@ import WorkspaceBackdrop from './components/theme/WorkspaceBackdrop';
 import {
   useChartBackdrop,
 } from './components/theme/chartBackdrop';
+import { useKeyboardViewport } from './components/shared/useKeyboardViewport';
+import { emitLacFlock } from './components/theme/lacFlockBus';
 
 /** Phím tắt Alt+số → phân hệ tương ứng. */
 const TAB_SHORTCUTS: Record<string, TabId> = {
@@ -111,6 +113,8 @@ const App: React.FC = () => {
   const [mobileAccountOpen, setMobileAccountOpen] = useState(false);
   // Nền Lịch tháng & Tinh Bàn: chọn trong Hồ Sơ → Giao diện (ChartBackdropPicker)
   const [chartBackdrop] = useChartBackdrop();
+  // Bàn phím ảo: ẩn thanh tab khi mở, trả vị trí cuộn của trang về 0 khi đóng
+  useKeyboardViewport();
   const [loginRegisterPrompt, setLoginRegisterPrompt] = useState(false);
   const [profileGate, setProfileGate] = useState<{
     featureName: string;
@@ -328,6 +332,8 @@ const App: React.FC = () => {
     setActiveTab('calendar');
     setCalendarSubView('month');
     setAuthSession(session);
+    // Đăng nhập thành công → đàn chim Lạc bay ngang một lượt làm hiệu ứng chuyển cảnh
+    emitLacFlock('right');
     const profile = getActiveProfile() || (await getCurrentPersonalProfile());
     setActiveProfile(profile);
     void notifyUpcomingEventsOnce(session.accountId);
@@ -418,6 +424,15 @@ const App: React.FC = () => {
   if (!authSession) {
     return (
       <ThemeProvider viewMonth={viewMonth}>
+        {/* Cùng vị trí + key với lớp nền trong khung app → không bị gắn lại khi đăng nhập */}
+        <WorkspaceBackdrop
+          key="app-backdrop"
+          activeTab={activeTab}
+          calendarSubView={calendarSubView}
+          selectedDate={selectedDate}
+          isLoginView
+          chartBackdrop={chartBackdrop}
+        />
         <LoginScreen
           onAuthenticated={(s) => void handleAuthenticated(s)}
           initialRegisterPrompt={loginRegisterPrompt}
@@ -430,7 +445,17 @@ const App: React.FC = () => {
 
   return (
     <ThemeProvider viewMonth={viewMonth}>
-    <div className="h-screen supports-[height:100dvh]:h-[100dvh] w-full flex overflow-hidden bg-obsidian-canvas">
+    {/* Lớp nền duy nhất của cả app (fixed, z-0): luôn gắn nên chuyển động không ngắt khi đổi tab */}
+    <WorkspaceBackdrop
+      key="app-backdrop"
+      activeTab={activeTab}
+      calendarSubView={calendarSubView}
+      selectedDate={selectedDate}
+      gender={activeProfile?.gender}
+      isAccountView={mobileAccountOpen}
+      chartBackdrop={chartBackdrop}
+    />
+    <div className="relative z-10 h-screen supports-[height:100dvh]:h-[100dvh] w-full flex overflow-hidden">
       <Sidebar
         activeTab={activeTab}
         onTabChange={handleTabChange}
@@ -452,17 +477,8 @@ const App: React.FC = () => {
           mobileTab={mobileTab}
         />
 
-        {/* Vùng làm việc: wrapper không cuộn giữ lớp nền (ảnh tháng + Hero linh vật), chỉ <main> cuộn */}
+        {/* Vùng làm việc: wrapper không cuộn, chỉ <main> cuộn (lớp nền nằm ở gốc app) */}
         <div className="relative flex-1 min-h-0 overflow-hidden">
-          <WorkspaceBackdrop
-            activeTab={activeTab}
-            calendarSubView={calendarSubView}
-            selectedDate={selectedDate}
-            gender={activeProfile?.gender}
-            isAccountView={mobileAccountOpen}
-            chartBackdrop={chartBackdrop}
-          />
-
 
         <main className="relative z-10 h-full min-w-0 overflow-y-auto overflow-x-hidden pb-5 md:pb-0">
           {/* Android: hộp thoại Cập nhật / Để sau ("Để sau" → hỏi lại lần mở app tới) */}

@@ -69,7 +69,7 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
         e.preventDefault();
         onSend();
       }}
-      className="px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:p-4 bg-obsidian-rail/95 md:bg-slate-950/90 backdrop-blur-lg md:backdrop-blur-none border-t border-slate-800 flex items-end gap-2 md:gap-2.5 shrink-0"
+      className="px-3 pt-2.5 pb-safe-min md:p-4 bg-obsidian-rail/95 md:bg-slate-950/90 backdrop-blur-lg md:backdrop-blur-none border-t border-slate-800 flex items-end gap-2 md:gap-2.5 shrink-0"
     >
       <textarea
         ref={textareaRef}

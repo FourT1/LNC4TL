@@ -16,6 +16,7 @@ import {
 } from '../../data/db';
 import OtpVerifyPanel from './OtpVerifyPanel';
 import { ErrorBanner, SuccessBanner } from '../shared/StatusBanner';
+import { isAndroidRuntime } from '../../core/shared/runtime';
 
 export interface ForgotPasswordPanelProps {
   initialEmail?: string;
@@ -186,7 +187,7 @@ const ForgotPasswordPanel: React.FC<ForgotPasswordPanelProps> = ({
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Ít nhất 6 ký tự"
               className="input-field min-h-[44px] pl-10 pr-11 text-base md:text-sm"
-              autoFocus
+              autoFocus={!isAndroidRuntime()}
               required
             />
             <button
@@ -271,7 +272,7 @@ const ForgotPasswordPanel: React.FC<ForgotPasswordPanelProps> = ({
             onChange={(e) => setEmail(e.target.value)}
             placeholder="Nhập địa chỉ email của bạn"
             className="input-field min-h-[44px] pl-10 text-base md:text-sm"
-            autoFocus
+            autoFocus={!isAndroidRuntime()}
             required
           />
         </div>

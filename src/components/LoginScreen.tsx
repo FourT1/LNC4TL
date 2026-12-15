@@ -21,9 +21,6 @@ import OtpVerifyPanel from './auth/OtpVerifyPanel';
 import ForgotPasswordPanel from './auth/ForgotPasswordPanel';
 import BrandEmblem from './shared/BrandEmblem';
 import { ErrorBanner, SuccessBanner } from './shared/StatusBanner';
-import { defaultAssetUrl, monthSlot } from '../core/theme';
-import { useOptionalTheme } from './theme/ThemeProvider';
-import { useIsMobileViewport } from './theme/useThemeAssets';
 
 interface LoginScreenProps {
   onAuthenticated: (session: AuthSession) => void;
@@ -215,33 +212,11 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
 
   const inSubFlow = Boolean(pendingSignupOtpEmail) || forgotPasswordOpen;
 
-  // Nền phong cảnh của tháng hiện tại (M-CH4): dùng ThemeProvider nếu có, fallback ảnh mặc định
-  const theme = useOptionalTheme();
-  const isMobile = useIsMobileViewport();
-  const nowMonth0 = theme?.viewMonth.month0 ?? new Date().getMonth();
-  const currentMonthSlot = monthSlot(nowMonth0);
-  const backdropVariant =
-    isMobile && theme?.hasCustomSlot(currentMonthSlot, 'mobile') ? 'mobile' : 'main';
-
-  useEffect(() => {
-    theme?.ensureSlotImage(currentMonthSlot, backdropVariant);
-  }, [theme, currentMonthSlot, backdropVariant]);
-
-  const backdropSrc =
-    (theme ? theme.getMonthImageSrc(nowMonth0, backdropVariant) : null) ??
-    defaultAssetUrl(currentMonthSlot);
-
   return (
-    <div className="relative min-h-screen supports-[min-height:100dvh]:min-h-[100dvh] w-full bg-obsidian-canvas text-slate-200 flex items-center justify-center px-3.5 py-6 sm:p-4 overflow-y-auto">
-      <img
-        src={backdropSrc}
-        alt=""
-        aria-hidden="true"
-        draggable={false}
-        decoding="async"
-        className="fixed inset-0 z-0 w-full h-full object-cover object-[center_40%] md:object-[center_45%] pointer-events-none select-none"
-        style={{ opacity: 'var(--backdrop-opacity, 0.45)' }}
-      />
+    // Nền trong suốt: lớp nền chung của app (WorkspaceBackdrop ở gốc) hiện phía sau.
+    // Cao đúng bằng khung nhìn + tự cuộn bên trong: khi bàn phím mở, thẻ cuộn trong khung này
+    // thay vì làm cả trang bị đẩy lên (my-auto giữ thẻ ở giữa khi còn chỗ).
+    <div className="relative z-10 h-screen supports-[height:100dvh]:h-[100dvh] w-full text-slate-200 flex items-start justify-center px-3.5 py-6 sm:p-4 overflow-y-auto">
 
       <div className="relative z-10 w-full max-w-lg bg-obsidian-card/[0.90] backdrop-blur-md border border-slate-700/70 border-t-[3px] border-t-accent rounded-[18px] md:rounded-2xl shadow-2xl overflow-hidden my-auto">
         {/* Header thương hiệu */}

@@ -37,6 +37,7 @@ import JournalModal from '../components/JournalModal';
 import MasterTuViChatModal from '../components/MasterTuViChatModal';
 import { useMasterChatLauncher } from '../components/chat/useMasterChatLauncher';
 import { useHorizontalSwipe } from '../components/shared/useHorizontalSwipe';
+import { emitLacFlock } from '../components/theme/lacFlockBus';
 
 export interface Tab1Props {
   selectedDate: Date;
@@ -231,8 +232,15 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
 
   // Mobile: vuốt trái → ngày kế tiếp, vuốt phải → ngày trước (thay 2 nút ‹ ›)
   const daySwipe = useHorizontalSwipe({
-    onSwipeLeft: () => goDay(1),
-    onSwipeRight: () => goDay(-1),
+    // Chim Lạc bay cùng chiều ngón tay (chỉ khi vuốt; bấm nút / chọn ngày thì không)
+    onSwipeLeft: () => {
+      goDay(1);
+      emitLacFlock('left');
+    },
+    onSwipeRight: () => {
+      goDay(-1);
+      emitLacFlock('right');
+    },
   });
 
   const handleJournalSaved = async () => {

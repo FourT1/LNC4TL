@@ -236,7 +236,7 @@ const JournalModal: React.FC<JournalModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg max-h-[90vh] max-md:max-w-none max-md:max-h-[92dvh] max-md:rounded-t-[24px] max-md:rounded-b-none max-md:pb-[env(safe-area-inset-bottom)] flex flex-col bg-slate-900 border border-slate-700 rounded-xl shadow-2xl leading-relaxed overflow-hidden"
+        className="w-full max-w-lg max-h-[90vh] max-md:max-w-none max-md:max-h-[92dvh] max-md:rounded-t-[24px] max-md:rounded-b-none sheet-safe-bottom flex flex-col bg-slate-900 border border-slate-700 rounded-xl shadow-2xl leading-relaxed overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Thanh nắm kéo gợi ý Bottom Sheet trên Mobile */}

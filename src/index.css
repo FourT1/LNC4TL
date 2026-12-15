@@ -251,19 +251,39 @@
   letter-spacing: 0.01em;
 }
 
-/* Đàn chim Lạc ở Lịch tháng: bay ngang từ ngoài mép trái sang ngoài mép phải + nhấp nhô nhẹ */
-@keyframes lac-fly {
-  from { transform: translateX(-20vw); }
-  to { transform: translateX(115vw); }
+/* Đàn chim Lạc: bay ngang MỘT lượt từ ngoài mép này sang ngoài mép kia + nhấp nhô nhẹ */
+@keyframes lac-fly-right {
+  from { transform: translateX(-30vw); }
+  to { transform: translateX(120vw); }
+}
+@keyframes lac-fly-left {
+  from { transform: translateX(120vw); }
+  to { transform: translateX(-30vw); }
 }
 @keyframes lac-bob {
   0%, 100% { transform: translateY(0); }
   30% { transform: translateY(-8px); }
   65% { transform: translateY(5px); }
 }
-.lac-fly { animation: lac-fly 80s linear infinite; will-change: transform; }
+.lac-fly-right { animation: lac-fly-right 2.8s cubic-bezier(0.45, 0.05, 0.55, 0.95) both; will-change: transform; }
+.lac-fly-left { animation: lac-fly-left 2.8s cubic-bezier(0.45, 0.05, 0.55, 0.95) both; will-change: transform; }
 .lac-bob { animation: lac-bob 10s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .lac-fly { animation: none; transform: translateX(var(--lac-still-x, 20vw)); }
+  .lac-fly-right, .lac-fly-left { animation: none; display: none; }
   .lac-bob { animation: none; }
 }
+
+/* Đệm đáy theo vùng an toàn (thanh điều hướng hệ thống) */
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+@media (max-width: 767.98px) {
+  .sheet-safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+  .pb-safe-min { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+}
+/* Bàn phím ảo đang mở (xem useKeyboardViewport.ts): WebView đã co lên trên bàn phím nên
+   không cộng thêm đệm vùng an toàn, và ẩn thanh tab đáy để nhường chỗ cho nội dung. */
+html[data-keyboard='open'] .pb-safe,
+html[data-keyboard='open'] .sheet-safe-bottom { padding-bottom: 0; }
+@media (max-width: 767.98px) {
+  html[data-keyboard='open'] .pb-safe-min { padding-bottom: 0.75rem; }
+}
+html[data-keyboard='open'] .mobile-bottom-nav { display: none; }

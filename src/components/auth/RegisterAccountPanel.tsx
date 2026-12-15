@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, Lock, Mail, Sparkles } from 'lucide-react';
+import { isAndroidRuntime } from '../../core/shared/runtime';
 
 export interface RegisterAccountPanelProps {
   regEmail: string;
@@ -50,7 +51,7 @@ const RegisterAccountPanel: React.FC<RegisterAccountPanelProps> = ({
             onChange={(e) => onRegEmailChange(e.target.value)}
             placeholder="Nhập địa chỉ email của bạn (VD: ten.ban@gmail.com)"
             className="input-field min-h-[44px] pl-10 text-base md:text-sm"
-            autoFocus
+            autoFocus={!isAndroidRuntime()}
             required
           />
         </div>

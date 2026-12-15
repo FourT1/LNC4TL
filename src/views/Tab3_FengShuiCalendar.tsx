@@ -30,6 +30,7 @@ import CalendarDayDetailSidebar from '../components/calendar/CalendarDayDetailSi
 import { motion } from 'motion/react';
 import { useHorizontalSwipe } from '../components/shared/useHorizontalSwipe';
 import { useShouldReduceMotion } from '../components/vendor/animate-ui/utils';
+import { emitLacFlock } from '../components/theme/lacFlockBus';
 
 
 export interface Tab3Props {
@@ -317,8 +318,15 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
 
   // Mobile: vuốt trái → tháng sau, vuốt phải → tháng trước (thay 2 nút ‹ ›)
   const monthSwipe = useHorizontalSwipe({
-    onSwipeLeft: () => goMonth(1),
-    onSwipeRight: () => goMonth(-1),
+    // Chim Lạc bay cùng chiều ngón tay (chỉ khi vuốt; bấm nút / chọn ngày thì không)
+    onSwipeLeft: () => {
+      goMonth(1);
+      emitLacFlock('left');
+    },
+    onSwipeRight: () => {
+      goMonth(-1);
+      emitLacFlock('right');
+    },
   });
 
   const dayHasEvents = (date: Date): boolean => {

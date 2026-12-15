@@ -2,10 +2,13 @@
 // theme/LacBird.tsx — chim Lạc cách điệu (tự vẽ, lấy cảm hứng hoa văn trống đồng).
 //  - LacBirdShape: hình chim dạng <g> SVG, hướng bay +x, tâm (0,0), dài ~150 đơn vị:
 //    mỏ dài nhọn, mào 2 lông cong, cổ cong, hai cánh xoè vút ngược có vạch, đuôi 3 lông dài.
-//  - LacFlock: đàn chim nét vàng mờ bay rất chậm ngang phần trên màn hình (tab Lịch).
-//    Không bắt sự kiện chạm; giảm chuyển động → đứng yên.
+//  - LacFlockBurst: đàn chim nét vàng mờ bay ngang phần trên màn hình MỘT lượt mỗi khi có
+//    sự kiện emitLacFlock (vuốt đổi ngày / đổi tháng, đăng nhập thành công), theo đúng chiều vuốt.
+//    Không bắt sự kiện chạm; giảm chuyển động → không thả chim.
 // ============================================================================
-import React from 'react';
+import React, { useRef, useState } from 'react';
+import { useShouldReduceMotion } from '../vendor/animate-ui/utils';
+import { useLacFlockEvents, type LacFlockDirection } from './lacFlockBus';
 
 const BRONZE = '#f59e0b';
 const BRONZE_LIGHT = '#fde68a';
@@ -42,46 +45,81 @@ export const LacBirdShape: React.FC<LacBirdShapeProps> = ({ strength = 1 }) => {
   );
 };
 
-/** Cấu hình từng con trong đàn: vị trí dọc (% màn), cỡ (px), thời gian bay một lượt (s), trễ. */
+/** Cấu hình từng con trong đàn: vị trí dọc (% màn), cỡ (px), thời gian bay một lượt (s), trễ (s). */
+// Rải suốt chiều cao màn hình: chim bay SAU các thẻ nên chỉ lộ ở khe giữa các thẻ và hai mép
 const FLOCK = [
-  { top: 9, size: 84, dur: 70, delay: -30 },
-  { top: 16, size: 60, dur: 82, delay: -18 },
-  { top: 6, size: 52, dur: 95, delay: -40 },
-  { top: 24, size: 70, dur: 76, delay: -55 },
+  { top: 13, size: 96, dur: 2.6, delay: 0 },
+  { top: 33, size: 72, dur: 3.0, delay: 0.25 },
+  { top: 55, size: 64, dur: 3.3, delay: 0.5 },
+  { top: 74, size: 84, dur: 2.8, delay: 0.15 },
 ];
 
-/**
- * Đàn chim Lạc bay ngang phần trên vùng làm việc (lớp nền, không chặn chạm).
- * Dùng CSS animation (@keyframes lac-fly / lac-bob trong index.css): chạy trên GPU,
- * delay âm để mỗi con đã ở giữa đường ngay khi mở tab; giảm chuyển động → CSS tắt animation.
- */
-export const LacFlock: React.FC = () => (
-  <div className="max-md:fixed max-md:inset-0 md:absolute md:inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
-    {FLOCK.map((b, i) => (
-      <div
-        key={i}
-        className="lac-fly absolute left-0"
-        style={{
-          top: `${b.top}%`,
-          width: b.size,
-          height: b.size * 0.55,
-          opacity: 0.9,
-          // Viền tối mảnh để nét vàng vẫn nổi trên ảnh tháng sáng màu
-          filter: 'drop-shadow(0 0 1.5px rgba(0,0,0,0.7))',
-          animationDuration: `${b.dur}s`,
-          animationDelay: `${b.delay}s`,
-          // Vị trí đứng yên khi tắt chuyển động (rải đều theo chiều ngang).
-          ['--lac-still-x' as string]: `${12 + i * 22}vw`,
-        }}
-      >
-        <div className="lac-bob w-full h-full" style={{ animationDuration: `${9 + i * 2}s` }}>
-          <svg viewBox="-86 -50 158 82" className="w-full h-full overflow-visible">
-            <LacBirdShape strength={1.3} />
-          </svg>
-        </div>
-      </div>
-    ))}
-  </div>
-);
+/** Thời gian giữ một đàn trên màn (ms) = lượt bay dài nhất + trễ lớn nhất + dư. */
+const BURST_MS = 4000;
+/** Vuốt liên tiếp: tối đa 2 đàn cùng lúc, lần vuốt thứ 3 bỏ qua để không rối. */
+const MAX_BURSTS = 2;
 
-export default LacFlock;
+interface FlockBurst {
+  id: number;
+  direction: LacFlockDirection;
+}
+
+/**
+ * Đàn chim Lạc bay ngang phần trên màn hình một lượt rồi biến mất (lớp nền, không chặn chạm).
+ * Dùng CSS animation (@keyframes lac-fly-left / lac-fly-right / lac-bob trong index.css): chạy trên GPU.
+ * Hình chim gốc hướng +x (bay sang phải); bay sang trái thì lật ngang hình.
+ */
+export const LacFlockBurst: React.FC = () => {
+  const reduce = useShouldReduceMotion();
+  const [bursts, setBursts] = useState<FlockBurst[]>([]);
+  const nextId = useRef(0);
+  const active = useRef(0);
+
+  useLacFlockEvents((direction) => {
+    if (reduce || active.current >= MAX_BURSTS) return;
+    const id = ++nextId.current;
+    active.current += 1;
+    setBursts((list) => [...list, { id, direction }]);
+    window.setTimeout(() => {
+      active.current -= 1;
+      setBursts((list) => list.filter((b) => b.id !== id));
+    }, BURST_MS);
+  });
+
+  if (bursts.length === 0) return null;
+
+  return (
+    <div className="max-md:fixed max-md:inset-0 md:absolute md:inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
+      {bursts.map((burst) =>
+        FLOCK.map((b, i) => (
+          <div
+            key={`${burst.id}-${i}`}
+            className={`${burst.direction === 'left' ? 'lac-fly-left' : 'lac-fly-right'} absolute left-0`}
+            style={{
+              top: `${b.top}%`,
+              width: b.size,
+              height: b.size * 0.55,
+              opacity: 0.9,
+              // Viền tối mảnh để nét vàng vẫn nổi trên nền sáng màu
+              filter: 'drop-shadow(0 0 1.5px rgba(0,0,0,0.7))',
+              animationDuration: `${b.dur}s`,
+              animationDelay: `${b.delay}s`,
+            }}
+          >
+            <div className="lac-bob w-full h-full" style={{ animationDuration: `${1.6 + i * 0.3}s` }}>
+              <svg
+                viewBox="-86 -50 158 82"
+                className="w-full h-full overflow-visible"
+                style={burst.direction === 'left' ? { transform: 'scaleX(-1)' } : undefined}
+              >
+                <LacBirdShape strength={1.3} />
+              </svg>
+            </div>
+          </div>
+        ))
+      )}
+    </div>
+  );
+};
+
+export default LacFlockBurst;

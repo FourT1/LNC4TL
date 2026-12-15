@@ -276,7 +276,7 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
         </div>
 
         {/* Footer dính đáy trên Mobile kèm safe-area-inset-bottom */}
-        <div className="px-4 md:px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:py-3.5 bg-obsidian-elevated border-t border-slate-800 flex justify-center shrink-0">
+        <div className="px-4 md:px-6 pt-3 pb-safe-min md:py-3.5 bg-obsidian-elevated border-t border-slate-800 flex justify-center shrink-0">
           <button
             type="button"
             onClick={onClose}

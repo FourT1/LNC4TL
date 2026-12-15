@@ -49,7 +49,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
 
   const mobilePanelExtra =
     mobileVariant === 'sheet'
-      ? ' max-md:max-w-none max-md:rounded-t-[24px] max-md:rounded-b-none max-md:max-h-[92dvh] max-md:pb-[env(safe-area-inset-bottom)]'
+      ? ' max-md:max-w-none max-md:rounded-t-[24px] max-md:rounded-b-none max-md:max-h-[92dvh] sheet-safe-bottom'
       : mobileVariant === 'fullscreen'
         ? ' max-md:max-w-none max-md:h-[100dvh] max-md:max-h-[100dvh] max-md:rounded-none max-md:border-0'
         : '';

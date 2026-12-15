@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, Lock, Mail, Trash2 } from 'lucide-react';
 import type { RememberedAccount } from '../../core/types';
+import { isAndroidRuntime } from '../../core/shared/runtime';
 
 export interface LoginFormPanelProps {
   rememberedList: RememberedAccount[];
@@ -101,7 +102,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
             onChange={(e) => onLoginEmailChange(e.target.value)}
             placeholder="Nhập địa chỉ email của bạn"
             className="input-field min-h-[44px] pl-10 text-base md:text-sm"
-            autoFocus
+            autoFocus={!isAndroidRuntime()}
             required
           />
         </div>

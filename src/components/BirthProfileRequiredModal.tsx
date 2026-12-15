@@ -118,7 +118,7 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
       mobileVariant="sheet"
       maxWidthClass="max-w-md"
       backdropClassName="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 max-md:items-end max-md:p-0"
-      panelClassName="rounded-2xl max-md:rounded-t-[24px] max-md:rounded-b-none max-md:max-w-none max-md:max-h-[92dvh] max-md:pb-[env(safe-area-inset-bottom)] bg-obsidian-elevated border border-amber-500/40 shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-palette-in"
+      panelClassName="rounded-2xl max-md:rounded-t-[24px] max-md:rounded-b-none max-md:max-w-none max-md:max-h-[92dvh] sheet-safe-bottom bg-obsidian-elevated border border-amber-500/40 shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-palette-in"
     >
       <div className="md:hidden w-10 h-1 rounded-full bg-slate-700 mx-auto mt-2.5 shrink-0" aria-hidden="true" />
 
@@ -149,7 +149,10 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4 overflow-y-auto min-h-0 flex-1">
+      {/* Tiêu đề (trên) và hàng nút (dưới) đứng yên; chỉ phần ô nhập ở giữa cuộn → khi bàn phím mở
+          nút Lưu luôn nằm sát trên bàn phím */}
+      <form onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1">
+        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto min-h-0 flex-1">
         {onlyMissingBirthTime ? (
           <div className="px-3.5 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs leading-relaxed flex items-start gap-2">
             <Clock
@@ -232,7 +235,9 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
           </p>
         )}
 
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+        </div>
+
+        <div className="flex items-center justify-end gap-2 px-4 sm:px-5 py-3 border-t border-slate-800 bg-obsidian-elevated shrink-0">
           <button
             type="button"
             disabled={busy}

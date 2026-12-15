@@ -31,6 +31,7 @@ import {
   type WeatherAdvice,
   type WeatherData,
 } from '../../data/weather_service';
+import { isAndroidRuntime } from '../../core/shared/runtime';
 
 interface WeatherForecastCardProps {
   location: SavedWeatherLocation;
@@ -115,7 +116,10 @@ const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
       }
     };
     document.addEventListener('mousedown', handleOutsideClick);
-    const focusTimer = window.setTimeout(() => searchInputRef.current?.focus(), 20);
+    // Điện thoại: không tự bật bàn phím, người dùng chạm vào ô mới mở
+    const focusTimer = window.setTimeout(() => {
+      if (!isAndroidRuntime()) searchInputRef.current?.focus();
+    }, 20);
     return () => {
       document.removeEventListener('mousedown', handleOutsideClick);
       window.clearTimeout(focusTimer);

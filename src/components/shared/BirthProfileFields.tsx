@@ -1,5 +1,6 @@
 import React from 'react';
 import { BIRTH_HOUR_OPTIONS, UNKNOWN_BIRTH_TIME_INDEX } from '../../core/auth';
+import { isAndroidRuntime } from '../../core/shared/runtime';
 
 export interface BirthProfileFieldsProps {
   birthDate: string;
@@ -80,7 +81,7 @@ const BirthProfileFields: React.FC<BirthProfileFieldsProps> = ({
               onChange={(e) => onBirthDateChange(e.target.value)}
               placeholder={birthDatePlaceholder}
               className="input-field text-sm num-tabular"
-              autoFocus={autoFocusBirthDate}
+              autoFocus={autoFocusBirthDate && !isAndroidRuntime()}
               required={requiredBirthDate}
             />
           </div>
@@ -121,7 +122,7 @@ const BirthProfileFields: React.FC<BirthProfileFieldsProps> = ({
           onChange={(e) => onBirthDateChange(e.target.value)}
           placeholder={birthDatePlaceholder}
           className="input-field text-xs num-tabular"
-          autoFocus={autoFocusBirthDate}
+          autoFocus={autoFocusBirthDate && !isAndroidRuntime()}
           required={requiredBirthDate}
         />
       </div>
