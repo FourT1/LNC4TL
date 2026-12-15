@@ -50,12 +50,12 @@ const SupabaseConfigPanel: React.FC<SupabaseConfigPanelProps> = ({
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
       {showGuideBanner && (
-        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-200 space-y-1">
+        <div className="p-3 rounded-xl bg-emerald-600/10 border border-emerald-600/30 text-xs text-emerald-700 space-y-1">
           <p className="font-bold flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" />
             Phương án A: Đồng bộ Tài khoản &amp; Gia đình qua Supabase PostgreSQL
           </p>
-          <p className="text-slate-300">
+          <p className="text-ink-soft">
             Khi điền Project URL &amp; Anon Key của Supabase, tài khoản và danh sách thành viên
             gia đình sẽ tự động đồng bộ giữa PC, Android (ColorOS 17) và iPhone (iOS). Khi chưa
             điền hoặc mất mạng, ứng dụng vẫn chạy hoàn toàn bình thường trên SQLite cục bộ.
@@ -64,7 +64,7 @@ const SupabaseConfigPanel: React.FC<SupabaseConfigPanelProps> = ({
       )}
 
       <div>
-        <label className="block text-xs text-slate-300 mb-1">Supabase Project URL</label>
+        <label className="block text-xs text-ink-soft mb-1">Supabase Project URL</label>
         <input
           type="url"
           value={sbUrl}
@@ -75,7 +75,7 @@ const SupabaseConfigPanel: React.FC<SupabaseConfigPanelProps> = ({
       </div>
 
       <div>
-        <label className="block text-xs text-slate-300 mb-1">Supabase Anon Key</label>
+        <label className="block text-xs text-ink-soft mb-1">Supabase Anon Key</label>
         <input
           type="password"
           value={sbKey}
@@ -86,19 +86,19 @@ const SupabaseConfigPanel: React.FC<SupabaseConfigPanelProps> = ({
       </div>
 
       <div className="flex items-center justify-between">
-        <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+        <label className="inline-flex items-center gap-2 text-xs text-ink-soft cursor-pointer">
           <input
             type="checkbox"
             checked={sbEnabled}
             onChange={(e) => setSbEnabled(e.target.checked)}
-            className="rounded border-slate-600 bg-slate-800 text-emerald-500"
+            className="rounded border-line-strong bg-paper-sunk text-emerald-700"
           />
           <span>Bật đồng bộ Supabase Cloud</span>
         </label>
         <button
           type="button"
           onClick={() => void copySql()}
-          className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-amber-300 flex items-center gap-1.5"
+          className="px-2.5 py-1 rounded-lg bg-paper-sunk hover:bg-line border border-line text-xs text-accent-fg flex items-center gap-1.5"
         >
           {copiedSql ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
           <span>{copiedSql ? 'Đã copy SQL' : 'Copy SQL Schema'}</span>
@@ -107,7 +107,7 @@ const SupabaseConfigPanel: React.FC<SupabaseConfigPanelProps> = ({
 
       <button
         type="submit"
-        className="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition-all"
+        className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-accent-on font-bold text-xs transition-all"
       >
         Lưu Cấu Hình Supabase
       </button>

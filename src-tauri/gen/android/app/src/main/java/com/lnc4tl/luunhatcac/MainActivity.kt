@@ -1,8 +1,10 @@
 package com.lnc4tl.luunhatcac
 
+import android.graphics.Color
 import android.os.Bundle
 import android.view.View
 import android.webkit.WebView
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -12,10 +14,17 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
     webView.addJavascriptInterface(ApkUpdater(this, webView), "LncUpdater")
+    // Nền WebView màu giấy ngà (#f3ede0) để không chớp trắng/đen trước khi trang vẽ xong
+    webView.setBackgroundColor(Color.rgb(0xF3, 0xED, 0xE0))
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
-    enableEdgeToEdge()
+    // Giao diện Sáng duy nhất: SystemBarStyle.light → biểu tượng thanh trạng thái / điều hướng
+    // luôn TỐI màu (kể cả khi máy đang bật chế độ tối), nền hai thanh trong suốt.
+    enableEdgeToEdge(
+      statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+      navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+    )
     super.onCreate(savedInstanceState)
 
     // Edge-to-edge (targetSdk >= 35): hệ thống không còn tự co cửa sổ khi bàn phím mở,

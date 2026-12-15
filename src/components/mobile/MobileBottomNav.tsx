@@ -27,7 +27,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ activeTab, onT
   return (
     <nav
       aria-label="Điều hướng chính"
-      className="mobile-bottom-nav md:hidden shrink-0 bg-obsidian-rail/95 backdrop-blur-lg border-t border-slate-800/80 pb-safe z-30 select-none"
+      className="mobile-bottom-nav md:hidden shrink-0 bg-paper-rail/95 backdrop-blur-lg border-t border-line/80 pb-safe z-30 select-none"
     >
       <div className="grid grid-cols-4 gap-1 px-1.5 py-1">
         {MOBILE_NAV_ITEMS.map(({ id, label, icon: Icon }) => {
@@ -41,7 +41,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ activeTab, onT
               className={`min-h-[52px] min-w-[44px] px-1 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-colors focus-ring ${
                 isActive
                   ? 'bg-accent/15 text-accent-fg border border-accent/40'
-                  : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                  : 'text-ink-soft hover:text-ink border border-transparent'
               }`}
             >
               <Icon

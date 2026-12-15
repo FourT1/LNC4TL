@@ -48,11 +48,8 @@ import MobileBottomNav from './components/mobile/MobileBottomNav';
 import CalendarHubView from './views/CalendarHubView';
 import DestinyHubView from './views/DestinyHubView';
 import { useKeyboardShortcut, isTypingTarget } from './components/shared/useKeyboardShortcut';
-import ThemeProvider, { type ViewMonth } from './components/theme/ThemeProvider';
+import ThemeProvider from './components/theme/ThemeProvider';
 import WorkspaceBackdrop from './components/theme/WorkspaceBackdrop';
-import {
-  useChartBackdrop,
-} from './components/theme/chartBackdrop';
 import { useKeyboardViewport } from './components/shared/useKeyboardViewport';
 import { emitLacFlock } from './components/theme/lacFlockBus';
 
@@ -86,21 +83,6 @@ const App: React.FC = () => {
   const [calendarSubView, setCalendarSubView] = useState<CalendarSubView>('month');
   const [chartSubView, setChartSubView] = useState<ChartSubView>('natal');
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
-  // Tháng Dương lịch đang xem (quyết định ảnh nền & palette): theo selectedDate, và theo lưới
-  // Lịch Tháng khi bấm ‹ › (Tab3 báo qua onVisibleMonthChange). Sang Tinh Bàn giữ giá trị cuối.
-  const [viewMonth, setViewMonth] = useState<ViewMonth>(() => ({
-    year: selectedDate.getFullYear(),
-    month0: selectedDate.getMonth(),
-  }));
-
-  const updateViewMonth = useCallback((year: number, month0: number) => {
-    setViewMonth((prev) => (prev.year === year && prev.month0 === month0 ? prev : { year, month0 }));
-  }, []);
-
-  useEffect(() => {
-    updateViewMonth(selectedDate.getFullYear(), selectedDate.getMonth());
-  }, [selectedDate, updateViewMonth]);
-
   // Đồng bộ hồ sơ cá nhân 1–1 từ ProfileStore
   const [activeProfile, setActiveProfile] = useState<PersonProfile | null>(() =>
     getActiveProfile()
@@ -111,8 +93,6 @@ const App: React.FC = () => {
   const [authSession, setAuthSession] = useState<AuthSession | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [mobileAccountOpen, setMobileAccountOpen] = useState(false);
-  // Nền Lịch tháng & Tinh Bàn: chọn trong Hồ Sơ → Giao diện (ChartBackdropPicker)
-  const [chartBackdrop] = useChartBackdrop();
   // Bàn phím ảo: ẩn thanh tab khi mở, trả vị trí cuộn của trang về 0 khi đóng
   useKeyboardViewport();
   const [loginRegisterPrompt, setLoginRegisterPrompt] = useState(false);
@@ -389,7 +369,6 @@ const App: React.FC = () => {
             onSubViewChange={setCalendarSubView}
             selectedDate={selectedDate}
             onDateChange={setSelectedDate}
-            onVisibleMonthChange={updateViewMonth}
             profile={activeProfile}
             onRequireProfile={ensureProfile}
           />
@@ -412,10 +391,10 @@ const App: React.FC = () => {
 
   if (!dbReady) {
     return (
-      <div className="h-screen supports-[height:100dvh]:h-[100dvh] flex items-center justify-center bg-obsidian-canvas">
+      <div className="h-screen supports-[height:100dvh]:h-[100dvh] flex items-center justify-center bg-paper">
         <div className="text-center">
-          <div className="animate-spin w-8 h-8 border-2 border-amber-400 border-t-transparent rounded-full mx-auto mb-4" />
-          <p className="text-slate-400 text-sm">Đang khởi tạo...</p>
+          <div className="animate-spin w-8 h-8 border-2 border-accent border-t-transparent rounded-full mx-auto mb-4" />
+          <p className="text-ink-soft text-sm">Đang khởi tạo...</p>
         </div>
       </div>
     );
@@ -423,7 +402,7 @@ const App: React.FC = () => {
 
   if (!authSession) {
     return (
-      <ThemeProvider viewMonth={viewMonth}>
+      <ThemeProvider>
         {/* Cùng vị trí + key với lớp nền trong khung app → không bị gắn lại khi đăng nhập */}
         <WorkspaceBackdrop
           key="app-backdrop"
@@ -431,7 +410,6 @@ const App: React.FC = () => {
           calendarSubView={calendarSubView}
           selectedDate={selectedDate}
           isLoginView
-          chartBackdrop={chartBackdrop}
         />
         <LoginScreen
           onAuthenticated={(s) => void handleAuthenticated(s)}
@@ -444,7 +422,7 @@ const App: React.FC = () => {
   const isAdmin = isAdminRole(authSession.role);
 
   return (
-    <ThemeProvider viewMonth={viewMonth}>
+    <ThemeProvider>
     {/* Lớp nền duy nhất của cả app (fixed, z-0): luôn gắn nên chuyển động không ngắt khi đổi tab */}
     <WorkspaceBackdrop
       key="app-backdrop"
@@ -453,7 +431,6 @@ const App: React.FC = () => {
       selectedDate={selectedDate}
       gender={activeProfile?.gender}
       isAccountView={mobileAccountOpen}
-      chartBackdrop={chartBackdrop}
     />
     <div className="relative z-10 h-screen supports-[height:100dvh]:h-[100dvh] w-full flex overflow-hidden">
       <Sidebar
@@ -487,16 +464,16 @@ const App: React.FC = () => {
           )}
           {/* Windows: banner thông báo cập nhật phiên bản mới */}
           {updateAvailable && updateAvailable.hasUpdate && !nativeApkUpdater && (
-            <div className="mx-3 md:mx-5 mt-3 px-4 py-2.5 bg-obsidian-card border border-amber-500/50 rounded-xl text-xs flex flex-wrap items-center justify-between gap-3 shadow-lg animate-fade-in">
+            <div className="mx-3 md:mx-5 mt-3 px-4 py-2.5 bg-paper-card border border-accent/50 rounded-xl text-xs flex flex-wrap items-center justify-between gap-3 shadow-lg animate-fade-in">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="p-1.5 rounded-lg bg-amber-500/20 text-amber-400 shrink-0">
+                <span className="p-1.5 rounded-lg bg-accent/20 text-accent-fg shrink-0">
                   <Sparkles className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <p className="font-bold text-white tracking-wide truncate leading-normal py-[0.08em]">
+                  <p className="font-bold text-ink tracking-wide truncate leading-normal py-[0.08em]">
                     Đã có bản cập nhật mới v{updateAvailable.latestVersion}!
                   </p>
-                  <p className="text-[11px] text-amber-200/80 truncate leading-normal py-[0.08em]">
+                  <p className="text-[11px] text-accent-fg/80 truncate leading-normal py-[0.08em]">
                     {updateAvailable.changelog || 'Bổ sung tính năng mới & tối ưu trải nghiệm'}
                   </p>
                 </div>
@@ -506,14 +483,14 @@ const App: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => openUpdateDownload(updateAvailable.downloadUrl)}
-                  className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-md transition-all flex items-center gap-1.5 focus-ring"
+                  className="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-on font-bold text-xs shadow-md transition-all flex items-center gap-1.5 focus-ring"
                 >
                   <span>Cập Nhật Ngay</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setUpdateAvailable(null)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-white transition-colors focus-ring"
+                  className="p-1.5 rounded-lg text-ink-soft hover:text-ink transition-colors focus-ring"
                   title="Đóng thông báo"
                   aria-label="Đóng thông báo cập nhật"
                 >
@@ -524,7 +501,7 @@ const App: React.FC = () => {
           )}
 
           {dbError && (
-            <div className="mx-3 md:mx-5 mt-3 px-3.5 py-2 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
+            <div className="mx-3 md:mx-5 mt-3 px-3.5 py-2 bg-red-600/10 border border-red-600/30 rounded-lg text-red-700 text-sm">
               ⚠ Lỗi cơ sở dữ liệu: {dbError}
             </div>
           )}

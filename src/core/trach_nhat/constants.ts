@@ -21,11 +21,11 @@ export const DO_MANH_LABEL: Record<DoManh, string> = {
 };
 
 export const DO_MANH_COLOR: Record<DoManh, string> = {
-  ratTot: 'text-emerald-300',
-  tot: 'text-lime-300',
-  kha: 'text-amber-300',
-  binhThuong: 'text-slate-300',
-  canTranh: 'text-rose-300',
+  ratTot: 'text-emerald-700',
+  tot: 'text-lime-700',
+  kha: 'text-accent-fg',
+  binhThuong: 'text-ink-soft',
+  canTranh: 'text-rose-700',
 };
 
 export const CATEGORY_LABEL: Record<ViecCategory, string> = {

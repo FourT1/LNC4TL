@@ -1,5 +1,5 @@
 // ============================================================================
-// theme/useThemeAssets.ts — Hook chọn ảnh nền tháng & linh vật ngày cho UI.
+// theme/useThemeAssets.ts — Hook chọn ảnh linh vật ngày cho UI.
 // Chỉ gọi engine thuần TS (src/core/theme) + ThemeProvider; không tự tính lịch.
 // ============================================================================
 import { useEffect, useMemo, useState } from 'react';
@@ -7,7 +7,6 @@ import {
   defaultAssetUrl,
   getDayBranchSlug,
   mascotSlot,
-  monthSlot,
   resolveMascotGender,
   slotDisplayLabel,
   type BranchSlug,
@@ -43,30 +42,6 @@ function useSlotVariant(slot: ThemeSlotId): ThemeAssetVariant {
   const theme = useOptionalTheme();
   const isMobile = useIsMobileViewport();
   return isMobile && theme?.hasCustomSlot(slot, 'mobile') ? 'mobile' : 'main';
-}
-
-export interface MonthScene {
-  month0: number;
-  slot: ThemeSlotId;
-  /** `null` khi ảnh tuỳ biến đang nạp. */
-  src: string | null;
-  label: string;
-}
-
-/** Ảnh phong cảnh của tháng đang xem (`viewMonth` trong ThemeProvider). */
-export function useMonthScene(): MonthScene {
-  const theme = useOptionalTheme();
-  const month0 = theme?.viewMonth.month0 ?? new Date().getMonth();
-  const slot = monthSlot(month0);
-  const variant = useSlotVariant(slot);
-  const ensure = theme?.ensureSlotImage;
-
-  useEffect(() => {
-    ensure?.(slot, variant);
-  }, [ensure, slot, variant]);
-
-  const src = theme ? theme.getMonthImageSrc(month0, variant) : defaultAssetUrl(slot);
-  return { month0, slot, src, label: slotDisplayLabel(slot) };
 }
 
 export interface DayMascot {

@@ -68,7 +68,7 @@ const CalendarHubView: React.FC<CalendarHubViewProps> = ({
         <button
           type="button"
           onClick={() => onSubViewChange('month')}
-          className="min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-xl md:rounded-lg bg-obsidian-card/90 md:bg-obsidian-card hover:bg-obsidian-elevated border border-slate-700/70 text-slate-200 hover:text-accent-fg text-xs font-semibold inline-flex items-center gap-1.5 backdrop-blur-md transition-colors focus-ring"
+          className="min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-xl md:rounded-lg bg-paper-card/90 md:bg-paper-card hover:bg-paper-raised border border-line/70 text-ink hover:text-accent-fg text-xs font-semibold inline-flex items-center gap-1.5 backdrop-blur-md transition-colors focus-ring"
         >
           <ArrowLeft className="w-4 h-4 md:w-3.5 md:h-3.5 shrink-0" strokeWidth={1.5} />
           <span>Quay lại Lịch Tháng</span>

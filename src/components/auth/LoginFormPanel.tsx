@@ -41,7 +41,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
     <form onSubmit={onSubmit} className="space-y-4">
       {rememberedList.length > 0 && (
         <div>
-          <p className="text-[11px] text-slate-400 uppercase tracking-wider mb-2">
+          <p className="text-[11px] text-ink-soft uppercase tracking-wider mb-2">
             Tài khoản đã lưu trên thiết bị này
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -56,8 +56,8 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
                   onClick={() => onSelectRemembered(item)}
                   className={`cursor-pointer p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all ${
                     isSelected
-                      ? 'bg-amber-500/15 border-amber-400/50 text-amber-200'
-                      : 'bg-[#131722] border-slate-800 hover:border-slate-700 text-slate-300'
+                      ? 'bg-accent/15 border-accent/50 text-accent-fg'
+                      : 'bg-paper-card/60 border-line hover:border-line text-ink-soft'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -66,7 +66,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
                       <p className="text-xs font-bold truncate leading-normal py-[0.08em]">
                         {item.displayName || itemEmail}
                       </p>
-                      <p className="text-[11px] md:text-[10px] text-slate-400 truncate leading-normal py-[0.08em]">
+                      <p className="text-[11px] md:text-[10px] text-ink-soft truncate leading-normal py-[0.08em]">
                         {itemEmail}
                       </p>
                     </div>
@@ -76,7 +76,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
                     onClick={(e) => onRemoveRemembered(itemEmail, e)}
                     title="Quên tài khoản này"
                     aria-label={`Quên tài khoản ${itemEmail}`}
-                    className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded-md text-slate-500 hover:text-red-400 transition-colors focus-ring shrink-0 inline-flex items-center justify-center"
+                    className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded-md text-ink-mute hover:text-red-700 transition-colors focus-ring shrink-0 inline-flex items-center justify-center"
                   >
                     <Trash2 className="w-4 h-4" strokeWidth={1.5} />
                   </button>
@@ -88,10 +88,10 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
       )}
 
       <div>
-        <label className="block text-xs font-medium text-slate-300 mb-1.5">Email</label>
+        <label className="block text-xs font-medium text-ink-soft mb-1.5">Email</label>
         <div className="relative">
           <Mail
-            className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2"
+            className="w-4 h-4 text-ink-mute absolute left-3.5 top-1/2 -translate-y-1/2"
             strokeWidth={1.5}
             aria-hidden="true"
           />
@@ -110,18 +110,18 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
 
       <div>
         <div className="flex items-center justify-between mb-1.5">
-          <label className="block text-xs font-medium text-slate-300">Mật khẩu</label>
+          <label className="block text-xs font-medium text-ink-soft">Mật khẩu</label>
           <button
             type="button"
             onClick={onForgotPassword}
-            className="min-h-[36px] max-md:py-1.5 text-xs font-medium text-amber-300 hover:text-amber-200 transition-colors focus-ring rounded px-1 inline-flex items-center"
+            className="min-h-[36px] max-md:py-1.5 text-xs font-medium text-accent-fg hover:text-accent-fg transition-colors focus-ring rounded px-1 inline-flex items-center"
           >
             Quên mật khẩu?
           </button>
         </div>
         <div className="relative">
           <Lock
-            className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2"
+            className="w-4 h-4 text-ink-mute absolute left-3.5 top-1/2 -translate-y-1/2"
             strokeWidth={1.5}
             aria-hidden="true"
           />
@@ -137,7 +137,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
           <button
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
-            className="absolute right-1 md:right-2.5 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1 text-slate-400 hover:text-amber-300 transition-colors focus-ring rounded inline-flex items-center justify-center"
+            className="absolute right-1 md:right-2.5 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1 text-ink-soft hover:text-accent-fg transition-colors focus-ring rounded inline-flex items-center justify-center"
             title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
           >
@@ -156,9 +156,9 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
             type="checkbox"
             checked={rememberMe}
             onChange={(e) => onRememberMeChange(e.target.checked)}
-            className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-amber-500 focus:ring-amber-500/40"
+            className="w-4 h-4 rounded border-line-strong bg-paper-sunk text-accent-fg focus:ring-accent/40"
           />
-          <span className="text-xs font-medium text-amber-300">
+          <span className="text-xs font-medium text-accent-fg">
             Ghi nhớ đăng nhập (Tự động vào lại lần sau)
           </span>
         </label>
@@ -167,17 +167,17 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
       <button
         type="submit"
         disabled={busy}
-        className="w-full min-h-[48px] py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/15 transition-all disabled:opacity-50 focus-ring inline-flex items-center justify-center"
+        className="w-full min-h-[48px] py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-accent-on font-bold text-sm shadow-lg shadow-accent/15 transition-all disabled:opacity-50 focus-ring inline-flex items-center justify-center"
       >
         {busy ? 'Đang xác thực...' : 'Vào Lưu Nhật Các'}
       </button>
 
-      <div className="pt-2 border-t border-slate-800/80 text-center text-xs text-slate-400">
+      <div className="pt-2 border-t border-line/80 text-center text-xs text-ink-soft">
         Chưa có tài khoản?{' '}
         <button
           type="button"
           onClick={onSwitchToRegister}
-          className="text-amber-300 hover:text-amber-200 font-semibold underline"
+          className="text-accent-fg hover:text-accent-fg font-semibold underline"
         >
           Đăng ký ngay
         </button>

@@ -1,6 +1,10 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Base application theme. -->
-    <style name="Theme.lnc4tl" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your theme here. -->
+    <!-- Từ 0.3.0 app chỉ có giao diện Sáng: nền cửa sổ màu giấy ngà (không chớp đen lúc khởi động),
+         biểu tượng thanh trạng thái / điều hướng màu tối. Không theo chế độ tối của hệ thống. -->
+    <style name="Theme.lnc4tl" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
     </style>
 </resources>

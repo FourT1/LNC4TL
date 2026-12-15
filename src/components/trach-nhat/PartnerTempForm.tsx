@@ -26,11 +26,11 @@ const PartnerTempForm: React.FC<PartnerTempFormProps> = ({ search }) => {
   } = search;
 
   return (
-    <div className="rounded-xl border border-rose-500/30 bg-rose-950/15 p-3 space-y-2.5">
+    <div className="rounded-xl border border-rose-600/30 bg-rose-100/15 p-3 space-y-2.5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
-          <Heart className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-          <span className="text-xs font-semibold text-rose-200 leading-snug">
+          <Heart className="w-3.5 h-3.5 text-rose-700 shrink-0" />
+          <span className="text-xs font-semibold text-rose-700 leading-snug">
             Tuổi đối phương (tạm thời cho mục Hôn nhân)
           </span>
         </div>
@@ -39,7 +39,7 @@ const PartnerTempForm: React.FC<PartnerTempFormProps> = ({ search }) => {
           <button
             type="button"
             onClick={clearPartnerTemp}
-            className="text-[11px] text-slate-400 hover:text-rose-300 inline-flex items-center gap-1 shrink-0 transition-colors"
+            className="text-[11px] text-ink-soft hover:text-rose-700 inline-flex items-center gap-1 shrink-0 transition-colors"
             title="Xoá nhanh thông tin đối phương tạm thời"
           >
             <Trash2 className="w-3 h-3" />
@@ -74,7 +74,7 @@ const PartnerTempForm: React.FC<PartnerTempFormProps> = ({ search }) => {
         </div>
       )}
 
-      <p className="text-[11px] text-slate-400 leading-relaxed">
+      <p className="text-[11px] text-ink-soft leading-relaxed">
         Chỉ dùng tạm để đối chiếu ngày cưới hỏi, tự động xoá khi đóng bảng (không lưu
         vào hồ sơ).
       </p>

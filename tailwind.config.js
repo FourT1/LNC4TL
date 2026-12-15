@@ -26,22 +26,32 @@ export default {
         display: ['"Viaoda Libre"', '"Be Vietnam Pro"', 'Georgia', 'serif'],
       },
       colors: {
-        gold: {
-          400: '#fbbf24',
-          500: '#f59e0b',
+        // Giao diện Sáng duy nhất (0.3.0) — tên màu theo vai trò, không còn tính động từ ảnh.
+        // Nền giấy ngà: nền app / nền phụ (thanh, ô nhập) / nền lõm (chip, rãnh) / thẻ / hộp thoại
+        paper: {
+          DEFAULT: '#f3ede0',
+          rail: '#ebe3d2',
+          sunk: '#e2d8c3',
+          card: '#fffdf8',
+          raised: '#fffdf8',
         },
-        // 4 tầng bề mặt động theo palette ảnh tháng (mặc định Obsidian #090b10/#0e1118/#131722/#191f2e)
-        obsidian: {
-          canvas: 'rgb(var(--surface-canvas-rgb) / <alpha-value>)',
-          rail: 'rgb(var(--surface-rail-rgb) / <alpha-value>)',
-          card: 'rgb(var(--surface-card-rgb) / <alpha-value>)',
-          elevated: 'rgb(var(--surface-elevated-rgb) / <alpha-value>)',
+        // Chữ mực: chính (≥ 11:1 trên nền ngà) / phụ (≥ 6:1) / mờ, chú thích (≥ 4:1)
+        ink: {
+          DEFAULT: '#1e293b',
+          soft: '#475569',
+          mute: '#64748b',
         },
-        // Màu nhấn động: DEFAULT (viền/nền nhấn, ≥ 3:1), fg (chữ nhấn, ≥ 4.5:1), on (chữ trên nút nhấn)
+        // Viền nâu nhạt và viền nhấn mạnh
+        line: {
+          DEFAULT: '#d9cfbb',
+          strong: '#b9ab8e',
+        },
+        // Màu nhấn nâu đồng: DEFAULT (nền nút/viền), hover (đậm hơn), fg (chữ nhấn ≥ 6:1), on (chữ trên nút)
         accent: {
-          DEFAULT: 'rgb(var(--accent-rgb) / <alpha-value>)',
-          fg: 'rgb(var(--accent-fg-rgb) / <alpha-value>)',
-          on: 'rgb(var(--on-accent-rgb) / <alpha-value>)',
+          DEFAULT: '#8a5a1c',
+          hover: '#734a15',
+          fg: '#7a4d14',
+          on: '#ffffff',
         },
       },
       animation: {

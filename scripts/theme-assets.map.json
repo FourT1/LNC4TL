@@ -1,18 +1,4 @@
 {
-  "months": {
-    "10": "art/b10.png",
-    "11": "art/b11.png",
-    "12": "art/b12.png",
-    "01": "art/b01.png",
-    "02": "art/b02.png",
-    "03": "art/b03.png",
-    "04": "art/b04.png",
-    "05": "art/b05.png",
-    "06": "art/b06.png",
-    "07": "art/b07.png",
-    "08": "art/b08.png",
-    "09": "art/b09.png"
-  },
   "mascots": {
     "ty": {
       "male": {

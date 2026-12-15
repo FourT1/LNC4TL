@@ -31,7 +31,7 @@ const AccountSwitchModal: React.FC<AccountSwitchModalProps> = ({
       busy={busy}
       mobileVariant="sheet"
       maxWidthClass="max-w-3xl"
-      panelClassName="bg-obsidian-elevated border border-amber-500/35 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+      panelClassName="bg-paper-raised border border-accent/35 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
     >
       <AccountSettingsContent
         mode="modal"

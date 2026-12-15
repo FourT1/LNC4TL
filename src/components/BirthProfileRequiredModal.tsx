@@ -117,23 +117,23 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
       busy={busy}
       mobileVariant="sheet"
       maxWidthClass="max-w-md"
-      backdropClassName="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 max-md:items-end max-md:p-0"
-      panelClassName="rounded-2xl max-md:rounded-t-[24px] max-md:rounded-b-none max-md:max-w-none max-md:max-h-[92dvh] sheet-safe-bottom bg-obsidian-elevated border border-amber-500/40 shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-palette-in"
+      backdropClassName="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 backdrop-blur-sm p-4 max-md:items-end max-md:p-0"
+      panelClassName="rounded-2xl max-md:rounded-t-[24px] max-md:rounded-b-none max-md:max-w-none max-md:max-h-[92dvh] sheet-safe-bottom bg-paper-raised border border-accent/40 shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-palette-in"
     >
-      <div className="md:hidden w-10 h-1 rounded-full bg-slate-700 mx-auto mt-2.5 shrink-0" aria-hidden="true" />
+      <div className="md:hidden w-10 h-1 rounded-full bg-line mx-auto mt-2.5 shrink-0" aria-hidden="true" />
 
-      <div className="px-4 sm:px-5 py-3.5 sm:py-4 bg-obsidian-card border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
+      <div className="px-4 sm:px-5 py-3.5 sm:py-4 bg-paper-card border-b border-line flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-300 shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-accent/15 border border-accent/40 flex items-center justify-center text-accent-fg shrink-0">
             <Sparkles className="w-5 h-5" strokeWidth={1.5} aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-sm font-bold text-white truncate leading-normal py-[0.08em]">
+            <h3 className="text-sm font-bold text-ink truncate leading-normal py-[0.08em]">
               {onlyMissingBirthTime
                 ? `Bổ Sung Giờ Sinh Cho ${featureName}`
                 : `Hoàn Thiện Hồ Sơ Cho ${featureName}`}
             </h3>
-            <p className="text-[11px] text-slate-400 truncate leading-normal py-[0.08em]">
+            <p className="text-[11px] text-ink-soft truncate leading-normal py-[0.08em]">
               Lưu 1 lần duy nhất cho không gian cá nhân của bạn
             </p>
           </div>
@@ -142,7 +142,7 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
           type="button"
           disabled={busy}
           onClick={onClose}
-          className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors focus-ring inline-flex items-center justify-center shrink-0"
+          className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded-lg text-ink-soft hover:text-ink hover:bg-paper-sunk transition-colors focus-ring inline-flex items-center justify-center shrink-0"
           aria-label="Đóng"
         >
           <X className="w-4 h-4" strokeWidth={1.5} />
@@ -154,34 +154,34 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
       <form onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1">
         <div className="p-4 sm:p-5 space-y-4 overflow-y-auto min-h-0 flex-1">
         {onlyMissingBirthTime ? (
-          <div className="px-3.5 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs leading-relaxed flex items-start gap-2">
+          <div className="px-3.5 py-2.5 rounded-xl bg-accent/15 border border-accent/40 text-accent-fg text-xs leading-relaxed flex items-start gap-2">
             <Clock
-              className="w-4 h-4 text-amber-400 shrink-0 mt-0.5"
+              className="w-4 h-4 text-accent-fg shrink-0 mt-0.5"
               strokeWidth={1.5}
               aria-hidden="true"
             />
             <span>
               Vui lòng chọn thêm Giờ sinh Âm lịch để lập lá số cho{' '}
-              <strong className="text-amber-300">{featureName}</strong>.
+              <strong className="text-accent-fg">{featureName}</strong>.
             </span>
           </div>
         ) : (
-          <p className="text-xs text-slate-300 leading-relaxed bg-obsidian-card border border-slate-800 rounded-xl px-3.5 py-2.5">
+          <p className="text-xs text-ink-soft leading-relaxed bg-paper-card border border-line rounded-xl px-3.5 py-2.5">
             {requirementLevel === 'full_chart' ? (
               <>
-                Tính năng <strong className="text-amber-300">{featureName}</strong> cần đầy đủ Ngày sinh Dương lịch, Giờ sinh Âm lịch và Giới tính để an sao Tử Vi chính xác.
+                Tính năng <strong className="text-accent-fg">{featureName}</strong> cần đầy đủ Ngày sinh Dương lịch, Giờ sinh Âm lịch và Giới tính để an sao Tử Vi chính xác.
               </>
             ) : (
               <>
                 Nhập thông tin cá nhân để dùng{' '}
-                <strong className="text-amber-300">{featureName}</strong> phù hợp với tuổi mệnh của bạn.
+                <strong className="text-accent-fg">{featureName}</strong> phù hợp với tuổi mệnh của bạn.
               </>
             )}
           </p>
         )}
 
         {errorMsg && (
-          <div className="px-3 py-2 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 text-xs flex items-center gap-2">
+          <div className="px-3 py-2 rounded-lg bg-red-600/15 border border-red-600/40 text-red-700 text-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
             <span>{errorMsg}</span>
           </div>
@@ -189,7 +189,7 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
 
         <div className="grid grid-cols-[1fr_auto] gap-2.5">
           <div>
-            <label className="block text-xs text-slate-300 mb-1">Tên hiển thị *</label>
+            <label className="block text-xs text-ink-soft mb-1">Tên hiển thị *</label>
             <input
               type="text"
               value={name}
@@ -201,7 +201,7 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs text-slate-300 mb-1">Biểu tượng</label>
+            <label className="block text-xs text-ink-soft mb-1">Biểu tượng</label>
             <AvatarPicker
               value={avatar}
               onChange={setAvatar}
@@ -230,26 +230,26 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
         />
 
         {requirementLevel === 'birth_date' && (
-          <p className="text-[11px] text-slate-400 leading-relaxed">
+          <p className="text-[11px] text-ink-soft leading-relaxed">
             Có thể chọn Chưa rõ giờ sinh cho Trạch Nhật; nhập giờ sinh sẽ mở khoá thêm Tinh Bàn 12 cung.
           </p>
         )}
 
         </div>
 
-        <div className="flex items-center justify-end gap-2 px-4 sm:px-5 py-3 border-t border-slate-800 bg-obsidian-elevated shrink-0">
+        <div className="flex items-center justify-end gap-2 px-4 sm:px-5 py-3 border-t border-line bg-paper-raised shrink-0">
           <button
             type="button"
             disabled={busy}
             onClick={onClose}
-            className="min-h-[44px] md:min-h-0 max-md:flex-1 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors focus-ring inline-flex items-center justify-center"
+            className="min-h-[44px] md:min-h-0 max-md:flex-1 px-3.5 py-2 rounded-xl bg-paper-sunk hover:bg-line text-ink-soft text-xs font-medium transition-colors focus-ring inline-flex items-center justify-center"
           >
             Để sau
           </button>
           <button
             type="submit"
             disabled={busy}
-            className="min-h-[44px] md:min-h-0 max-md:flex-1 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 focus-ring"
+            className="min-h-[44px] md:min-h-0 max-md:flex-1 px-4 py-2 rounded-xl bg-accent hover:bg-accent-hover text-accent-on font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 focus-ring"
           >
             <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
             <span>{busy ? 'Đang lưu...' : 'Lưu & Mở Tính Năng'}</span>

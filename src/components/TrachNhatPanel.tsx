@@ -8,7 +8,6 @@ import { createPortal } from 'react-dom';
 import { ArrowLeft, CalendarSearch, SlidersHorizontal, X } from 'lucide-react';
 import type { PersonProfile } from '../core/types';
 import { useEscapeKey } from './shared/useKeyboardShortcut';
-import { useMonthScene } from './theme/useThemeAssets';
 import FilterSidebar from './trach-nhat/FilterSidebar';
 import ResultsSection from './trach-nhat/ResultsSection';
 import { useTrachNhatSearch } from './trach-nhat/useTrachNhatSearch';
@@ -36,7 +35,6 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
   onAddEvent,
 }) => {
   const search = useTrachNhatSearch(selectedDate, userProfile);
-  const monthScene = useMonthScene();
   // Trên Mobile/Tablet (< 1024px): mặc định mở bộ lọc lần đầu; bấm "Tìm ngày đẹp" tự thu gọn.
   const [mobileFilterCollapsed, setMobileFilterCollapsed] = useState(false);
   const resultsAnchorRef = useRef<HTMLDivElement | null>(null);
@@ -66,52 +64,39 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
   // (<main> có z-10 tạo stacking context riêng).
   return createPortal(
     <div
-      className="fixed inset-0 z-50 overflow-y-auto max-md:bg-obsidian-canvas md:bg-slate-950/80 md:backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-50 overflow-y-auto max-md:bg-paper md:bg-paper-rail/80 md:backdrop-blur-sm animate-fade-in"
       onClick={onClose}
     >
-      {/* Nền phong cảnh tháng cố định theo khung nhìn Mobile (Edit 3B, opacity 45%) */}
-      {monthScene.src && (
-        <div className="md:hidden fixed inset-0 z-0 pointer-events-none overflow-hidden">
-          <img
-            src={monthScene.src}
-            alt=""
-            aria-hidden="true"
-            className="w-full h-full object-cover object-[center_40%]"
-            style={{ opacity: 'var(--backdrop-opacity, 0.45)' }}
-          />
-        </div>
-      )}
-
       <div className="min-h-full flex items-start justify-center p-3 sm:p-6 max-md:p-0">
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="trach-nhat-title"
-          className="relative z-10 w-full max-w-6xl md:bg-slate-950 max-md:bg-transparent border border-slate-700/70 rounded-2xl shadow-2xl max-md:min-h-[100dvh] max-md:rounded-none max-md:border-0 max-md:shadow-none max-md:flex max-md:flex-col max-md:overflow-visible md:overflow-hidden"
+          className="relative z-10 w-full max-w-6xl md:bg-paper-rail max-md:bg-transparent border border-line/70 rounded-2xl shadow-2xl max-md:min-h-[100dvh] max-md:rounded-none max-md:border-0 max-md:shadow-none max-md:flex max-md:flex-col max-md:overflow-visible md:overflow-hidden"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header sticky (Mobile 52px + safe-area, Desktop giữ nguyên) */}
-          <div className="sticky top-0 z-20 min-h-[52px] flex items-center md:items-start justify-between gap-2 md:gap-4 px-3 sm:px-6 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 md:py-4 border-b border-slate-800 bg-obsidian-rail/95 md:bg-slate-950/95 backdrop-blur-lg md:backdrop-blur">
+          <div className="sticky top-0 z-20 min-h-[52px] flex items-center md:items-start justify-between gap-2 md:gap-4 px-3 sm:px-6 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 md:py-4 border-b border-line bg-paper-rail/95 md:bg-paper-rail/95 backdrop-blur-lg md:backdrop-blur">
             <div className="flex items-center md:items-start gap-2 md:gap-3 min-w-0">
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Quay lại"
-                className="md:hidden min-w-[44px] min-h-[44px] -ml-1 rounded-xl flex items-center justify-center text-slate-300 hover:text-white hover:bg-slate-800/70 transition-colors shrink-0 focus-ring"
+                className="md:hidden min-w-[44px] min-h-[44px] -ml-1 rounded-xl flex items-center justify-center text-ink-soft hover:text-ink hover:bg-paper-sunk/70 transition-colors shrink-0 focus-ring"
               >
                 <ArrowLeft className="w-5 h-5" strokeWidth={1.5} />
               </button>
-              <div className="hidden md:flex w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 items-center justify-center shrink-0">
-                <CalendarSearch className="w-5 h-5 text-amber-400" strokeWidth={1.5} />
+              <div className="hidden md:flex w-10 h-10 rounded-xl bg-accent/15 border border-accent/30 items-center justify-center shrink-0">
+                <CalendarSearch className="w-5 h-5 text-accent-fg" strokeWidth={1.5} />
               </div>
               <div className="min-w-0">
                 <h2
                   id="trach-nhat-title"
-                  className="text-base sm:text-xl font-bold text-white leading-tight truncate py-[0.08em]"
+                  className="text-base sm:text-xl font-bold text-ink leading-tight truncate py-[0.08em]"
                 >
                   Trạch Nhật Cá Nhân
                 </h2>
-                <p className="hidden md:block text-xs sm:text-sm text-slate-400 mt-0.5 leading-relaxed">
+                <p className="hidden md:block text-xs sm:text-sm text-ink-soft mt-0.5 leading-relaxed">
                   Tìm ngày đẹp theo việc cần làm — Nghi/Kỵ, Hoàng Đạo, Trực, 28 Sao, tuổi bản mệnh
                 </p>
               </div>
@@ -124,8 +109,8 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
                 aria-expanded={!mobileFilterCollapsed}
                 className={`lg:hidden min-h-[44px] px-3 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors focus-ring num-tabular ${
                   !mobileFilterCollapsed
-                    ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
-                    : 'bg-obsidian-card/90 border-slate-700 text-slate-200 hover:border-amber-500/40'
+                    ? 'bg-accent/20 border-accent/50 text-accent-fg'
+                    : 'bg-paper-card/90 border-line text-ink hover:border-accent/40'
                 }`}
               >
                 <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
@@ -136,7 +121,7 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label="Đóng"
-                className="hidden md:inline-flex min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 items-center justify-center transition-colors shrink-0 focus-ring"
+                className="hidden md:inline-flex min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-2 rounded-lg text-ink-soft hover:text-ink hover:bg-paper-sunk items-center justify-center transition-colors shrink-0 focus-ring"
               >
                 <X className="w-5 h-5" strokeWidth={1.5} />
               </button>
@@ -162,8 +147,8 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
           </div>
 
           {/* Footer */}
-          <div className="flex items-center justify-between gap-3 px-4 sm:px-6 pt-3 pb-safe-min md:py-3 border-t border-slate-800 bg-obsidian-rail/95 md:bg-slate-950 backdrop-blur-md md:backdrop-blur-none">
-            <p className="text-[11px] text-slate-400 md:text-slate-500 leading-relaxed">
+          <div className="flex items-center justify-between gap-3 px-4 sm:px-6 pt-3 pb-safe-min md:py-3 border-t border-line bg-paper-rail/95 md:bg-paper-rail backdrop-blur-md md:backdrop-blur-none">
+            <p className="text-[11px] text-ink-soft md:text-ink-mute leading-relaxed">
               Trạch Nhật Cá Nhân · Lưu Nhật Các
             </p>
             <button

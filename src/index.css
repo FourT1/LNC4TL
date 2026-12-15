@@ -4,32 +4,14 @@
 
 @layer base {
   :root {
-    --color-gold: #fbbf24;
-    --color-rose: #fb7185;
-    /* Hệ 4 tầng bề mặt Obsidian (PC Desktop Design System) */
-    --surface-canvas: #090b10;
-    --surface-rail: #0e1118;
-    --surface-card: #131722;
-    --surface-elevated: #191f2e;
-    --border-hairline: rgba(148, 163, 184, 0.14);
-    --color-bg-primary: #090b10;
-    --color-bg-secondary: #0e1118;
-    --color-bg-card: #131722;
-    --color-border: #334155;
-    /* Kênh RGB "R G B" cho Tailwind rgb(var(--x) / <alpha-value>); ThemeProvider ghi đè theo
-       palette ảnh tháng (src/core/theme/theme_tokens.ts). Mặc định = Obsidian ở trên. */
-    --surface-canvas-rgb: 9 11 16;
-    --surface-rail-rgb: 14 17 24;
-    --surface-card-rgb: 19 23 34;
-    --surface-elevated-rgb: 25 31 46;
-    --accent-rgb: 251 191 36;
-    --accent-fg-rgb: 251 191 36;
-    --on-accent-rgb: 11 13 18;
-    /* Độ rõ ảnh nền tháng & linh vật (mặc định 45%) */
-    --backdrop-opacity: 0.45;
-    /* Độ đặc thẻ: .card 90% (như cũ), .card-glass 86%; tự nâng tới 97% nếu cần đạt WCAG AA */
-    --card-alpha: 0.9;
-    --card-glass-alpha: 0.86;
+    /* Giao diện Sáng duy nhất (0.3.0). Bảng màu khai báo ở tailwind.config.js;
+       các biến dưới đây chỉ dùng cho CSS thuần trong tệp này. */
+    --paper: #f3ede0;
+    --card-rgb: 255 253 248;
+    /* Độ đặc thẻ cố định 47% (người dùng chọn) + kính mờ; hộp thoại đặc hơn để đọc được */
+    --card-alpha: 0.47;
+    --border-hairline: rgba(138, 90, 28, 0.22);
+    color-scheme: light;
   }
 
   html,
@@ -39,8 +21,8 @@
   }
 
   body {
-    background-color: var(--surface-canvas);
-    @apply text-slate-200 font-sans text-base leading-relaxed antialiased;
+    background-color: var(--paper);
+    @apply text-ink font-sans text-base leading-relaxed antialiased;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
   }
@@ -61,37 +43,37 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    @apply bg-slate-700/60 rounded-full;
+    @apply bg-line/60 rounded-full;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    @apply bg-slate-500/75;
+    @apply bg-line-strong/75;
   }
 }
 
 @layer components {
   .card {
-    background-color: rgb(var(--surface-card-rgb) / var(--card-alpha, 0.9));
+    background-color: rgb(var(--card-rgb) / var(--card-alpha));
     border-color: var(--border-hairline);
-    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.5), 0 1px 2px rgba(90, 60, 20, 0.06);
     @apply border rounded-xl p-5 backdrop-blur-md min-w-0;
   }
 
-  /* Thẻ bán đặc 84–88% để thấy Hero linh vật phía sau (subtab Chi tiết Nhật Vận) */
+  /* Giữ tên lớp cũ; từ 0.3.0 giống .card (trong 47% + kính mờ) */
   .card-glass {
-    background-color: rgb(var(--surface-card-rgb) / var(--card-glass-alpha, 0.86));
+    background-color: rgb(var(--card-rgb) / var(--card-alpha));
     border-color: var(--border-hairline);
-    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.5), 0 1px 2px rgba(90, 60, 20, 0.06);
     @apply border rounded-xl p-5 backdrop-blur-md min-w-0;
   }
 
   .card-subtle {
-    background-color: rgba(14, 17, 24, 0.82);
-    @apply border border-slate-800/80 rounded-xl p-4 min-w-0;
+    background-color: rgb(var(--card-rgb) / 0.4);
+    @apply border border-line/80 rounded-xl p-4 min-w-0;
   }
 
   .card-hover {
-    @apply card transition-all duration-150 hover:border-amber-500/35 hover:shadow-lg hover:shadow-amber-500/5;
+    @apply card transition-all duration-150 hover:border-accent/35 hover:shadow-lg hover:shadow-accent/5;
   }
 
   /* Số liệu thẳng hàng theo cột cho điểm số và ngày lịch */
@@ -101,44 +83,40 @@
 
   /* Nhãn phím tắt nhỏ chuẩn Desktop PC (Linear / Raycast) */
   .kbd-chip {
-    @apply inline-flex items-center px-1.5 py-0.5 rounded bg-slate-800/90 border border-slate-700/70
-           text-[10px] font-mono text-slate-400 leading-none select-none;
+    @apply inline-flex items-center px-1.5 py-0.5 rounded bg-paper-sunk/90 border border-line/70
+           text-[10px] font-mono text-ink-soft leading-none select-none;
   }
 
   /* Viền tiêu điểm bàn phím chuẩn Desktop */
   .focus-ring {
-    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60
-           focus-visible:ring-offset-1 focus-visible:ring-offset-obsidian-canvas;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60
+           focus-visible:ring-offset-1 focus-visible:ring-offset-paper;
   }
 
   .btn-primary {
-    @apply px-4 py-2 bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded-lg
-           hover:bg-amber-500/30 transition-all duration-200 font-medium text-sm leading-normal whitespace-nowrap;
+    @apply px-4 py-2 bg-accent/20 text-accent-fg border border-accent/30 rounded-lg
+           hover:bg-accent/30 transition-all duration-200 font-medium text-sm leading-normal whitespace-nowrap;
   }
 
   .btn-secondary {
-    @apply px-4 py-2 bg-slate-700/50 text-slate-300 border border-slate-600/50 rounded-lg
-           hover:bg-slate-700 transition-all duration-200 font-medium text-sm leading-normal whitespace-nowrap;
+    @apply px-4 py-2 bg-line/50 text-ink-soft border border-line-strong/50 rounded-lg
+           hover:bg-line transition-all duration-200 font-medium text-sm leading-normal whitespace-nowrap;
   }
 
   .btn-rose {
-    @apply px-4 py-2 bg-rose-500/20 text-rose-400 border border-rose-500/30 rounded-lg
-           hover:bg-rose-500/30 transition-all duration-200 font-medium text-sm leading-normal whitespace-nowrap;
+    @apply px-4 py-2 bg-rose-600/20 text-rose-700 border border-rose-600/30 rounded-lg
+           hover:bg-rose-600/30 transition-all duration-200 font-medium text-sm leading-normal whitespace-nowrap;
   }
 
   .btn-rose-gold {
-    @apply px-4 py-2 bg-gradient-to-r from-rose-500/25 via-amber-500/20 to-rose-500/25
-           text-rose-200 border border-rose-400/50 rounded-lg
-           hover:from-rose-500/35 hover:to-amber-500/30 hover:border-amber-400/60
+    @apply px-4 py-2 bg-gradient-to-r from-rose-600/25 via-accent/20 to-rose-600/25
+           text-rose-700 border border-rose-600/50 rounded-lg
+           hover:from-rose-600/35 hover:to-accent/30 hover:border-accent/60
            transition-all duration-200 font-medium text-sm leading-normal whitespace-nowrap;
   }
 
-  .text-gold {
-    @apply text-amber-400;
-  }
-
   .text-rose-accent {
-    @apply text-rose-400;
+    @apply text-rose-700;
   }
 
   .badge {
@@ -146,85 +124,85 @@
   }
 
   .badge-gold {
-    @apply badge bg-amber-500/20 text-amber-400 border border-amber-500/30;
+    @apply badge bg-accent/20 text-accent-fg border border-accent/30;
   }
 
   .badge-rose {
-    @apply badge bg-rose-500/20 text-rose-400 border border-rose-500/30;
+    @apply badge bg-rose-600/20 text-rose-700 border border-rose-600/30;
   }
 
   .badge-emerald {
-    @apply badge bg-emerald-500/20 text-emerald-400 border border-emerald-500/30;
+    @apply badge bg-emerald-600/20 text-emerald-700 border border-emerald-600/30;
   }
 
   .badge-sky {
-    @apply badge bg-sky-500/20 text-sky-400 border border-sky-500/30;
+    @apply badge bg-sky-600/20 text-sky-700 border border-sky-600/30;
   }
 
   .badge-slate {
-    @apply badge bg-slate-600/30 text-slate-400 border border-slate-600/40;
+    @apply badge bg-line/30 text-ink-soft border border-line-strong/40;
   }
 
   .badge-red {
-    @apply badge bg-red-500/20 text-red-400 border border-red-500/30;
+    @apply badge bg-red-600/20 text-red-700 border border-red-600/30;
   }
 
   .badge-lotus {
-    @apply badge bg-purple-500/20 text-purple-300 border border-purple-400/40;
+    @apply badge bg-purple-600/20 text-purple-700 border border-purple-600/40;
   }
 
   .input-field {
-    @apply w-full px-3 py-2 bg-slate-800 border border-slate-600/50 rounded-lg text-slate-200 text-base leading-normal
-           placeholder-slate-500 focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/30
+    @apply w-full px-3 py-2 bg-paper-sunk border border-line-strong/50 rounded-lg text-ink text-base leading-normal
+           placeholder-ink-mute focus:outline-none focus:border-accent/50 focus:ring-1 focus:ring-accent/30
            transition-all duration-200;
   }
 
   .palace-cell {
-    @apply bg-slate-900/45 backdrop-blur-sm border border-slate-700/40 rounded-lg p-2.5 h-full min-h-[140px] min-w-0 overflow-hidden
-           flex flex-col leading-normal hover:border-amber-500/30 transition-all duration-200 cursor-pointer;
+    @apply bg-paper-rail/45 backdrop-blur-sm border border-line/40 rounded-lg p-2.5 h-full min-h-[140px] min-w-0 overflow-hidden
+           flex flex-col leading-normal hover:border-accent/30 transition-all duration-200 cursor-pointer;
   }
 
   .palace-cell-active {
-    @apply palace-cell border-amber-500/50 bg-slate-800/80 shadow-lg shadow-amber-500/5;
+    @apply palace-cell border-accent/50 bg-paper-sunk/80 shadow-lg shadow-accent/5;
   }
 
   /* Calendar day cells */
   .cal-excellent {
-    @apply bg-emerald-500/15 border-emerald-500/30 text-emerald-400;
+    @apply bg-emerald-600/15 border-emerald-600/30 text-emerald-700;
   }
 
   .cal-good {
-    @apply bg-sky-500/15 border-sky-500/30 text-sky-400;
+    @apply bg-sky-600/15 border-sky-600/30 text-sky-700;
   }
 
   .cal-neutral {
-    @apply bg-slate-600/15 border-slate-600/30 text-slate-400;
+    @apply bg-line/15 border-line-strong/30 text-ink-soft;
   }
 
   .cal-caution {
-    @apply bg-red-500/15 border-red-500/30 text-red-400;
+    @apply bg-red-600/15 border-red-600/30 text-red-700;
   }
 
   /* Màu Hồng Golden cho ngày có Sự kiện đặc biệt */
   .cal-event-rose-gold {
-    @apply bg-gradient-to-br from-rose-950/80 via-amber-950/50 to-rose-900/70
-           border-rose-400/80 text-rose-200 ring-1 ring-amber-400/50;
-    box-shadow: 0 0 12px rgba(251, 113, 133, 0.28), inset 0 0 8px rgba(251, 191, 36, 0.15);
+    @apply bg-gradient-to-br from-rose-100/80 via-accent/10 to-rose-100/70
+           border-rose-600/80 text-rose-700 ring-1 ring-accent/50;
+    box-shadow: 0 0 0 1px rgba(190, 18, 60, 0.12);
   }
 
   /* Màu Tím Hoa Sen cho Ngày lễ Việt Nam */
   .cal-holiday-lotus {
-    @apply bg-purple-950/65 border-purple-400/60 text-purple-200;
-    box-shadow: 0 0 10px rgba(168, 85, 247, 0.22);
+    @apply bg-purple-100/65 border-purple-600/60 text-purple-700;
+    box-shadow: 0 0 0 1px rgba(126, 34, 206, 0.1);
   }
 
   /* Glow effects dịu và tinh tế cho Dark Mode PC */
   .glow-gold {
-    box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.14), 0 8px 24px -10px rgba(251, 191, 36, 0.16);
+    box-shadow: 0 0 0 1px rgba(138, 90, 28, 0.18), 0 8px 24px -10px rgba(138, 90, 28, 0.2);
   }
 
   .glow-rose {
-    box-shadow: 0 0 0 1px rgba(251, 113, 133, 0.14), 0 8px 24px -10px rgba(251, 113, 133, 0.16);
+    box-shadow: 0 0 0 1px rgba(190, 18, 60, 0.16), 0 8px 24px -10px rgba(190, 18, 60, 0.18);
   }
 }
 

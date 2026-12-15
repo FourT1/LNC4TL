@@ -12,10 +12,10 @@ import { formatDMY, formatDaysLeft, formatLunarShort } from '../../core/date_uti
 import DayMascotCardLayer from '../theme/DayMascotCardLayer';
 
 const categoryColor: Record<DayCategory, string> = {
-  excellent: 'bg-emerald-400',
-  good: 'bg-sky-400',
-  neutral: 'bg-slate-400',
-  caution: 'bg-red-400',
+  excellent: 'bg-emerald-700',
+  good: 'bg-sky-700',
+  neutral: 'bg-line-strong',
+  caution: 'bg-red-700',
 };
 
 const eventTypeLabel: Record<CalendarEvent['type'], string> = {
@@ -72,21 +72,21 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
       <div className="card max-md:rounded-[16px] max-md:p-3.5 relative overflow-hidden isolate">
         <DayMascotCardLayer info={selectedDayDetail} date={selectedDay} gender={mascotGender} />
         <div className="relative z-10">
-          <h3 className="text-[15px] md:text-base font-bold text-white mb-2 md:mb-3 num-tabular">
+          <h3 className="text-[15px] md:text-base font-bold text-ink mb-2 md:mb-3 num-tabular">
             📅 Chi tiết ngày ({formatDMY(selectedDay)})
           </h3>
 
           {selectedDayDetail ? (
             <div className="space-y-2.5 md:space-y-3">
               {selectedDayHoliday && (
-                <div className="px-3 py-2 rounded-lg bg-purple-950/60 border border-purple-400/50 text-purple-200 text-sm font-medium flex items-center gap-2">
+                <div className="px-3 py-2 rounded-lg bg-purple-100/60 border border-purple-600/50 text-purple-700 text-sm font-medium flex items-center gap-2">
                   <span className="text-base leading-none">🪷</span>
                   <span>{selectedDayHoliday}</span>
                 </div>
               )}
 
               <div>
-                <p className="text-[13px] md:text-sm text-amber-400">
+                <p className="text-[13px] md:text-sm text-accent-fg">
                   {/* Mobile: "AL: 5/11" (tháng nhuận "5/4n"); desktop giữ chữ đầy đủ */}
                   <span className="md:hidden num-tabular">
                     AL:{' '}
@@ -102,7 +102,7 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
                     {selectedDayDetail.lunarMonthName}
                   </span>
                 </p>
-                <p className="text-[13px] md:text-sm text-slate-400 mt-0.5">
+                <p className="text-[13px] md:text-sm text-ink-soft mt-0.5">
                   Ngày {selectedDayDetail.dayCanChi} • Tháng {selectedDayDetail.monthCanChi}
                 </p>
                 <div className="flex flex-wrap gap-1.5 mt-2">
@@ -115,27 +115,27 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
               </div>
 
               {dayScore && (
-                <div className="pt-2 border-t border-slate-700/30">
+                <div className="pt-2 border-t border-line/30">
                   <div className="flex items-center justify-between gap-2 text-sm mb-1">
-                    <span className="text-slate-400 min-w-0 truncate py-[0.08em]">{scoreLabel}</span>
-                    <span className="text-white font-bold num-tabular shrink-0">
+                    <span className="text-ink-soft min-w-0 truncate py-[0.08em]">{scoreLabel}</span>
+                    <span className="text-ink font-bold num-tabular shrink-0">
                       {dayScore.overall}/100
                     </span>
                   </div>
-                  <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                  <div className="w-full h-1.5 bg-paper-sunk rounded-full overflow-hidden">
                     <div
                       className={`h-full rounded-full ${categoryColor[dayScore.category]}`}
                       style={{ width: `${dayScore.overall}%` }}
                     />
                   </div>
-                  <p className="text-[13px] md:text-sm text-slate-400 mt-1 leading-relaxed max-md:line-clamp-2">
+                  <p className="text-[13px] md:text-sm text-ink-soft mt-1 leading-relaxed max-md:line-clamp-2">
                     {dayScore.summary}
                   </p>
                   {/* Mobile bỏ phân tích điểm chi tiết (đã có ở Nhật Vận) để thẻ gọn */}
                   {dayScore.details.length > 0 && (
                     <ul className="hidden md:block mt-1 space-y-0.5">
                       {dayScore.details.slice(0, 4).map((d, i) => (
-                        <li key={i} className="text-xs text-slate-500 leading-relaxed">
+                        <li key={i} className="text-xs text-ink-mute leading-relaxed">
                           • {d}
                         </li>
                       ))}
@@ -148,7 +148,7 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenDailyDetail(selectedDay)}
-                  className="w-full md:mt-2 min-h-[40px] md:min-h-0 px-3 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all focus-ring"
+                  className="w-full md:mt-2 min-h-[40px] md:min-h-0 px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/40 text-accent-fg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all focus-ring"
                 >
                   <span>Xem Chi tiết Nhật Vận</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
@@ -156,16 +156,16 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
               )}
             </div>
           ) : (
-            <p className="text-sm text-slate-500">Chọn một ngày để xem chi tiết</p>
+            <p className="text-sm text-ink-mute">Chọn một ngày để xem chi tiết</p>
           )}
         </div>
       </div>
 
       {/* 2. Card Sự kiện đặc biệt */}
       {showSpecialEventsCard && (
-        <div className="card max-md:rounded-[18px] max-md:p-4 border-rose-500/30">
+        <div className="card max-md:rounded-[18px] max-md:p-4 border-rose-600/30">
           <div className="flex items-center justify-between gap-2 mb-3">
-            <h4 className="text-base font-bold text-rose-200 flex items-center gap-1.5 min-w-0">
+            <h4 className="text-base font-bold text-rose-700 flex items-center gap-1.5 min-w-0">
               <span>✨</span>
               <span className="truncate py-[0.08em]">Sự kiện cá nhân</span>
             </h4>
@@ -194,21 +194,21 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
           <div className="space-y-3">
             {selectedDayEvents.length > 0 && (
               <div className="space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-amber-300/90 num-tabular">
+                <p className="text-xs font-semibold uppercase tracking-wider text-accent-fg/90 num-tabular">
                   Trong ngày {formatDMY(selectedDay)}
                 </p>
                 {selectedDayEvents.map((evt, i) => (
                   <div
                     key={evt.id ?? i}
-                    className="text-sm leading-relaxed rounded-lg px-3 py-2.5 bg-gradient-to-br from-rose-950/70 via-amber-950/35 to-rose-900/50 border border-rose-400/50 min-w-0 break-words"
+                    className="text-sm leading-relaxed rounded-lg px-3 py-2.5 bg-gradient-to-br from-rose-100/70 via-accent/10 to-rose-100/50 border border-rose-600/50 min-w-0 break-words"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <p className="text-rose-100 font-semibold min-w-0 break-words">{evt.title}</p>
+                      <p className="text-rose-700 font-semibold min-w-0 break-words">{evt.title}</p>
                       <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
                           onClick={() => onEditEvent(evt)}
-                          className="p-1.5 max-md:min-w-[44px] max-md:min-h-[44px] inline-flex items-center justify-center rounded-md text-rose-200/70 hover:text-amber-300 hover:bg-amber-500/15 transition-colors focus-ring"
+                          className="p-1.5 max-md:min-w-[44px] max-md:min-h-[44px] inline-flex items-center justify-center rounded-md text-rose-700/70 hover:text-accent-fg hover:bg-accent/15 transition-colors focus-ring"
                           title="Sửa sự kiện"
                           aria-label="Sửa sự kiện"
                         >
@@ -217,7 +217,7 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
                         <button
                           type="button"
                           onClick={() => onDeleteEvent(evt)}
-                          className="p-1.5 max-md:min-w-[44px] max-md:min-h-[44px] inline-flex items-center justify-center rounded-md text-rose-200/70 hover:text-red-400 hover:bg-red-500/15 transition-colors focus-ring"
+                          className="p-1.5 max-md:min-w-[44px] max-md:min-h-[44px] inline-flex items-center justify-center rounded-md text-rose-700/70 hover:text-red-700 hover:bg-red-600/15 transition-colors focus-ring"
                           title="Xóa sự kiện"
                           aria-label="Xóa sự kiện"
                         >
@@ -226,7 +226,7 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
                       </div>
                     </div>
                     {evt.description && (
-                      <p className="text-rose-200/80 text-xs mt-0.5">{evt.description}</p>
+                      <p className="text-rose-700/80 text-xs mt-0.5">{evt.description}</p>
                     )}
                     <div className="flex flex-wrap gap-1 mt-1.5">
                       <span className="badge-rose">{eventTypeLabel[evt.type] ?? evt.type}</span>
@@ -241,25 +241,25 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
               <div
                 className={
                   selectedDayEvents.length > 0
-                    ? 'pt-2.5 border-t border-slate-700/40 space-y-2'
+                    ? 'pt-2.5 border-t border-line/40 space-y-2'
                     : 'space-y-2'
                 }
               >
-                <p className="text-xs font-semibold uppercase tracking-wider text-rose-300 flex items-center gap-1">
-                  <Bell className="w-3.5 h-3.5 text-amber-400 shrink-0" strokeWidth={1.5} />
+                <p className="text-xs font-semibold uppercase tracking-wider text-rose-700 flex items-center gap-1">
+                  <Bell className="w-3.5 h-3.5 text-accent-fg shrink-0" strokeWidth={1.5} />
                   Nhắc nhở sắp tới (7 ngày)
                 </p>
                 {upcomingSpecialEvents.map((item, idx) => (
                   <div
                     key={`${item.event.id ?? idx}-${item.date}`}
                     onClick={() => onJumpToDateStr(item.date)}
-                    className="w-full min-h-[44px] cursor-pointer rounded-lg px-3 py-2 bg-rose-950/40 hover:bg-rose-950/70 border border-rose-500/30 transition-colors flex items-center justify-between gap-2"
+                    className="w-full min-h-[44px] cursor-pointer rounded-lg px-3 py-2 bg-rose-100/40 hover:bg-rose-100/70 border border-rose-600/30 transition-colors flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-rose-100 truncate py-[0.08em]">
+                      <p className="text-sm font-medium text-rose-700 truncate py-[0.08em]">
                         {item.event.title}
                       </p>
-                      <p className="text-xs text-amber-300/80 num-tabular">{formatDMY(item.date)}</p>
+                      <p className="text-xs text-accent-fg/80 num-tabular">{formatDMY(item.date)}</p>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       <span className="badge-gold num-tabular">{formatDaysLeft(item.daysLeft)}</span>
@@ -269,7 +269,7 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
                           e.stopPropagation();
                           onEditEvent(item.event);
                         }}
-                        className="p-1.5 max-md:min-w-[44px] max-md:min-h-[44px] inline-flex items-center justify-center rounded-md text-rose-200/70 hover:text-amber-300 hover:bg-amber-500/15 transition-colors focus-ring"
+                        className="p-1.5 max-md:min-w-[44px] max-md:min-h-[44px] inline-flex items-center justify-center rounded-md text-rose-700/70 hover:text-accent-fg hover:bg-accent/15 transition-colors focus-ring"
                         title="Sửa sự kiện"
                         aria-label="Sửa sự kiện"
                       >
@@ -281,7 +281,7 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
                           e.stopPropagation();
                           onDeleteEvent(item.event);
                         }}
-                        className="p-1.5 max-md:min-w-[44px] max-md:min-h-[44px] inline-flex items-center justify-center rounded-md text-rose-200/70 hover:text-red-400 hover:bg-red-500/15 transition-colors focus-ring"
+                        className="p-1.5 max-md:min-w-[44px] max-md:min-h-[44px] inline-flex items-center justify-center rounded-md text-rose-700/70 hover:text-red-700 hover:bg-red-600/15 transition-colors focus-ring"
                         title="Xóa sự kiện"
                         aria-label="Xóa sự kiện"
                       >
@@ -298,19 +298,19 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
 
       {/* 3. Card Ngày lễ */}
       {showHolidaysCard && (
-        <div className="card max-md:rounded-[18px] max-md:p-4 border-purple-500/30">
+        <div className="card max-md:rounded-[18px] max-md:p-4 border-purple-600/30">
           <div className="flex items-center gap-2 mb-3">
             <span className="text-lg leading-none">🪷</span>
-            <h4 className="text-base font-bold text-purple-200">Ngày lễ</h4>
+            <h4 className="text-base font-bold text-purple-700">Ngày lễ</h4>
           </div>
 
           <div className="space-y-3">
             {selectedDayHoliday && (
-              <div className="rounded-lg px-3 py-2.5 bg-purple-950/60 border border-purple-400/50">
-                <p className="text-xs text-purple-300/80 num-tabular">
+              <div className="rounded-lg px-3 py-2.5 bg-purple-100/60 border border-purple-600/50">
+                <p className="text-xs text-purple-700/80 num-tabular">
                   Ngày lễ ({formatDMY(selectedDay)})
                 </p>
-                <p className="text-sm font-bold text-purple-100 mt-0.5">🪷 {selectedDayHoliday}</p>
+                <p className="text-sm font-bold text-purple-700 mt-0.5">🪷 {selectedDayHoliday}</p>
               </div>
             )}
 
@@ -318,12 +318,12 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
               <div
                 className={
                   selectedDayHoliday
-                    ? 'pt-2.5 border-t border-slate-700/40 space-y-2'
+                    ? 'pt-2.5 border-t border-line/40 space-y-2'
                     : 'space-y-2'
                 }
               >
-                <p className="text-xs font-semibold uppercase tracking-wider text-purple-300 flex items-center gap-1">
-                  <Bell className="w-3.5 h-3.5 text-purple-300 shrink-0" strokeWidth={1.5} />
+                <p className="text-xs font-semibold uppercase tracking-wider text-purple-700 flex items-center gap-1">
+                  <Bell className="w-3.5 h-3.5 text-purple-700 shrink-0" strokeWidth={1.5} />
                   Nhắc nhở lễ hội sắp tới (7 ngày)
                 </p>
                 {upcomingHolidays.map((h, idx) => (
@@ -331,13 +331,13 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
                     key={idx}
                     type="button"
                     onClick={() => onJumpToDateStr(h.date)}
-                    className="w-full min-h-[44px] text-left rounded-lg px-3 py-2 bg-purple-950/40 hover:bg-purple-950/70 border border-purple-500/30 transition-colors flex items-center justify-between gap-2 focus-ring"
+                    className="w-full min-h-[44px] text-left rounded-lg px-3 py-2 bg-purple-100/40 hover:bg-purple-100/70 border border-purple-600/30 transition-colors flex items-center justify-between gap-2 focus-ring"
                   >
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-purple-100 truncate py-[0.08em]">
+                      <p className="text-sm font-medium text-purple-700 truncate py-[0.08em]">
                         🪷 {h.name}
                       </p>
-                      <p className="text-xs text-purple-300/80 num-tabular">
+                      <p className="text-xs text-purple-700/80 num-tabular">
                         {formatDMY(h.date)} ({h.lunarLabel})
                       </p>
                     </div>

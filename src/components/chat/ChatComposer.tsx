@@ -49,14 +49,14 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
   return (
   <>
     {/* Thanh gợi ý câu hỏi 1 chạm (Quick Prompts) cuộn ngang mượt */}
-    <div className="px-3 md:px-6 py-2 md:py-2.5 bg-obsidian-rail/90 md:bg-slate-950/60 border-t border-slate-800 flex items-center gap-1.5 md:gap-2 overflow-x-auto no-scrollbar [scrollbar-width:none] [&::-webkit-scrollbar]:hidden shrink-0">
+    <div className="px-3 md:px-6 py-2 md:py-2.5 bg-paper-rail/90 md:bg-paper-rail/60 border-t border-line flex items-center gap-1.5 md:gap-2 overflow-x-auto no-scrollbar [scrollbar-width:none] [&::-webkit-scrollbar]:hidden shrink-0">
       {MASTER_QUICK_PROMPTS.map((item, idx) => (
         <button
           key={idx}
           type="button"
           disabled={thinking || isLocked}
           onClick={() => onSend(item.prompt)}
-          className="min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full bg-slate-900 hover:bg-amber-500/20 text-slate-300 hover:text-amber-300 border border-slate-700/70 hover:border-amber-500/40 text-xs whitespace-nowrap inline-flex items-center transition-all shrink-0 disabled:opacity-50 focus-ring"
+          className="min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full bg-paper-rail hover:bg-accent/20 text-ink-soft hover:text-accent-fg border border-line/70 hover:border-accent/40 text-xs whitespace-nowrap inline-flex items-center transition-all shrink-0 disabled:opacity-50 focus-ring"
         >
           {item.label}
         </button>
@@ -69,7 +69,7 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
         e.preventDefault();
         onSend();
       }}
-      className="px-3 pt-2.5 pb-safe-min md:p-4 bg-obsidian-rail/95 md:bg-slate-950/90 backdrop-blur-lg md:backdrop-blur-none border-t border-slate-800 flex items-end gap-2 md:gap-2.5 shrink-0"
+      className="px-3 pt-2.5 pb-safe-min md:p-4 bg-paper-rail/95 md:bg-paper-rail/90 backdrop-blur-lg md:backdrop-blur-none border-t border-line flex items-end gap-2 md:gap-2.5 shrink-0"
     >
       <textarea
         ref={textareaRef}
@@ -89,7 +89,7 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
       <button
         type="submit"
         disabled={thinking || isLocked || !question.trim()}
-        className="min-h-[44px] px-4 md:px-5 py-2.5 md:py-3 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-bold text-xs inline-flex items-center justify-center gap-1.5 shadow-lg shrink-0 disabled:opacity-50 transition-all focus-ring"
+        className="min-h-[44px] px-4 md:px-5 py-2.5 md:py-3 rounded-xl bg-gradient-to-r from-accent to-accent-hover hover:from-accent-hover hover:to-accent-hover text-accent-on font-bold text-xs inline-flex items-center justify-center gap-1.5 shadow-lg shrink-0 disabled:opacity-50 transition-all focus-ring"
       >
         <Send className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
         <span>Thỉnh Giáo</span>

@@ -13,28 +13,28 @@ interface PalaceCardProps {
 
 /** Màu chữ theo độ sáng sao */
 const brightnessColor: Record<string, string> = {
-  '旺': 'text-sky-400',
-  '廟': 'text-emerald-400',
-  '得': 'text-amber-400',
-  '平': 'text-slate-400',
-  '陷': 'text-red-400',
-  'Miếu': 'text-emerald-400',
-  'Vượng': 'text-sky-400',
-  'Đắc': 'text-amber-400',
-  'Bình': 'text-slate-400',
-  'Hãm': 'text-red-400',
+  '旺': 'text-sky-700',
+  '廟': 'text-emerald-700',
+  '得': 'text-accent-fg',
+  '平': 'text-ink-soft',
+  '陷': 'text-red-700',
+  'Miếu': 'text-emerald-700',
+  'Vượng': 'text-sky-700',
+  'Đắc': 'text-accent-fg',
+  'Bình': 'text-ink-soft',
+  'Hãm': 'text-red-700',
 };
 
 /** Màu chấm Tứ Hóa */
 const mutagenDot: Record<string, string> = {
-  'Lộc': 'bg-emerald-400',
-  '禄': 'bg-emerald-400',
-  'Quyền': 'bg-red-400',
-  '权': 'bg-red-400',
-  'Khoa': 'bg-sky-400',
-  '科': 'bg-sky-400',
-  'Kỵ': 'bg-orange-400',
-  '忌': 'bg-orange-400',
+  'Lộc': 'bg-emerald-700',
+  '禄': 'bg-emerald-700',
+  'Quyền': 'bg-red-700',
+  '权': 'bg-red-700',
+  'Khoa': 'bg-sky-700',
+  '科': 'bg-sky-700',
+  'Kỵ': 'bg-orange-700',
+  '忌': 'bg-orange-700',
 };
 
 /** Kiểm tra tên cung có phải cung Mệnh không */
@@ -45,14 +45,14 @@ export const isMenhCung = (name: string): boolean => {
 const StarLine: React.FC<{ star: StarData; small?: boolean }> = ({ star, small }) => {
   const dotColor = star.mutagen ? mutagenDot[star.mutagen] : null;
   const textSize = small ? 'text-xs' : 'text-sm';
-  const brightnessClass = brightnessColor[star.brightness] || 'text-slate-400';
+  const brightnessClass = brightnessColor[star.brightness] || 'text-ink-soft';
 
   return (
     <div className={`flex items-center gap-1 min-w-0 ${textSize} leading-normal`}>
       {dotColor && (
         <span className={`w-1.5 h-1.5 rounded-full ${dotColor} flex-shrink-0`} />
       )}
-      <span className="text-slate-200 truncate min-w-0">{star.name}</span>
+      <span className="text-ink truncate min-w-0">{star.name}</span>
       {star.brightness && (
         <span className={`${brightnessClass} text-xs flex-shrink-0`}>
           {star.brightness}
@@ -70,8 +70,8 @@ const PalaceCard: React.FC<PalaceCardProps> = ({
 }) => {
   const baseCellClass = isActive ? 'palace-cell-active' : 'palace-cell';
   const mobileSurfaceClass = isActive
-    ? 'max-md:bg-obsidian-elevated/[0.70] max-md:border-accent max-md:ring-1 max-md:ring-accent/40 max-md:backdrop-blur-md'
-    : 'max-md:bg-obsidian-card/[0.55] max-md:backdrop-blur-md';
+    ? 'max-md:bg-paper-raised/[0.70] max-md:border-accent max-md:ring-1 max-md:ring-accent/40 max-md:backdrop-blur-md'
+    : 'max-md:bg-paper-card/[0.55] max-md:backdrop-blur-md';
   const nameIsMenh = isMenhCung(palace.name);
   const hasOverlay = Boolean(overlay && (overlay.stars.length > 0 || overlay.mutagens.length > 0));
   const minorMutagenColors = palace.minorStars
@@ -96,7 +96,7 @@ const PalaceCard: React.FC<PalaceCardProps> = ({
       <div className="mb-1 md:mb-1.5 flex items-center md:items-baseline justify-between md:justify-start gap-1 min-w-0">
         <span
           className={`ds-display text-[11px] md:text-base leading-snug font-bold truncate py-[0.08em] min-w-0 ${
-            nameIsMenh ? 'text-amber-400' : 'text-slate-200'
+            nameIsMenh ? 'text-accent-fg' : 'text-ink'
           }`}
         >
           {palace.name}
@@ -106,7 +106,7 @@ const PalaceCard: React.FC<PalaceCardProps> = ({
           {palace.isBodyPalace && (
             // Cung Thân: vòng tròn vàng nhỏ chữ "T" thay nhãn "THÂN" để tên cung không bị cắt
             <span
-              className="w-3.5 h-3.5 md:w-4 md:h-4 rounded-full text-[9px] md:text-[10px] leading-none font-bold bg-amber-500/25 text-amber-300 border border-amber-400/60 flex items-center justify-center flex-shrink-0"
+              className="w-3.5 h-3.5 md:w-4 md:h-4 rounded-full text-[9px] md:text-[10px] leading-none font-bold bg-accent/25 text-accent-fg border border-accent/60 flex items-center justify-center flex-shrink-0"
               title="Cung Thân (chủ hậu vận)"
               aria-label="Cung Thân"
             >
@@ -123,11 +123,11 @@ const PalaceCard: React.FC<PalaceCardProps> = ({
           ))}
           {hasOverlay && (
             <span
-              className="md:hidden w-1.5 h-1.5 rounded-full bg-sky-400 flex-shrink-0"
+              className="md:hidden w-1.5 h-1.5 rounded-full bg-sky-700 flex-shrink-0"
               title="Có sao Lưu Nhật"
             />
           )}
-          <span className="hidden md:inline text-xs text-slate-500 flex-shrink-0">
+          <span className="hidden md:inline text-xs text-ink-mute flex-shrink-0">
             {palace.ganZhi}
           </span>
         </div>
@@ -149,12 +149,12 @@ const PalaceCard: React.FC<PalaceCardProps> = ({
                     aria-hidden="true"
                   />
                 )}
-                <span className="text-slate-100 truncate py-[0.08em] min-w-0">{star.name}</span>
+                <span className="text-ink truncate py-[0.08em] min-w-0">{star.name}</span>
               </div>
             );
           })
         ) : (
-          <p className="text-[11px] leading-tight text-slate-500 italic truncate py-[0.08em]">
+          <p className="text-[11px] leading-tight text-ink-mute italic truncate py-[0.08em]">
             Vô chính diệu
           </p>
         )}
@@ -172,7 +172,7 @@ const PalaceCard: React.FC<PalaceCardProps> = ({
       {/* Phụ tinh — ẩn trong ô nhỏ Mobile, xem đầy đủ ở thẻ chi tiết bên dưới */}
       {palace.minorStars.length > 0 && (
         <div className="hidden md:block mb-1">
-          <p className="text-xs leading-normal text-slate-400 truncate">
+          <p className="text-xs leading-normal text-ink-soft truncate">
             {palace.minorStars.map((s) => s.name).join(', ')}
           </p>
         </div>
@@ -181,7 +181,7 @@ const PalaceCard: React.FC<PalaceCardProps> = ({
       {/* Tạp diệu — ẩn trong ô nhỏ Mobile */}
       {palace.adjectiveStars.length > 0 && (
         <div className="hidden md:block">
-          <p className="text-xs leading-normal text-slate-500 truncate">
+          <p className="text-xs leading-normal text-ink-mute truncate">
             {palace.adjectiveStars.map((s) => s.name).join(', ')}
           </p>
         </div>
@@ -189,8 +189,8 @@ const PalaceCard: React.FC<PalaceCardProps> = ({
 
       {/* Sao Lưu Nhật — ẩn danh sách dài trong ô nhỏ Mobile */}
       {overlay && (overlay.stars.length > 0 || overlay.mutagens.length > 0) && (
-        <div className="hidden md:block mt-auto pt-1 border-t border-sky-500/20 bg-sky-500/5 rounded -mx-1 px-1">
-          <p className="text-xs text-sky-400/70 mb-0.5">Lưu</p>
+        <div className="hidden md:block mt-auto pt-1 border-t border-sky-600/20 bg-sky-600/5 rounded -mx-1 px-1">
+          <p className="text-xs text-sky-700/70 mb-0.5">Lưu</p>
           {overlay.stars.map((star, i) => (
             <StarLine key={`overlay-${i}`} star={star} small />
           ))}
@@ -199,7 +199,7 @@ const PalaceCard: React.FC<PalaceCardProps> = ({
               {overlay.mutagens.map((m, i) => {
                 // m dạng "Tham Lang Hóa Lộc" → lấy loại Hóa ở cuối chuỗi
                 const kind = m.split(' ').pop() ?? '';
-                const dotC = mutagenDot[kind] || 'bg-slate-400';
+                const dotC = mutagenDot[kind] || 'bg-line-strong';
                 return (
                   <span
                     key={i}

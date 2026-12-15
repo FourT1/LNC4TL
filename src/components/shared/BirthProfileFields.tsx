@@ -74,7 +74,7 @@ const BirthProfileFields: React.FC<BirthProfileFieldsProps> = ({
       <>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs text-slate-300 mb-1">{birthDateLabel}</label>
+            <label className="block text-xs text-ink-soft mb-1">{birthDateLabel}</label>
             <input
               type="text"
               value={birthDate}
@@ -87,7 +87,7 @@ const BirthProfileFields: React.FC<BirthProfileFieldsProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs text-slate-300 mb-1">Giới tính</label>
+            <label className="block text-xs text-ink-soft mb-1">Giới tính</label>
             <select
               value={gender}
               onChange={(e) => onGenderChange(e.target.value as '男' | '女')}
@@ -99,7 +99,7 @@ const BirthProfileFields: React.FC<BirthProfileFieldsProps> = ({
         </div>
 
         <div>
-          <label className="block text-xs text-slate-300 mb-1">{birthTimeLabel}</label>
+          <label className="block text-xs text-ink-soft mb-1">{birthTimeLabel}</label>
           <select
             value={birthTimeIndex}
             onChange={(e) => onBirthTimeIndexChange(Number(e.target.value))}
@@ -115,7 +115,7 @@ const BirthProfileFields: React.FC<BirthProfileFieldsProps> = ({
   return (
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
       <div>
-        <label className="block text-[11px] text-slate-400 mb-1">{birthDateLabel}</label>
+        <label className="block text-[11px] text-ink-soft mb-1">{birthDateLabel}</label>
         <input
           type="text"
           value={birthDate}
@@ -128,7 +128,7 @@ const BirthProfileFields: React.FC<BirthProfileFieldsProps> = ({
       </div>
 
       <div>
-        <label className="block text-[11px] text-slate-400 mb-1">{birthTimeLabel}</label>
+        <label className="block text-[11px] text-ink-soft mb-1">{birthTimeLabel}</label>
         <select
           value={birthTimeIndex}
           onChange={(e) => onBirthTimeIndexChange(Number(e.target.value))}
@@ -139,7 +139,7 @@ const BirthProfileFields: React.FC<BirthProfileFieldsProps> = ({
       </div>
 
       <div>
-        <label className="block text-[11px] text-slate-400 mb-1">Giới tính</label>
+        <label className="block text-[11px] text-ink-soft mb-1">Giới tính</label>
         <select
           value={gender}
           onChange={(e) => onGenderChange(e.target.value as '男' | '女')}

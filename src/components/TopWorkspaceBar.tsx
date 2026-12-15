@@ -120,15 +120,15 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
   };
 
   return (
-    <header className="min-h-[48px] md:h-[52px] pt-[env(safe-area-inset-top)] md:pt-0 shrink-0 bg-obsidian-rail/95 md:bg-obsidian-rail/[0.96] max-md:backdrop-blur-lg border-b border-slate-800/80 px-3 md:px-4 lg:px-5 flex items-center justify-between gap-2 md:gap-3 z-20">
+    <header className="min-h-[48px] md:h-[52px] pt-[env(safe-area-inset-top)] md:pt-0 shrink-0 bg-paper-rail/95 md:bg-paper-rail/[0.96] max-md:backdrop-blur-lg border-b border-line/80 px-3 md:px-4 lg:px-5 flex items-center justify-between gap-2 md:gap-3 z-20">
       {/* Cụm Trái Mobile (< 768px): BrandEmblem + Tiêu đề ngắn + Huy hiệu ADMIN ở tab Hồ Sơ */}
       <div className="flex md:hidden items-center gap-2 min-w-0">
         <BrandEmblem size={28} className="shrink-0" />
-        <h2 className="text-sm font-bold text-white truncate leading-normal py-[0.08em]">
+        <h2 className="text-sm font-bold text-ink truncate leading-normal py-[0.08em]">
           {getMobileHeaderTitle(resolvedMobileTab)}
         </h2>
         {resolvedMobileTab === 'account' && isAdmin && (
-          <span className="px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/50 text-[11px] font-bold tracking-wider text-amber-300 leading-none shrink-0">
+          <span className="px-1.5 py-0.5 rounded-md bg-accent/20 border border-accent/50 text-[11px] font-bold tracking-wider text-accent-fg leading-none shrink-0">
             ADMIN
           </span>
         )}
@@ -143,22 +143,22 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
                 <button
                   type="button"
                   onClick={meta.onBackParent}
-                  className="text-xs font-medium text-slate-400 hover:text-amber-300 transition-colors truncate leading-normal py-[0.08em] focus-ring rounded px-1 -ml-1"
+                  className="text-xs font-medium text-ink-soft hover:text-accent-fg transition-colors truncate leading-normal py-[0.08em] focus-ring rounded px-1 -ml-1"
                   title={`Quay lại ${meta.parentLabel}`}
                 >
                   {meta.parentLabel}
                 </button>
                 <ChevronRight
-                  className="w-4 h-4 text-slate-600 shrink-0"
+                  className="w-4 h-4 text-ink-mute shrink-0"
                   strokeWidth={1.5}
                   aria-hidden="true"
                 />
               </>
             )}
-            <h2 className="text-sm font-bold text-white tracking-wide truncate leading-normal py-[0.08em]">
+            <h2 className="text-sm font-bold text-ink tracking-wide truncate leading-normal py-[0.08em]">
               {meta.title}
             </h2>
-            <span className="hidden xl:inline text-[11px] text-slate-400 truncate leading-normal py-[0.08em]">
+            <span className="hidden xl:inline text-[11px] text-ink-soft truncate leading-normal py-[0.08em]">
               · {meta.subtitle}
             </span>
           </div>
@@ -172,11 +172,11 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
           onClick={onOpenReminder}
           title="Mở Thông báo hàng ngày (nhắc việc & thời tiết)"
           aria-label="Mở Thông báo hàng ngày"
-          className="relative min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 p-2 rounded-lg bg-obsidian-card hover:bg-obsidian-elevated border border-slate-700/60 hover:border-amber-500/40 text-amber-300 transition-all focus-ring inline-flex items-center justify-center"
+          className="relative min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 p-2 rounded-lg bg-paper-card hover:bg-paper-raised border border-line/60 hover:border-accent/40 text-accent-fg transition-all focus-ring inline-flex items-center justify-center"
         >
           <Bell className="w-4 h-4" strokeWidth={1.5} />
           {reminderCount > 0 && (
-            <span className="num-tabular absolute top-0.5 right-0.5 md:-top-1 md:-right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-[11px] md:text-[10px] font-bold text-white flex items-center justify-center shadow">
+            <span className="num-tabular absolute top-0.5 right-0.5 md:-top-1 md:-right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-[11px] md:text-[10px] font-bold text-accent-on flex items-center justify-center shadow">
               {reminderCount > 9 ? '9+' : reminderCount}
             </span>
           )}
@@ -194,8 +194,8 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
               title="Sao lưu & Khôi phục dữ liệu SQLite (Quản trị)"
               className={`min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 p-2 rounded-lg border transition-all focus-ring inline-flex items-center justify-center gap-1.5 text-xs font-medium ${
                 backupOpen
-                  ? 'bg-obsidian-elevated border-accent/60 text-accent-fg'
-                  : 'bg-obsidian-card hover:bg-obsidian-elevated border-slate-700/60 text-slate-300 hover:text-white'
+                  ? 'bg-paper-raised border-accent/60 text-accent-fg'
+                  : 'bg-paper-card hover:bg-paper-raised border-line/60 text-ink-soft hover:text-ink'
               }`}
             >
               <Database className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
@@ -203,10 +203,10 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
             </button>
 
             {backupOpen && (
-              <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-1.5rem)] rounded-xl bg-obsidian-elevated border border-slate-700/80 shadow-2xl p-3 space-y-2 z-50 animate-palette-in">
-                <div className="pb-1.5 border-b border-slate-700/60">
-                  <p className="text-xs font-bold text-white">Dữ liệu cục bộ (SQLite)</p>
-                  <p className="text-[11px] text-slate-400">
+              <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-1.5rem)] rounded-xl bg-paper-raised border border-line/80 shadow-2xl p-3 space-y-2 z-50 animate-palette-in">
+                <div className="pb-1.5 border-b border-line/60">
+                  <p className="text-xs font-bold text-ink">Dữ liệu cục bộ (SQLite)</p>
+                  <p className="text-[11px] text-ink-soft">
                     Xuất bản sao lưu hoặc khôi phục từ tệp `.db`
                   </p>
                 </div>
@@ -214,24 +214,24 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
                   type="button"
                   disabled={busyBackup}
                   onClick={() => void runDataBackup('export')}
-                  className="w-full min-h-[44px] md:min-h-0 px-3 py-2 rounded-lg bg-obsidian-card hover:bg-amber-500/15 border border-slate-700/60 hover:border-amber-500/40 text-xs font-medium text-slate-200 hover:text-amber-300 flex items-center gap-2 transition-colors disabled:opacity-50 focus-ring"
+                  className="w-full min-h-[44px] md:min-h-0 px-3 py-2 rounded-lg bg-paper-card hover:bg-accent/15 border border-line/60 hover:border-accent/40 text-xs font-medium text-ink hover:text-accent-fg flex items-center gap-2 transition-colors disabled:opacity-50 focus-ring"
                 >
-                  <Download className="w-4 h-4 text-amber-400 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                  <Download className="w-4 h-4 text-accent-fg shrink-0" strokeWidth={1.5} aria-hidden="true" />
                   <span>Xuất tệp sao lưu (.db)</span>
                 </button>
                 <button
                   type="button"
                   disabled={busyBackup}
                   onClick={() => void runDataBackup('import')}
-                  className="w-full min-h-[44px] md:min-h-0 px-3 py-2 rounded-lg bg-obsidian-card hover:bg-sky-500/15 border border-slate-700/60 hover:border-sky-500/40 text-xs font-medium text-slate-200 hover:text-sky-300 flex items-center gap-2 transition-colors disabled:opacity-50 focus-ring"
+                  className="w-full min-h-[44px] md:min-h-0 px-3 py-2 rounded-lg bg-paper-card hover:bg-sky-600/15 border border-line/60 hover:border-sky-600/40 text-xs font-medium text-ink hover:text-sky-700 flex items-center gap-2 transition-colors disabled:opacity-50 focus-ring"
                 >
-                  <Upload className="w-4 h-4 text-sky-400 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                  <Upload className="w-4 h-4 text-sky-700 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                   <span>Nhập khôi phục từ (.db)</span>
                 </button>
                 {backupMsg && (
                   <p
                     className={`text-[11px] leading-relaxed pt-1 ${
-                      backupMsg.ok ? 'text-emerald-400' : 'text-red-400'
+                      backupMsg.ok ? 'text-emerald-700' : 'text-red-700'
                     }`}
                   >
                     {backupMsg.text}

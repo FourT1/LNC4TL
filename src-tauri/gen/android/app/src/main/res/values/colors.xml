@@ -7,4 +7,6 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <!-- Nền giấy ngà của giao diện Sáng (trùng bg-paper #f3ede0 trong tailwind.config.js) -->
+    <color name="paper">#FFF3EDE0</color>
 </resources>

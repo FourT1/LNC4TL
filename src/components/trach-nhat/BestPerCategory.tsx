@@ -25,32 +25,32 @@ const BestPerCategory: React.FC<BestPerCategoryProps> = ({
   onToggle,
   onDateSelect,
 }) => (
-  <div className="mb-4 rounded-xl border border-amber-500/20 bg-amber-500/5 overflow-hidden">
+  <div className="mb-4 rounded-xl border border-accent/20 bg-accent/5 overflow-hidden">
     <button
       type="button"
       onClick={onToggle}
       aria-expanded={bestOpen}
       className="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left"
     >
-      <span className="flex items-center gap-2 text-sm font-medium text-amber-300">
+      <span className="flex items-center gap-2 text-sm font-medium text-accent-fg">
         <Star className="w-4 h-4" />
         Gợi ý ngày tốt nhất cho từng việc
       </span>
       {bestOpen ? (
-        <ChevronUp className="w-4 h-4 text-amber-400/70" />
+        <ChevronUp className="w-4 h-4 text-accent-fg/70" />
       ) : (
-        <ChevronDown className="w-4 h-4 text-amber-400/70" />
+        <ChevronDown className="w-4 h-4 text-accent-fg/70" />
       )}
     </button>
 
     {bestOpen && best && (
-      <div className="border-t border-amber-500/15 p-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+      <div className="border-t border-accent/15 p-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
         {best.map(({ cat, label, best: b }) => (
           <div
             key={cat}
-            className="rounded-lg bg-slate-900/60 border border-slate-800 px-2.5 py-2 min-w-0"
+            className="rounded-lg bg-paper-rail/60 border border-line px-2.5 py-2 min-w-0"
           >
-            <p className="text-[11px] text-slate-500 truncate" title={label}>
+            <p className="text-[11px] text-ink-mute truncate" title={label}>
               {label}
             </p>
             {b ? (
@@ -59,7 +59,7 @@ const BestPerCategory: React.FC<BestPerCategoryProps> = ({
                 onClick={() => onDateSelect(toDate(b))}
                 className="w-full text-left mt-0.5 group"
               >
-                <span className="text-sm font-semibold text-slate-200 group-hover:text-amber-300 transition-colors num-tabular">
+                <span className="text-sm font-semibold text-ink group-hover:text-accent-fg transition-colors num-tabular">
                   {formatDMY(toDate(b))}
                 </span>
                 <span
@@ -67,12 +67,12 @@ const BestPerCategory: React.FC<BestPerCategoryProps> = ({
                 >
                   {b.diem}đ
                 </span>
-                <span className="block text-[11px] text-slate-500">
+                <span className="block text-[11px] text-ink-mute">
                   {b.info.lunarDayName} {b.info.lunarMonthName}
                 </span>
               </button>
             ) : (
-              <p className="text-[11px] text-slate-600 mt-0.5">
+              <p className="text-[11px] text-ink-mute mt-0.5">
                 Không có ngày đạt mức {DO_MANH_LABEL[minLevel].toLowerCase()}
               </p>
             )}

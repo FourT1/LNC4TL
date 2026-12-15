@@ -10,7 +10,6 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "themes:build": "tsx scripts/build-theme-assets.ts",
-    "themes:verify": "tsx scripts/verify-theme-contrast.ts",
     "pwa:icons": "tsx scripts/build-pwa-icons.ts"
   },
   "dependencies": {

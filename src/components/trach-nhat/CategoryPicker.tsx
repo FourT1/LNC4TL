@@ -14,10 +14,10 @@ export interface CategoryPickerProps {
 const CategoryPicker: React.FC<CategoryPickerProps> = ({ cats, onToggle }) => (
   <div>
     <div className="flex items-center justify-between mb-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
         1. Nhóm việc
       </h3>
-      <span className="text-[11px] text-slate-500">{cats.length} đã chọn</span>
+      <span className="text-[11px] text-ink-mute">{cats.length} đã chọn</span>
     </div>
     <div className="grid grid-cols-2 gap-1.5">
       {CATEGORY_GROUPS.map((g) => {
@@ -31,8 +31,8 @@ const CategoryPicker: React.FC<CategoryPickerProps> = ({ cats, onToggle }) => (
             title={g.items.map((i) => i.vi).join(', ')}
             className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg border text-left text-xs font-medium transition-colors ${
               active
-                ? 'bg-amber-500/15 border-amber-500/50 text-amber-300'
-                : 'bg-slate-900/60 border-slate-700/60 text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                ? 'bg-accent/15 border-accent/50 text-accent-fg'
+                : 'bg-paper-rail/60 border-line/60 text-ink-soft hover:border-line-strong hover:text-ink'
             }`}
           >
             <span className="text-base leading-none shrink-0">{g.icon}</span>
@@ -41,7 +41,7 @@ const CategoryPicker: React.FC<CategoryPickerProps> = ({ cats, onToggle }) => (
         );
       })}
     </div>
-    <p className="text-[11px] text-slate-500 mt-2 leading-relaxed">
+    <p className="text-[11px] text-ink-mute mt-2 leading-relaxed">
       Chọn nhiều nhóm = cần ngày hợp cho tất cả các việc đã chọn.
     </p>
   </div>

@@ -155,8 +155,8 @@ const OtpCodeInput: React.FC<OtpCodeInputProps> = ({
           aria-label={`Chữ số OTP thứ ${idx + 1}`}
           className={`num-tabular tabular-nums w-10 h-12 max-[360px]:w-9 sm:w-12 sm:h-14 shrink-0 rounded-xl text-center text-base sm:text-lg font-bold tracking-normal transition-all focus-ring disabled:opacity-45 disabled:cursor-not-allowed ${
             digit
-              ? 'bg-amber-500/15 border border-amber-400/60 text-amber-200'
-              : 'bg-obsidian-card border border-slate-700/80 text-white hover:border-slate-600'
+              ? 'bg-accent/15 border border-accent/60 text-accent-fg'
+              : 'bg-paper-card border border-line/80 text-ink hover:border-line-strong'
           }`}
         />
       ))}

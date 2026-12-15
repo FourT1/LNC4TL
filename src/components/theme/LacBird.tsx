@@ -10,8 +10,8 @@ import React, { useRef, useState } from 'react';
 import { useShouldReduceMotion } from '../vendor/animate-ui/utils';
 import { useLacFlockEvents, type LacFlockDirection } from './lacFlockBus';
 
-const BRONZE = '#f59e0b';
-const BRONZE_LIGHT = '#fde68a';
+const BRONZE = '#8a5a1c';
+const BRONZE_LIGHT = '#6f4513';
 
 export interface LacBirdShapeProps {
   /** Độ đậm tổng (nhân vào độ mờ nét và nền). */
@@ -100,8 +100,6 @@ export const LacFlockBurst: React.FC = () => {
               width: b.size,
               height: b.size * 0.55,
               opacity: 0.9,
-              // Viền tối mảnh để nét vàng vẫn nổi trên nền sáng màu
-              filter: 'drop-shadow(0 0 1.5px rgba(0,0,0,0.7))',
               animationDuration: `${b.dur}s`,
               animationDelay: `${b.delay}s`,
             }}

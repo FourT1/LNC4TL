@@ -44,14 +44,14 @@ const ChatMessageList: React.FC<ChatMessageListProps> = ({
   >
     {messages.length === 0 && !thinking && (
       <div className="flex justify-start">
-        <div className="max-w-[88%] rounded-2xl px-5 py-4 text-sm leading-relaxed bg-slate-800/75 border border-slate-700/60 text-slate-200 shadow-lg">
-          <p className="text-amber-300 font-semibold mb-1.5">
+        <div className="max-w-[88%] rounded-2xl px-5 py-4 text-sm leading-relaxed bg-paper-sunk/75 border border-line/60 text-ink shadow-lg">
+          <p className="text-accent-fg font-semibold mb-1.5">
             🧙‍♂️ Chào {profileName}, thầy đã mở sẵn lá số cá nhân của bạn.
           </p>
-          <p className="text-slate-300">
+          <p className="text-ink-soft">
             Bạn đang băn khoăn về công việc, tài chính, tình duyên hay vận hạn sắp tới cứ
             nhắn trực tiếp cho thầy nhé — hoặc chọn nhanh gợi ý bên dưới, hay bấm{' '}
-            <strong className="text-amber-200">Luận Tổng Quan</strong> khi muốn xem toàn
+            <strong className="text-accent-fg">Luận Tổng Quan</strong> khi muốn xem toàn
             cảnh lá số.
           </p>
         </div>
@@ -68,8 +68,8 @@ const ChatMessageList: React.FC<ChatMessageListProps> = ({
           <div
             className={`max-w-[88%] rounded-2xl px-5 py-4 text-sm leading-relaxed break-words ${
               isUser
-                ? 'whitespace-pre-wrap bg-amber-500/20 border border-amber-500/40 text-amber-100'
-                : 'bg-slate-800/75 border border-slate-700/60 text-slate-200 shadow-lg'
+                ? 'whitespace-pre-wrap bg-accent/20 border border-accent/40 text-accent-fg'
+                : 'bg-paper-sunk/75 border border-line/60 text-ink shadow-lg'
             }`}
           >
             {isUser ? msg.content : <SimpleMarkdown content={msg.content} />}
@@ -80,8 +80,8 @@ const ChatMessageList: React.FC<ChatMessageListProps> = ({
 
     {thinking && (
       <div className="flex justify-start">
-        <div className="rounded-2xl px-5 py-3.5 bg-slate-800/70 border border-amber-500/30 text-amber-300 text-xs flex items-center gap-2.5">
-          <Sparkles className="w-4 h-4 animate-spin text-amber-400" />
+        <div className="rounded-2xl px-5 py-3.5 bg-paper-sunk/70 border border-accent/30 text-accent-fg text-xs flex items-center gap-2.5">
+          <Sparkles className="w-4 h-4 animate-spin text-accent-fg" />
           <span>Đại sư Tử Vi đang bấm độn 12 cung &amp; sao Lưu Nhật...</span>
         </div>
       </div>

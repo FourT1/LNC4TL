@@ -34,12 +34,12 @@ const NEUTRAL_RECOVERY_NOTICE =
 
 /** Nút "Quay lại đăng nhập" ở cuối bước nhập email và bước đặt mật khẩu mới. */
 const BackToLoginButton: React.FC<{ busy: boolean; onClick: () => void }> = ({ busy, onClick }) => (
-  <div className="pt-2 border-t border-slate-800/80 text-center">
+  <div className="pt-2 border-t border-line/80 text-center">
     <button
       type="button"
       onClick={onClick}
       disabled={busy}
-      className="min-h-[44px] md:min-h-0 inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200 transition-colors focus-ring rounded px-2 py-1"
+      className="min-h-[44px] md:min-h-0 inline-flex items-center gap-1.5 text-xs text-ink-soft hover:text-ink transition-colors focus-ring rounded px-2 py-1"
     >
       <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
       <span>Quay lại đăng nhập</span>
@@ -171,12 +171,12 @@ const ForgotPasswordPanel: React.FC<ForgotPasswordPanelProps> = ({
         {errorMsg && <ErrorBanner>{errorMsg}</ErrorBanner>}
 
         <div>
-          <label className="block text-xs font-medium text-slate-300 mb-1.5">
+          <label className="block text-xs font-medium text-ink-soft mb-1.5">
             Mật khẩu mới *
           </label>
           <div className="relative">
             <Lock
-              className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2"
+              className="w-4 h-4 text-ink-mute absolute left-3.5 top-1/2 -translate-y-1/2"
               strokeWidth={1.5}
               aria-hidden="true"
             />
@@ -193,7 +193,7 @@ const ForgotPasswordPanel: React.FC<ForgotPasswordPanelProps> = ({
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-1 md:right-2.5 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1 text-slate-400 hover:text-amber-300 transition-colors focus-ring rounded inline-flex items-center justify-center"
+              className="absolute right-1 md:right-2.5 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1 text-ink-soft hover:text-accent-fg transition-colors focus-ring rounded inline-flex items-center justify-center"
               title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             >
@@ -207,12 +207,12 @@ const ForgotPasswordPanel: React.FC<ForgotPasswordPanelProps> = ({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-300 mb-1.5">
+          <label className="block text-xs font-medium text-ink-soft mb-1.5">
             Nhập lại mật khẩu mới *
           </label>
           <div className="relative">
             <Lock
-              className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2"
+              className="w-4 h-4 text-ink-mute absolute left-3.5 top-1/2 -translate-y-1/2"
               strokeWidth={1.5}
               aria-hidden="true"
             />
@@ -231,7 +231,7 @@ const ForgotPasswordPanel: React.FC<ForgotPasswordPanelProps> = ({
         <button
           type="submit"
           disabled={busy}
-          className="w-full min-h-[48px] py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/15 transition-all disabled:opacity-50 focus-ring inline-flex items-center justify-center"
+          className="w-full min-h-[48px] py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-accent-on font-bold text-sm shadow-lg shadow-accent/15 transition-all disabled:opacity-50 focus-ring inline-flex items-center justify-center"
         >
           {busy ? 'Đang lưu mật khẩu mới...' : 'Đặt Mật Khẩu Mới & Vào Lưu Nhật Các'}
         </button>
@@ -243,12 +243,12 @@ const ForgotPasswordPanel: React.FC<ForgotPasswordPanelProps> = ({
 
   return (
     <form onSubmit={handleRequestOtp} className="space-y-4">
-      <div className="p-3.5 rounded-xl bg-[#131722] border border-slate-800 space-y-1">
-        <h3 className="text-xs font-bold text-amber-300 flex items-center gap-2">
-          <KeyRound className="w-4 h-4 text-amber-400 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+      <div className="p-3.5 rounded-xl bg-paper-card/60 border border-line space-y-1">
+        <h3 className="text-xs font-bold text-accent-fg flex items-center gap-2">
+          <KeyRound className="w-4 h-4 text-accent-fg shrink-0" strokeWidth={1.5} aria-hidden="true" />
           <span>Khôi phục mật khẩu qua mã OTP 6 số</span>
         </h3>
-        <p className="text-xs text-slate-400 leading-relaxed">
+        <p className="text-xs text-ink-soft leading-relaxed">
           Nhập địa chỉ Email tài khoản của bạn. Hệ thống sẽ gửi mã OTP 6 chữ số có hiệu lực trong 10 phút tới hộp thư để đặt lại mật khẩu.
         </p>
       </div>
@@ -256,12 +256,12 @@ const ForgotPasswordPanel: React.FC<ForgotPasswordPanelProps> = ({
       {errorMsg && <ErrorBanner>{errorMsg}</ErrorBanner>}
 
       <div>
-        <label className="block text-xs font-medium text-slate-300 mb-1.5">
+        <label className="block text-xs font-medium text-ink-soft mb-1.5">
           Email nhận mã khôi phục
         </label>
         <div className="relative">
           <Mail
-            className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2"
+            className="w-4 h-4 text-ink-mute absolute left-3.5 top-1/2 -translate-y-1/2"
             strokeWidth={1.5}
             aria-hidden="true"
           />
@@ -281,7 +281,7 @@ const ForgotPasswordPanel: React.FC<ForgotPasswordPanelProps> = ({
       <button
         type="submit"
         disabled={busy}
-        className="w-full min-h-[48px] py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/15 transition-all disabled:opacity-50 focus-ring inline-flex items-center justify-center"
+        className="w-full min-h-[48px] py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-accent-on font-bold text-sm shadow-lg shadow-accent/15 transition-all disabled:opacity-50 focus-ring inline-flex items-center justify-center"
       >
         {busy ? 'Đang gửi mã xác thực...' : 'Gửi mã xác thực'}
       </button>

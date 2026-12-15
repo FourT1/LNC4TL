@@ -116,37 +116,37 @@ const PersonalProfileSection: React.FC<PersonalProfileSectionProps> = ({
   return (
     <div className="space-y-3 md:space-y-4">
       {/* Thẻ tóm tắt trạng thái Hồ sơ Mệnh Lý hiện tại */}
-      <div className="p-3.5 md:p-4 rounded-xl bg-[#131722] border border-slate-800 flex items-start justify-between gap-3 flex-wrap">
+      <div className="p-3.5 md:p-4 rounded-xl bg-paper-card/60 border border-line flex items-start justify-between gap-3 flex-wrap">
         <div className="flex items-start gap-3 min-w-0">
-          <div className="w-11 h-11 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-2xl shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-accent/10 border border-accent/30 flex items-center justify-center text-2xl shrink-0">
             {profile?.avatar || session.avatar || '🐉'}
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-sm font-bold text-white truncate leading-normal py-[0.08em]">
+              <span className="text-sm font-bold text-ink truncate leading-normal py-[0.08em]">
                 {profile?.name || session.displayName}
               </span>
-              <span className="px-2 py-0.5 rounded-md text-[11px] bg-slate-800/90 text-slate-300 border border-slate-700/70">
+              <span className="px-2 py-0.5 rounded-md text-[11px] bg-paper-sunk/90 text-ink-soft border border-line/70">
                 @{session.username}
               </span>
-              <span className="px-2 py-0.5 rounded-md text-[11px] bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              <span className="px-2 py-0.5 rounded-md text-[11px] bg-accent/15 text-accent-fg border border-accent/30">
                 {(profile?.gender || gender) === '女' ? 'Nữ mệnh' : 'Nam mệnh'}
               </span>
             </div>
 
-            <p className="text-xs text-slate-400 mt-1 num-tabular leading-normal">
+            <p className="text-xs text-ink-soft mt-1 num-tabular leading-normal">
               {isFullNatal ? (
                 <>
-                  Sinh ngày <strong className="text-slate-200">{profile?.solarBirthDate}</strong> •{' '}
+                  Sinh ngày <strong className="text-ink">{profile?.solarBirthDate}</strong> •{' '}
                   {getBirthHourLabel(profile?.birthTimeIndex ?? UNKNOWN_BIRTH_TIME_INDEX)}
                 </>
               ) : hasBirthDateOnly ? (
                 <>
-                  Sinh ngày <strong className="text-slate-200">{profile?.solarBirthDate}</strong> •{' '}
-                  <span className="text-amber-300/90">Chưa rõ giờ sinh</span>
+                  Sinh ngày <strong className="text-ink">{profile?.solarBirthDate}</strong> •{' '}
+                  <span className="text-accent-fg/90">Chưa rõ giờ sinh</span>
                 </>
               ) : (
-                <span className="text-amber-300/90">
+                <span className="text-accent-fg/90">
                   Chưa nhập ngày giờ sinh — bổ sung bên dưới để mở khoá Trạch Nhật &amp; Tinh Bàn 12 Cung.
                 </span>
               )}
@@ -160,19 +160,19 @@ const PersonalProfileSection: React.FC<PersonalProfileSectionProps> = ({
               type="button"
               onClick={() => setEditing((v) => !v)}
               aria-expanded={editing}
-              className="md:hidden min-h-[36px] px-3 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 focus-ring"
+              className="md:hidden min-h-[36px] px-3 rounded-lg bg-paper-sunk border border-line text-ink text-xs font-semibold inline-flex items-center gap-1.5 focus-ring"
             >
               <Pencil className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
               {editing ? 'Đóng' : 'Chỉnh sửa'}
             </button>
           )}
           {isFullNatal ? (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-[11px] font-semibold text-emerald-300">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600/15 border border-emerald-600/35 text-[11px] font-semibold text-emerald-700">
               <UserCheck className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
               <span>Đủ hồ sơ Lá Số</span>
             </span>
           ) : hasBirthDateOnly ? (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/35 text-[11px] font-semibold text-amber-300">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-accent/15 border border-accent/35 text-[11px] font-semibold text-accent-fg">
               <Sparkles className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
               <span>Đủ ngày sinh Trạch Nhật</span>
             </span>
@@ -183,22 +183,22 @@ const PersonalProfileSection: React.FC<PersonalProfileSectionProps> = ({
       {/* Biểu mẫu chỉnh sửa Hồ sơ cá nhân */}
       <form
         onSubmit={handleSave}
-        className={`p-3.5 md:p-4 rounded-xl bg-[#131722] border border-slate-800 space-y-3 md:space-y-4 ${
+        className={`p-3.5 md:p-4 rounded-xl bg-paper-card/60 border border-line space-y-3 md:space-y-4 ${
           formOpenOnMobile ? '' : 'max-md:hidden'
         }`}
       >
         <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-amber-300">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-accent-fg">
             Thông tin Hồ sơ Mệnh Lý Cá nhân
           </h3>
-          <p className="hidden md:block text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+          <p className="hidden md:block text-[11px] text-ink-soft mt-0.5 leading-relaxed">
             Mọi tính toán Lịch Vạn Niên, Trạch Nhật, Tinh Bàn 12 Cung và Đại Sư Tử Vi AI đều căn cứ trực tiếp trên hồ sơ này.
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3">
           <div>
-            <label className="block text-xs text-slate-300 mb-1">Tên hiển thị *</label>
+            <label className="block text-xs text-ink-soft mb-1">Tên hiển thị *</label>
             <input
               type="text"
               value={name}
@@ -210,7 +210,7 @@ const PersonalProfileSection: React.FC<PersonalProfileSectionProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs text-slate-300 mb-1">Biểu tượng</label>
+            <label className="block text-xs text-ink-soft mb-1">Biểu tượng</label>
             <AvatarPicker
               value={avatar}
               onChange={setAvatar}
@@ -234,18 +234,18 @@ const PersonalProfileSection: React.FC<PersonalProfileSectionProps> = ({
           layout="stacked"
         />
 
-        <p className="md:hidden text-[11px] text-slate-400 leading-relaxed">
+        <p className="md:hidden text-[11px] text-ink-soft leading-relaxed">
           Chưa rõ giờ sinh vẫn dùng được Tìm Ngày Đẹp; có giờ sinh mới mở đủ Tinh Bàn &amp; Nhật Vận.
         </p>
-        <p className="hidden md:block text-[11px] text-slate-400 leading-relaxed">
+        <p className="hidden md:block text-[11px] text-ink-soft leading-relaxed">
           Nếu chưa nhớ chính xác giờ sinh, bạn có thể để <strong>Chưa rõ giờ sinh</strong> để dùng Tìm Ngày Đẹp (Trạch Nhật); khi bổ sung giờ sinh Âm lịch sẽ mở khoá trọn vẹn Tinh Bàn 12 Cung và Nhật Vận.
         </p>
 
-        <div className="flex justify-end pt-2 border-t border-slate-800/90">
+        <div className="flex justify-end pt-2 border-t border-line/90">
           <button
             type="submit"
             disabled={busy}
-            className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 transition-all disabled:opacity-50 focus-ring"
+            className="px-4 py-2 rounded-xl bg-accent hover:bg-accent-hover text-accent-on font-bold text-xs inline-flex items-center gap-1.5 transition-all disabled:opacity-50 focus-ring"
           >
             <CheckCircle2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
             <span>{busy ? 'Đang lưu...' : 'Lưu Hồ Sơ Cá Nhân'}</span>

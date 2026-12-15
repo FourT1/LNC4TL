@@ -11,12 +11,12 @@
 import React, { useState } from 'react';
 import { motion, useAnimationFrame, useMotionValue, useSpring } from 'motion/react';
 import { useShouldReduceMotion } from '../vendor/animate-ui/utils';
-import { usePalacePulse } from './chartBackdrop';
+import { usePalacePulse } from './palacePulse';
 import { LacBirdShape } from './LacBird';
 
 /** Màu nét: amber-500 (đồng) và amber-200 (đồng sáng). */
-const BRONZE = '#f59e0b';
-const BRONZE_LIGHT = '#fde68a';
+const BRONZE = '#8a5a1c';
+const BRONZE_LIGHT = '#6f4513';
 /** Hệ toạ độ chung: tâm (0,0), bán kính mặt trống 400. */
 const VIEWBOX = '-410 -410 820 820';
 
@@ -37,7 +37,7 @@ const GRAIN_URL = `url("data:image/svg+xml;utf8,${encodeURIComponent(
 const Ring: React.FC<{ r: number; w?: number; o?: number; dash?: string }> = ({
   r,
   w = 1.2,
-  o = 0.5,
+  o = 0.9,
   dash,
 }) => (
   <circle r={r} fill="none" stroke={BRONZE} strokeWidth={w} strokeOpacity={o} strokeDasharray={dash} />
@@ -99,17 +99,16 @@ export const DRUM_OPACITY = 0.6;
 /** Tâm vùng sáng của nền sơn mài trùng tâm trống. */
 const LACQUER_CENTER = '50% 50%';
 
-/** Nền sơn mài: nâu cánh gián ở tâm → đen son ở rìa, điểm đỏ thắm phía dưới + hạt nhiễu tĩnh. */
+/** Nền giấy ngà: sáng ấm ở tâm → ngà sậm hơn ở rìa + hạt nhiễu tĩnh như thớ giấy dó. */
 export const LacquerBackdrop: React.FC<{ center?: string }> = ({ center = '50% 58%' }) => (
   <>
     <div
       className="absolute inset-0"
       style={{
-        background: `radial-gradient(ellipse 70% 55% at ${center}, #2a1608 0%, #170d06 48%, #0b0705 80%), radial-gradient(ellipse 90% 40% at 50% 115%, rgba(127,29,29,0.35), transparent 70%)`,
-        backgroundBlendMode: 'screen',
+        background: `radial-gradient(ellipse 75% 60% at ${center}, #fbf6ea 0%, #f3ede0 50%, #e9dfca 100%)`,
       }}
     />
-    <div className="absolute inset-0 opacity-[0.07] mix-blend-overlay" style={{ backgroundImage: GRAIN_URL }} />
+    <div className="absolute inset-0 opacity-[0.06] mix-blend-multiply" style={{ backgroundImage: GRAIN_URL }} />
   </>
 );
 
@@ -162,18 +161,18 @@ const DongSonDrum: React.FC<{
         {/* Vành ngoài: răng cưa + vòng chấm, xoay thuận chiều 300 giây/vòng */}
         <motion.div className="absolute inset-0" style={{ rotate: rotOuter }}>
           <Layer>
-            <Ring r={398} w={1.6} o={0.45} />
-            <Ring r={390} o={0.3} />
-            <path d={sawtooth(362, 386, 90)} fill="none" stroke={BRONZE} strokeOpacity={0.35} strokeWidth={1} />
-            <Ring r={360} o={0.35} />
+            <Ring r={398} w={1.6} o={0.9} />
+            <Ring r={390} o={0.6} />
+            <path d={sawtooth(362, 386, 90)} fill="none" stroke={BRONZE} strokeOpacity={0.7} strokeWidth={1} />
+            <Ring r={360} o={0.7} />
             {outerDots.map(([x, y], i) => (
               <g key={i}>
-                <circle cx={x} cy={y} r={9} fill="none" stroke={BRONZE} strokeOpacity={0.35} strokeWidth={1} />
-                <circle cx={x} cy={y} r={2} fill={BRONZE_LIGHT} fillOpacity={0.45} />
+                <circle cx={x} cy={y} r={9} fill="none" stroke={BRONZE} strokeOpacity={0.7} strokeWidth={1} />
+                <circle cx={x} cy={y} r={2} fill={BRONZE_LIGHT} fillOpacity={0.9} />
               </g>
             ))}
-            <Ring r={318} o={0.35} />
-            <Ring r={312} o={0.22} />
+            <Ring r={318} o={0.7} />
+            <Ring r={312} o={0.44} />
           </Layer>
         </motion.div>
 
@@ -195,7 +194,7 @@ const DongSonDrum: React.FC<{
               const [x1, y1] = P(236, m);
               const [x2, y2] = P(268, m);
               return (
-                <g key={`d${i}`} fill={BRONZE_LIGHT} fillOpacity={0.35}>
+                <g key={`d${i}`} fill={BRONZE_LIGHT} fillOpacity={0.7}>
                   <circle cx={x1} cy={y1} r={2.4} />
                   <circle cx={x2} cy={y2} r={2.4} />
                 </g>
@@ -207,48 +206,48 @@ const DongSonDrum: React.FC<{
         {/* Vành giữa: răng cưa + vạch thang, xoay thuận chiều 240 giây/vòng */}
         <motion.div className="absolute inset-0" style={{ rotate: rotMid }}>
           <Layer>
-            <Ring r={192} o={0.4} />
-            <Ring r={186} o={0.25} />
-            <path d={ladder(164, 182, 120)} fill="none" stroke={BRONZE} strokeOpacity={0.3} strokeWidth={1} />
-            <Ring r={160} o={0.3} dash="2 4" />
-            <path d={sawtooth(138, 156, 60)} fill="none" stroke={BRONZE} strokeOpacity={0.35} strokeWidth={1} />
-            <Ring r={134} o={0.4} />
+            <Ring r={192} o={0.8} />
+            <Ring r={186} o={0.5} />
+            <path d={ladder(164, 182, 120)} fill="none" stroke={BRONZE} strokeOpacity={0.6} strokeWidth={1} />
+            <Ring r={160} o={0.6} dash="2 4" />
+            <path d={sawtooth(138, 156, 60)} fill="none" stroke={BRONZE} strokeOpacity={0.7} strokeWidth={1} />
+            <Ring r={134} o={0.8} />
           </Layer>
         </motion.div>
 
         {/* Vòng tròn tiếp tuyến có chấm giữa: đứng yên, làm điểm tựa cho mắt */}
         <Layer>
-          <Ring r={124} o={0.3} />
+          <Ring r={124} o={0.6} />
           {tangent.map(([x, y], i) => (
             <g key={i}>
-              <circle cx={x} cy={y} r={15.5} fill="none" stroke={BRONZE} strokeOpacity={0.42} strokeWidth={1.1} />
-              <circle cx={x} cy={y} r={3} fill={BRONZE_LIGHT} fillOpacity={0.5} />
+              <circle cx={x} cy={y} r={15.5} fill="none" stroke={BRONZE} strokeOpacity={0.84} strokeWidth={1.1} />
+              <circle cx={x} cy={y} r={3} fill={BRONZE_LIGHT} fillOpacity={1} />
             </g>
           ))}
-          <Ring r={84} o={0.35} />
-          <Ring r={78} o={0.22} />
+          <Ring r={84} o={0.7} />
+          <Ring r={78} o={0.44} />
         </Layer>
 
         {/* Quầng sáng tâm trống "thở" chậm */}
         <motion.div
           className="absolute left-1/2 top-1/2 w-[22%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full"
-          style={{ background: 'radial-gradient(circle, rgba(253,230,138,0.35), rgba(245,158,11,0.08) 55%, transparent 72%)' }}
+          style={{ background: 'radial-gradient(circle, rgba(176,122,46,0.30), rgba(138,90,28,0.08) 55%, transparent 72%)' }}
           animate={reduce ? { opacity: 0.7 } : { opacity: [0.45, 0.9, 0.45] }}
           transition={reduce ? { duration: 0 } : { duration: 6, repeat: Infinity, ease: 'easeInOut' }}
         />
 
         {/* Ngôi sao 12 cánh ở tâm (mặt trời) */}
         <Layer>
-          <polygon points={star(12, 68, 22)} fill={BRONZE} fillOpacity={0.28} stroke={BRONZE_LIGHT} strokeOpacity={0.75} strokeWidth={1.4} strokeLinejoin="round" />
-          <circle r={14} fill={BRONZE_LIGHT} fillOpacity={0.35} />
+          <polygon points={star(12, 68, 22)} fill={BRONZE} fillOpacity={0.56} stroke={BRONZE_LIGHT} strokeOpacity={1} strokeWidth={1.4} strokeLinejoin="round" />
+          <circle r={14} fill={BRONZE_LIGHT} fillOpacity={0.7} />
         </Layer>
 
         {/* Gợn sáng khi chạm cung: vòng vàng lan từ tâm ra mép trống */}
         {pulseKey > 0 && (
           <motion.div
             key={pulseKey}
-            className="absolute inset-0 rounded-full border-2 border-amber-300/70"
-            style={{ boxShadow: '0 0 24px rgba(253,230,138,0.35), inset 0 0 24px rgba(253,230,138,0.25)' }}
+            className="absolute inset-0 rounded-full border-2 border-accent/70"
+            style={{ boxShadow: '0 0 24px rgba(138,90,28,0.30), inset 0 0 24px rgba(138,90,28,0.20)' }}
             initial={{ scale: 0.12, opacity: 0.85 }}
             animate={{ scale: 1, opacity: 0 }}
             transition={{ duration: 0.9, ease: 'easeOut' }}

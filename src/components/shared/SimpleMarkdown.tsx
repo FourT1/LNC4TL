@@ -20,7 +20,7 @@ function renderInline(text: string): React.ReactNode[] {
     const token = match[0];
     if (token.startsWith('**') && token.endsWith('**')) {
       tokens.push(
-        <strong key={keyIdx++} className="font-semibold text-amber-100">
+        <strong key={keyIdx++} className="font-semibold text-accent-fg">
           {token.slice(2, -2)}
         </strong>
       );
@@ -28,14 +28,14 @@ function renderInline(text: string): React.ReactNode[] {
       tokens.push(
         <code
           key={keyIdx++}
-          className="px-1.5 py-0.5 rounded bg-slate-900/90 text-amber-300 font-mono text-xs border border-slate-700/60"
+          className="px-1.5 py-0.5 rounded bg-paper-rail/90 text-accent-fg font-mono text-xs border border-line/60"
         >
           {token.slice(1, -1)}
         </code>
       );
     } else if (token.startsWith('*') && token.endsWith('*')) {
       tokens.push(
-        <em key={keyIdx++} className="italic text-slate-300">
+        <em key={keyIdx++} className="italic text-ink-soft">
           {token.slice(1, -1)}
         </em>
       );
@@ -70,7 +70,7 @@ const SimpleMarkdown: React.FC<SimpleMarkdownProps> = ({ content, className = ''
 
     // Đường kẻ phân tách
     if (/^(-{3,}|\*{3,})$/.test(trimmed)) {
-      blocks.push(<hr key={blockKey++} className="border-slate-700/70 my-3" />);
+      blocks.push(<hr key={blockKey++} className="border-line/70 my-3" />);
       i++;
       continue;
     }
@@ -82,10 +82,10 @@ const SimpleMarkdown: React.FC<SimpleMarkdownProps> = ({ content, className = ''
       const headingText = headingMatch[2];
       const cls =
         level === 1
-          ? 'text-base font-bold text-amber-300 mt-3 mb-1.5'
+          ? 'text-base font-bold text-accent-fg mt-3 mb-1.5'
           : level === 2
-          ? 'text-[15px] font-bold text-amber-300 mt-3 mb-1.5'
-          : 'text-sm font-bold text-amber-300 mt-3 mb-1.5 border-b border-amber-500/20 pb-1';
+          ? 'text-[15px] font-bold text-accent-fg mt-3 mb-1.5'
+          : 'text-sm font-bold text-accent-fg mt-3 mb-1.5 border-b border-accent/20 pb-1';
       blocks.push(
         <div key={blockKey++} className={cls}>
           {renderInline(headingText)}
@@ -105,7 +105,7 @@ const SimpleMarkdown: React.FC<SimpleMarkdownProps> = ({ content, className = ''
       blocks.push(
         <blockquote
           key={blockKey++}
-          className="border-l-2 border-amber-400/70 bg-amber-500/10 px-3 py-2 rounded-r-lg text-xs text-amber-100 my-2 space-y-1"
+          className="border-l-2 border-accent/70 bg-accent/10 px-3 py-2 rounded-r-lg text-xs text-accent-fg my-2 space-y-1"
         >
           {quoteLines.map((ql, idx) => (
             <p key={idx}>{renderInline(ql)}</p>
@@ -123,7 +123,7 @@ const SimpleMarkdown: React.FC<SimpleMarkdownProps> = ({ content, className = ''
         i++;
       }
       blocks.push(
-        <ul key={blockKey++} className="list-disc pl-5 space-y-1.5 my-2 text-slate-200">
+        <ul key={blockKey++} className="list-disc pl-5 space-y-1.5 my-2 text-ink">
           {items.map((item, idx) => (
             <li key={idx} className="leading-relaxed">
               {renderInline(item)}
@@ -142,7 +142,7 @@ const SimpleMarkdown: React.FC<SimpleMarkdownProps> = ({ content, className = ''
         i++;
       }
       blocks.push(
-        <ol key={blockKey++} className="list-decimal pl-5 space-y-1.5 my-2 text-slate-200">
+        <ol key={blockKey++} className="list-decimal pl-5 space-y-1.5 my-2 text-ink">
           {items.map((item, idx) => (
             <li key={idx} className="leading-relaxed">
               {renderInline(item)}
@@ -171,7 +171,7 @@ const SimpleMarkdown: React.FC<SimpleMarkdownProps> = ({ content, className = ''
       i++;
     }
     blocks.push(
-      <p key={blockKey++} className="leading-relaxed my-1.5 text-slate-200">
+      <p key={blockKey++} className="leading-relaxed my-1.5 text-ink">
         {paraLines.map((pl, idx) => (
           <React.Fragment key={idx}>
             {idx > 0 && <br />}

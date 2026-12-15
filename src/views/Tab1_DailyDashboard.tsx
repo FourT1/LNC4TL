@@ -255,8 +255,8 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
     return (
       <div className="flex items-center justify-center h-full py-16">
         <div className="text-center">
-          <div className="animate-spin w-6 h-6 border-2 border-amber-400 border-t-transparent rounded-full mx-auto mb-3" />
-          <p className="text-slate-400 text-sm">Đang tải dữ liệu Nhật Vận...</p>
+          <div className="animate-spin w-6 h-6 border-2 border-accent border-t-transparent rounded-full mx-auto mb-3" />
+          <p className="text-ink-soft text-sm">Đang tải dữ liệu Nhật Vận...</p>
         </div>
       </div>
     );
@@ -273,11 +273,11 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
       <div
         {...daySwipe}
         className={`card-glass max-md:rounded-[18px] max-md:px-2 max-md:py-1.5 md:py-4 glow-gold ${
-          isViewingToday ? 'max-md:!border-amber-400/70 max-md:!bg-amber-500/15' : ''
+          isViewingToday ? 'max-md:!border-accent/70 max-md:!bg-accent/15' : ''
         }`}
       >
         <div className="flex items-center justify-between gap-2 md:gap-4">
-          <ChevronLeft className="md:hidden w-4 h-4 text-slate-400/40 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+          <ChevronLeft className="md:hidden w-4 h-4 text-ink-soft/40 shrink-0" strokeWidth={1.5} aria-hidden="true" />
           <button
             type="button"
             onClick={() => goDay(-1)}
@@ -292,7 +292,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
             <div className="flex items-center justify-center gap-1.5 md:gap-2 flex-wrap">
               <h2
                 className={`text-sm md:text-lg font-bold num-tabular ${
-                  isViewingToday ? 'max-md:text-amber-300 md:text-white' : 'text-white'
+                  isViewingToday ? 'max-md:text-accent-fg md:text-ink' : 'text-ink'
                 }`}
               >
                 {formatDateVN(currentDate)}
@@ -301,7 +301,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
                 <button
                   type="button"
                   onClick={goToday}
-                  className="hidden md:inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/40 hover:bg-amber-500/25 items-center transition-colors focus-ring"
+                  className="hidden md:inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold bg-accent/15 text-accent-fg border border-accent/40 hover:bg-accent/25 items-center transition-colors focus-ring"
                 >
                   Về hôm nay
                 </button>
@@ -313,33 +313,33 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
                 className="md:hidden mt-0.5 text-[11px] leading-snug truncate py-[0.08em]"
                 title={`Âm lịch: ${lunarInfo.lunarDayName} ${lunarInfo.lunarMonthName} — Ngày ${lunarInfo.dayCanChi}, năm ${lunarInfo.yearCanChi} (${lunarInfo.zodiac})${lunarInfo.jieQi ? ` — Tiết ${lunarInfo.jieQi}` : ''}`}
               >
-                <span className="text-amber-400 font-medium num-tabular">
+                <span className="text-accent-fg font-medium num-tabular">
                   AL {formatLunarShort(lunarInfo.lunarDay, lunarInfo.lunarMonth, lunarInfo.isLeapMonth)}
                 </span>
-                <span className="text-slate-400">
+                <span className="text-ink-soft">
                   {' · '}
                   {lunarInfo.dayCanChi} · {lunarInfo.yearCanChi}
                 </span>
-                {lunarInfo.jieQi && <span className="text-emerald-400"> · {lunarInfo.jieQi}</span>}
+                {lunarInfo.jieQi && <span className="text-emerald-700"> · {lunarInfo.jieQi}</span>}
               </p>
             )}
             {lunarInfo && (
               <div className="hidden md:flex mt-1 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-sm">
-                <span className="text-amber-400 font-medium">
+                <span className="text-accent-fg font-medium">
                   Âm lịch: {lunarInfo.lunarDayName} {lunarInfo.lunarMonthName}
                   {lunarInfo.isLeapMonth ? ' (nhuận)' : ''}
                 </span>
-                <span className="text-slate-400">
+                <span className="text-ink-soft">
                   Ngày {lunarInfo.dayCanChi} — Năm {lunarInfo.yearCanChi} ({lunarInfo.zodiac})
                 </span>
                 {lunarInfo.jieQi && (
-                  <span className="text-emerald-400">🌿 Tiết: {lunarInfo.jieQi}</span>
+                  <span className="text-emerald-700">🌿 Tiết: {lunarInfo.jieQi}</span>
                 )}
               </div>
             )}
           </div>
 
-          <ChevronRight className="md:hidden w-4 h-4 text-slate-400/40 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+          <ChevronRight className="md:hidden w-4 h-4 text-ink-soft/40 shrink-0" strokeWidth={1.5} aria-hidden="true" />
           <button
             type="button"
             onClick={() => goDay(1)}
@@ -359,8 +359,8 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
           {/* Thông tin & Điểm ngày */}
           {lunarInfo && (
             <div {...daySwipe} className="card-glass max-md:rounded-[16px] max-md:p-3.5">
-              <h3 className="text-[15px] md:text-base font-bold text-white mb-2 md:mb-3 flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-amber-400 shrink-0" strokeWidth={1.5} />
+              <h3 className="text-[15px] md:text-base font-bold text-ink mb-2 md:mb-3 flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-accent-fg shrink-0" strokeWidth={1.5} />
                 Thông Tin Ngày
               </h3>
               <div className="flex flex-wrap gap-1.5 md:gap-2 mb-2.5 md:mb-3">
@@ -379,33 +379,33 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
               {dayScore && (
                 <div className="mb-1">
                   <div className="flex items-center justify-between gap-2 text-sm mb-1">
-                    <span className="text-slate-400 min-w-0 truncate py-[0.08em]">
+                    <span className="text-ink-soft min-w-0 truncate py-[0.08em]">
                       {scoreHeading}
                     </span>
-                    <span className="text-white font-bold num-tabular shrink-0">
+                    <span className="text-ink font-bold num-tabular shrink-0">
                       {dayScore.overall}/100
                     </span>
                   </div>
-                  <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-paper-sunk rounded-full overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-500 ${
                         dayScore.category === 'excellent'
-                          ? 'bg-emerald-400'
+                          ? 'bg-emerald-700'
                           : dayScore.category === 'good'
-                          ? 'bg-sky-400'
+                          ? 'bg-sky-700'
                           : dayScore.category === 'neutral'
-                          ? 'bg-slate-400'
-                          : 'bg-red-400'
+                          ? 'bg-line-strong'
+                          : 'bg-red-700'
                       }`}
                       style={{ width: `${dayScore.overall}%` }}
                     />
                   </div>
-                  <p className="text-[13px] md:text-sm text-slate-400 mt-1.5 leading-relaxed">
+                  <p className="text-[13px] md:text-sm text-ink-soft mt-1.5 leading-relaxed">
                     {dayScore.summary}
                   </p>
                   {/* Lưu Nhật gộp vào đây trên mobile (thẻ riêng ẩn khi đã đủ lá số) */}
                   {activeProfile && canRenderNatal && (
-                    <p className="md:hidden mt-1.5 text-[13px] text-amber-300/90 leading-relaxed">
+                    <p className="md:hidden mt-1.5 text-[13px] text-accent-fg/90 leading-relaxed">
                       {activeProfile.avatar} Lưu Nhật: {getKeySummary(horoscope).join(' · ')}
                     </p>
                   )}
@@ -414,7 +414,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
                       type="button"
                       onClick={() => setScoreDetailOpen((v) => !v)}
                       aria-expanded={scoreDetailOpen}
-                      className="md:hidden mt-1 text-xs text-slate-400 hover:text-amber-300 inline-flex items-center gap-0.5 focus-ring rounded"
+                      className="md:hidden mt-1 text-xs text-ink-soft hover:text-accent-fg inline-flex items-center gap-0.5 focus-ring rounded"
                     >
                       {scoreDetailOpen ? <ChevronUp className="w-3.5 h-3.5" strokeWidth={1.5} /> : <ChevronDown className="w-3.5 h-3.5" strokeWidth={1.5} />}
                       Chi tiết điểm ({dayScore.details.length})
@@ -423,7 +423,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
                   {dayScore.details.length > 0 && (
                     <ul className={`mt-1.5 space-y-0.5 ${scoreDetailOpen ? '' : 'max-md:hidden'}`}>
                       {dayScore.details.map((detail, idx) => (
-                        <li key={idx} className="text-xs text-slate-500 leading-relaxed">
+                        <li key={idx} className="text-xs text-ink-mute leading-relaxed">
                           • {detail}
                         </li>
                       ))}
@@ -438,7 +438,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
           {lunarInfo && (
             <div className="grid grid-cols-1 md:grid-cols-[repeat(2,minmax(0,1fr))] gap-2.5 md:gap-4 min-w-0">
               <div className="card-glass max-md:rounded-[16px] max-md:p-3">
-                <h4 className="text-sm font-bold text-emerald-400 mb-2 flex items-center gap-1.5">
+                <h4 className="text-sm font-bold text-emerald-700 mb-2 flex items-center gap-1.5">
                   <BookOpen className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} /> Nghi
                 </h4>
                 <div className="flex flex-wrap gap-1.5 min-w-0">
@@ -465,13 +465,13 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
                       )}
                     </>
                   ) : (
-                    <span className="text-sm text-slate-500">Không có</span>
+                    <span className="text-sm text-ink-mute">Không có</span>
                   )}
                 </div>
               </div>
 
               <div className="card-glass max-md:rounded-[16px] max-md:p-3">
-                <h4 className="text-sm font-bold text-red-400 mb-2 flex items-center gap-1.5">
+                <h4 className="text-sm font-bold text-red-700 mb-2 flex items-center gap-1.5">
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} /> Kỵ
                 </h4>
                 <div className="flex flex-wrap gap-1.5 min-w-0">
@@ -498,7 +498,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
                       )}
                     </>
                   ) : (
-                    <span className="text-sm text-slate-500">Không có</span>
+                    <span className="text-sm text-ink-mute">Không có</span>
                   )}
                 </div>
               </div>
@@ -510,9 +510,9 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
         <div className="lg:col-span-2 space-y-3 md:space-y-4 min-w-0">
           {/* Thẻ Lưu Nhật cá nhân */}
           {activeProfile && (
-            <div className={`card-glass max-md:rounded-[16px] max-md:p-3.5 border-amber-500/25 glow-gold ${canRenderNatal ? 'max-md:hidden' : ''}`}>
+            <div className={`card-glass max-md:rounded-[16px] max-md:p-3.5 border-accent/25 glow-gold ${canRenderNatal ? 'max-md:hidden' : ''}`}>
               <div className="flex items-center justify-between gap-2 mb-2">
-                <h4 className="text-sm font-bold text-amber-400 truncate py-[0.08em]">
+                <h4 className="text-sm font-bold text-accent-fg truncate py-[0.08em]">
                   {activeProfile.avatar} Lưu Nhật của {activeProfile.name}
                 </h4>
                 {dayScore && (
@@ -527,14 +527,14 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
               {canRenderNatal ? (
                 <div className="space-y-1">
                   {getKeySummary(horoscope).map((s, i) => (
-                    <p key={i} className="text-sm text-slate-300 leading-relaxed">
+                    <p key={i} className="text-sm text-ink-soft leading-relaxed">
                       • {s}
                     </p>
                   ))}
                 </div>
               ) : (
                 <div className="space-y-2">
-                  <p className="text-xs text-slate-400 leading-relaxed">
+                  <p className="text-xs text-ink-soft leading-relaxed">
                     Nhập đầy đủ ngày sinh và giờ sinh Âm lịch để cá nhân hoá sao Lưu Nhật theo lá
                     số Tử Vi của bạn.
                   </p>
@@ -557,16 +557,16 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
           {/* Sự kiện trong ngày */}
           {events.length > 0 && (
             <div className="card-glass max-md:rounded-[16px] max-md:p-3.5">
-              <h4 className="text-sm font-bold text-white mb-2">📌 Sự kiện trong ngày</h4>
+              <h4 className="text-sm font-bold text-ink mb-2">📌 Sự kiện trong ngày</h4>
               <div className="space-y-2">
                 {events.map((evt, i) => (
                   <div
                     key={evt.id ?? i}
-                    className="text-sm leading-relaxed bg-slate-800/50 rounded-lg px-3 py-2.5 border border-slate-700/30 min-w-0 break-words"
+                    className="text-sm leading-relaxed bg-paper-sunk/50 rounded-lg px-3 py-2.5 border border-line/30 min-w-0 break-words"
                   >
-                    <p className="text-slate-200 font-medium">{evt.title}</p>
+                    <p className="text-ink font-medium">{evt.title}</p>
                     {evt.description && (
-                      <p className="text-slate-400 mt-0.5">{evt.description}</p>
+                      <p className="text-ink-soft mt-0.5">{evt.description}</p>
                     )}
                   </div>
                 ))}
@@ -577,7 +577,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
           {/* Ghi chú / Nhật ký nhanh */}
           <div className="card-glass max-md:rounded-[16px] max-md:p-3.5">
             <div className="flex items-center justify-between gap-2 mb-2">
-              <h4 className="text-sm font-bold text-white">📝 Ghi chú nghiệm lý</h4>
+              <h4 className="text-sm font-bold text-ink">📝 Ghi chú nghiệm lý</h4>
               <button
                 type="button"
                 onClick={() => setModalOpen(true)}
@@ -591,15 +591,15 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
                 {journals.map((j, i) => (
                   <div
                     key={j.id ?? i}
-                    className="text-sm leading-relaxed bg-slate-800/50 rounded-lg px-3 py-2.5 border border-slate-700/30 min-w-0 break-words"
+                    className="text-sm leading-relaxed bg-paper-sunk/50 rounded-lg px-3 py-2.5 border border-line/30 min-w-0 break-words"
                   >
                     {j.mood && <span className="mr-1">{j.mood}</span>}
-                    <span className="text-slate-300">{j.content}</span>
+                    <span className="text-ink-soft">{j.content}</span>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-xs md:text-sm text-slate-500">Chưa có ghi chú nào cho ngày này.</p>
+              <p className="text-xs md:text-sm text-ink-mute">Chưa có ghi chú nào cho ngày này.</p>
             )}
           </div>
         </div>
@@ -607,16 +607,16 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
 
       {/* Panel rộng phía dưới: Luận Giải Nhật Vận AI cá nhân */}
       {dailyAi && (
-        <div className="card-glass max-md:rounded-[16px] max-md:p-3.5 border-amber-500/30 glow-gold space-y-4">
+        <div className="card-glass max-md:rounded-[16px] max-md:p-3.5 border-accent/30 glow-gold space-y-4">
           <div
             className={`flex flex-wrap items-center justify-between gap-2.5 ${
-              aiExpanded ? 'pb-3 border-b border-slate-700/50' : ''
+              aiExpanded ? 'pb-3 border-b border-line/50' : ''
             }`}
           >
             <div className="flex flex-wrap items-center gap-2 min-w-0">
-              <Sparkles className="w-4 h-4 md:w-5 md:h-5 text-amber-400 shrink-0" strokeWidth={1.5} />
+              <Sparkles className="w-4 h-4 md:w-5 md:h-5 text-accent-fg shrink-0" strokeWidth={1.5} />
               {/* Mobile: tiêu đề ngắn (ngày đã có ở thanh ngày phía trên) */}
-              <h3 className="text-[15px] md:text-base font-bold text-amber-300 num-tabular">
+              <h3 className="text-[15px] md:text-base font-bold text-accent-fg num-tabular">
                 <span className="md:hidden">Luận giải AI</span>
                 <span className="hidden md:inline">Luận Giải Nhật Vận AI — {formatDateVN(currentDate)}</span>
               </h3>
@@ -631,7 +631,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
                   void handleUpgradeDailyAi();
                 }}
                 disabled={upgradingAi}
-                className="min-h-[40px] sm:min-h-0 px-2 sm:px-2.5 py-2 sm:py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 hover:text-amber-300 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 focus-ring"
+                className="min-h-[40px] sm:min-h-0 px-2 sm:px-2.5 py-2 sm:py-1 rounded-lg bg-paper-sunk hover:bg-line border border-line text-ink hover:text-accent-fg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 focus-ring"
                 title="Bấm độn sâu qua AI Gateway cho ngày đang xem"
               >
                 <RefreshCw
@@ -645,7 +645,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
               <button
                 type="button"
                 onClick={handleOpenMasterChat}
-                className="min-h-[40px] sm:min-h-0 px-2 sm:px-2.5 py-2 sm:py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-ring"
+                className="min-h-[40px] sm:min-h-0 px-2 sm:px-2.5 py-2 sm:py-1 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/40 text-accent-fg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-ring"
               >
                 <MessageSquare className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
                 <span className="truncate py-[0.08em]">Hỏi Đại Sư<span className="hidden sm:inline"> Tử Vi AI</span></span>
@@ -654,7 +654,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
                 type="button"
                 onClick={() => setAiExpanded((v) => !v)}
                 aria-expanded={aiExpanded}
-                className="min-h-[40px] sm:min-h-0 px-2.5 py-2 sm:py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-medium inline-flex items-center justify-center gap-1 transition-colors focus-ring"
+                className="min-h-[40px] sm:min-h-0 px-2.5 py-2 sm:py-1 rounded-lg bg-paper-sunk hover:bg-line border border-line text-ink-soft text-xs font-medium inline-flex items-center justify-center gap-1 transition-colors focus-ring"
               >
                 {aiExpanded ? (
                   <>
@@ -675,42 +675,42 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
           <>
           {/* Khí vận chung của ngày */}
           <div className="card-subtle">
-            <p className="text-sm text-slate-200 leading-relaxed">
-              🔮 <strong className="text-amber-300">Tổng quan khí vận:</strong>{' '}
+            <p className="text-sm text-ink leading-relaxed">
+              🔮 <strong className="text-accent-fg">Tổng quan khí vận:</strong>{' '}
               {dailyAi.overallEnergy}
             </p>
           </div>
 
           {/* Thẻ Nhật Vận cá nhân 1 người */}
-          <div className="card-subtle border-amber-500/30 space-y-2.5">
+          <div className="card-subtle border-accent/30 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <h4 className="text-sm font-bold text-amber-400 flex items-center gap-1.5 min-w-0">
+              <h4 className="text-sm font-bold text-accent-fg flex items-center gap-1.5 min-w-0">
                 <span>{dailyAi.reading.avatar}</span>
                 <span className="truncate py-[0.08em]">Nhật vận của {dailyAi.reading.name}</span>
               </h4>
               <span className="badge-gold num-tabular shrink-0">{dailyAi.reading.score}/100đ</span>
             </div>
-            <p className="text-xs text-amber-200/90 font-medium">
+            <p className="text-xs text-accent-fg/90 font-medium">
               • {dailyAi.reading.menhSummary}
             </p>
-            <p className="text-sm text-slate-200 leading-relaxed">
-              💼 <strong className="text-slate-100">Công việc &amp; Tài chính:</strong>{' '}
+            <p className="text-sm text-ink leading-relaxed">
+              💼 <strong className="text-ink">Công việc &amp; Tài chính:</strong>{' '}
               {dailyAi.reading.workFinance}
             </p>
-            <p className="text-sm text-slate-300 leading-relaxed">
-              🌿 <strong className="text-slate-100">Cảm xúc &amp; Sức khỏe:</strong>{' '}
+            <p className="text-sm text-ink-soft leading-relaxed">
+              🌿 <strong className="text-ink">Cảm xúc &amp; Sức khỏe:</strong>{' '}
               {dailyAi.reading.emotionHealth}
             </p>
-            <p className="text-xs text-amber-300/90 pt-1.5 border-t border-slate-800">
+            <p className="text-xs text-accent-fg/90 pt-1.5 border-t border-line">
               💡 {dailyAi.reading.actionTip}
             </p>
           </div>
 
           {/* Lời khuyên cá nhân trong ngày */}
           {dailyAi.personalAdvice && (
-            <div className="p-3.5 rounded-xl bg-gradient-to-r from-amber-950/40 via-slate-900 to-amber-950/25 border border-amber-500/30">
-              <p className="text-sm text-amber-100 leading-relaxed">
-                🧭 <strong className="text-amber-300">Lời khuyên hành động trong ngày:</strong>{' '}
+            <div className="p-3.5 rounded-xl bg-gradient-to-r from-accent/10 via-paper-rail to-accent/10 border border-accent/30">
+              <p className="text-sm text-accent-fg leading-relaxed">
+                🧭 <strong className="text-accent-fg">Lời khuyên hành động trong ngày:</strong>{' '}
                 {dailyAi.personalAdvice}
               </p>
             </div>

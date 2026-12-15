@@ -1,10 +1,6 @@
 // ============================================================================
-// theme/index.ts — Barrel: Adaptive Theme & Background Engine (thuần TS).
+// theme/index.ts — Barrel phần giao diện thuần TS: ô ảnh linh vật + linh vật theo ngày.
+// Từ 0.3.0 không còn bộ máy tính màu từ ảnh tháng (app dùng một bảng màu Sáng cố định).
 // ============================================================================
-export * from './color';
-export * from './palette';
 export * from './theme_slots';
 export * from './day_mascot';
-export * from './theme_tokens';
-export * from './palette_store';
-export * from './theme_config';

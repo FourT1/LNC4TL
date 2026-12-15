@@ -1,40 +1,27 @@
 // ============================================================================
 // account/AppearanceSettingsSection.tsx — Tab Cài đặt "Giao diện" (mọi tài khoản, Q6=B):
-//  a) Chế độ màu (Tối; Sáng "Sắp có" — CH1)
-//  b) Độ rõ nền 15–80% (mặc định 45%, áp chung ảnh tháng & linh vật — CH3)
-//  c) Hạt màu nhấn: Tự động + 4 swatch của tháng đang xem, kèm chỉ báo WCAG AA
-//  d) Thư viện 36 ô ảnh: nạp nhanh thư mục gói, đổi lẻ / bỏ tuỳ biến từng ô
-//  e) Khôi phục mặc định (xác nhận 2 bước nội tuyến)
-// Không tự tính màu: mọi công thức nằm trong src/core/theme; IO qua src/data/theme.
+//  Từ 0.3.0 app chỉ còn giao diện Sáng + nền Trống đồng nên mục này chỉ quản lý ảnh LINH VẬT:
+//  a) Thư viện 24 ô linh vật Nam / Nữ: nạp nhanh thư mục gói, đổi lẻ / bỏ tuỳ biến từng ô
+//  b) Khôi phục mặc định (xác nhận 2 bước nội tuyến)
+// IO qua src/data/theme.
 // ============================================================================
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Check,
   FolderOpen,
   ImageUp,
-  Lock,
-  Moon,
   Palette as PaletteIcon,
   RotateCcw,
-  Sun,
   Undo2,
-  Wand2,
 } from 'lucide-react';
 import { isTauriRuntime } from '../../core/shared/runtime';
 import {
   ALL_SLOT_IDS,
   BRANCH_SLUGS,
-  BG_OPACITY_MAX,
-  BG_OPACITY_MIN,
-  auditContrast,
-  buildThemeTokens,
   defaultAssetUrl,
   matchSlotFromFileName,
-  removeCustomPaletteCacheForSlot,
-  rgbToHex,
   slotDisplayLabel,
-  type AccentChoice,
   type ThemeAssetVariant,
   type ThemeSlotId,
 } from '../../core/theme';
@@ -47,7 +34,6 @@ import {
 } from '../../data/theme/custom_theme_fs';
 import { importImageToSlot } from '../../data/theme/image_import';
 import { useTheme } from '../theme/ThemeProvider';
-import ChartBackdropPicker from '../theme/ChartBackdropPicker';
 
 export interface AppearanceSettingsSectionProps {
   busy: boolean;
@@ -55,22 +41,18 @@ export interface AppearanceSettingsSectionProps {
   onFeedback: (msg: { ok: boolean; text: string } | null) => void;
 }
 
-type SlotGroup = 'months' | 'male' | 'female';
+type SlotGroup = 'male' | 'female';
 
 const GROUP_TABS: { id: SlotGroup; label: string }[] = [
-  { id: 'months', label: '12 Tháng' },
   { id: 'male', label: 'Linh vật Nam' },
   { id: 'female', label: 'Linh vật Nữ' },
 ];
 
-/** Danh sách ô theo nhóm, giữ thứ tự Tháng 1→12 và Tý→Hợi. */
+/** Danh sách ô theo nhóm, giữ thứ tự Tý→Hợi. */
 const SLOTS_BY_GROUP: Record<SlotGroup, ThemeSlotId[]> = {
-  months: ALL_SLOT_IDS.filter((s) => s.startsWith('month-')),
   male: BRANCH_SLUGS.map((slug) => `mascot-${slug}-male` as ThemeSlotId),
   female: BRANCH_SLUGS.map((slug) => `mascot-${slug}-female` as ThemeSlotId),
 };
-
-const ACCENT_SWATCH_INDEXES = [0, 1, 2, 3] as const;
 
 interface MatchedFile {
   file: PickedExternalFile;
@@ -83,14 +65,11 @@ interface PendingImport {
   skipped: { file: PickedExternalFile; reason: string }[];
 }
 
-const sameAccent = (a: AccentChoice, b: AccentChoice) =>
-  a.kind === b.kind && (a.kind === 'auto' || (b.kind === 'swatch' && a.index === b.index));
-
 const errText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-const sectionBox = 'p-4 rounded-xl bg-obsidian-card border border-slate-800 space-y-3';
+const sectionBox = 'p-4 rounded-xl bg-paper-card border border-line space-y-3';
 const sectionTitle = 'text-xs font-bold uppercase tracking-wider text-accent-fg';
-const sectionHint = 'text-[11px] text-slate-400 mt-0.5 leading-relaxed';
+const sectionHint = 'text-[11px] text-ink-soft mt-0.5 leading-relaxed';
 
 const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
   busy,
@@ -98,42 +77,18 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
   onFeedback,
 }) => {
   const {
-    config,
-    setConfig,
     resetAllCustomThemes,
-    viewMonth,
-    palette,
     customSlots,
     hasCustomSlot,
     refreshCustomSlots,
   } = useTheme();
   const desktop = isTauriRuntime();
 
-  const [group, setGroup] = useState<SlotGroup>('months');
+  const [group, setGroup] = useState<SlotGroup>('male');
   const [pending, setPending] = useState<PendingImport | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
-
-  const opacityPct = Math.round(config.bgOpacity * 100);
-
-  // Chỉ báo AA cho từng lựa chọn accent: dựng token thử với cùng palette & độ rõ nền hiện tại
-  const accentChecks = useMemo(() => {
-    const check = (accent: AccentChoice) => {
-      const tokens = buildThemeTokens(palette, { mode: 'dark', accent, bgOpacity: config.bgOpacity });
-      const report = auditContrast(tokens, palette);
-      return {
-        passesAA: report.passesAA,
-        // Tỉ lệ thấp nhất giữa chữ nhấn trên bề mặt và chữ trên nút nhấn
-        ratio: Math.min(report.accentOnCardContrast, report.onAccentContrast),
-        accentHex: rgbToHex(tokens.accentRgb),
-      };
-    };
-    return {
-      auto: check({ kind: 'auto' }),
-      swatches: ACCENT_SWATCH_INDEXES.map((index) => check({ kind: 'swatch', index })),
-    };
-  }, [palette, config.bgOpacity]);
 
   // Thumbnail ô tuỳ biến của nhóm đang xem: đọc thẳng data URI (không đi qua LRU nền
   // của ThemeProvider để khỏi đẩy ảnh nền đang hiển thị ra khỏi bộ đệm).
@@ -192,6 +147,10 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
           skipped.push({ file, reason: 'Tên tệp không khớp ô nào' });
           continue;
         }
+        if (slot.startsWith('month-')) {
+          skipped.push({ file, reason: 'Ảnh tháng không còn dùng từ bản 0.3.0' });
+          continue;
+        }
         const variant: ThemeAssetVariant = file.inMobileDir ? 'mobile' : 'main';
         const key = `${slot}:${variant}`;
         if (seen.has(key)) {
@@ -205,7 +164,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
       if (matched.length === 0) {
         onFeedback({
           ok: false,
-          text: `Không có ảnh nào khớp tên ô (đã quét ${files.length} tệp). Đặt tên theo mẫu m01…m12, ty-nam, mao-nu…`,
+          text: `Không có ảnh nào khớp tên ô (đã quét ${files.length} tệp). Đặt tên theo mẫu ty-nam, mao-nu…`,
         });
         return;
       }
@@ -270,7 +229,6 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
     onBusyChange(true);
     try {
       await themeRemoveSlot(slot);
-      removeCustomPaletteCacheForSlot(slot);
       await refreshCustomSlots();
       onFeedback({ ok: true, text: `Ô ${slotDisplayLabel(slot)} đã về ảnh mặc định.` });
     } catch (err) {
@@ -288,7 +246,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
       await resetAllCustomThemes();
       setConfirmReset(false);
       setPending(null);
-      onFeedback({ ok: true, text: 'Đã khôi phục giao diện mặc định (ảnh, độ rõ nền 45%, màu nhấn tự động).' });
+      onFeedback({ ok: true, text: 'Đã khôi phục ảnh linh vật mặc định.' });
     } catch (err) {
       onFeedback({ ok: false, text: `Khôi phục thất bại: ${errText(err)}` });
     } finally {
@@ -296,161 +254,15 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
     }
   };
 
-  const accentButtonClass = (active: boolean) =>
-    `min-w-0 min-h-[44px] md:min-h-0 px-2.5 py-2 rounded-lg border text-xs font-semibold flex items-center gap-2 transition-colors focus-ring ${
-      active
-        ? 'bg-accent/15 border-accent text-accent-fg'
-        : 'bg-obsidian-rail border-slate-700/70 text-slate-300 hover:text-white hover:border-slate-500'
-    }`;
-
-  const aaBadge = (pass: boolean, ratio: number) => (
-    <span
-      className={`ml-auto shrink-0 px-1.5 py-0.5 rounded text-[11px] md:text-[10px] font-bold leading-none tabular-nums ${
-        pass ? 'bg-emerald-500/15 text-emerald-300' : 'bg-red-500/15 text-red-300'
-      }`}
-      title={`Tương phản thấp nhất ${ratio.toFixed(2)}:1 (chuẩn WCAG AA ≥ 4.5:1)`}
-    >
-      {pass ? 'AA' : 'Thấp'} {ratio.toFixed(1)}
-    </span>
-  );
-
   return (
     <div className="space-y-4">
-      {/* a) Chế độ màu */}
-      <section className={sectionBox}>
-        <div>
-          <h3 className={sectionTitle}>Chế độ màu</h3>
-          <p className={sectionHint}>Màu bề mặt tự rút từ ảnh phong cảnh của tháng đang xem.</p>
-        </div>
-        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Chế độ màu">
-          <button
-            type="button"
-            role="radio"
-            aria-checked={config.mode === 'dark'}
-            onClick={() => setConfig((prev) => ({ ...prev, mode: 'dark' }))}
-            className={accentButtonClass(true)}
-          >
-            <Moon className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-            <span className="truncate py-[0.08em]">Tối</span>
-            <Check className="w-4 h-4 ml-auto shrink-0" strokeWidth={1.5} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={false}
-            disabled
-            title="Chế độ Sáng sắp có"
-            className="min-w-0 min-h-[44px] md:min-h-0 px-2.5 py-2 rounded-lg border border-slate-800 bg-obsidian-rail text-slate-500 text-xs font-semibold flex items-center gap-2 cursor-not-allowed"
-          >
-            <Sun className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-            <span className="truncate py-[0.08em]">Sáng</span>
-            <span className="ml-auto shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-800 text-[11px] md:text-[10px] text-slate-400 leading-none">
-              <Lock className="w-3 h-3" strokeWidth={1.5} aria-hidden="true" />
-              Sắp có
-            </span>
-          </button>
-        </div>
-      </section>
-
-      {/* a2) Nền động cho Lịch tháng & Tinh Bàn (thay nút ✦ trước đây) */}
-      <section className={sectionBox}>
-        <div>
-          <h3 className={sectionTitle}>Nền Lịch &amp; Tinh Bàn</h3>
-          <p className={sectionHint}>Áp cho Lịch tháng và Tinh Bàn 12 Cung; đổi là thấy ngay.</p>
-        </div>
-        <ChartBackdropPicker />
-      </section>
-
-      {/* b) Độ rõ nền */}
-      <section className={sectionBox}>
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h3 className={sectionTitle}>Độ rõ nền</h3>
-            <p className={sectionHint}>Áp chung cho ảnh phong cảnh tháng và linh vật ngày.</p>
-          </div>
-          <span className="text-lg font-bold text-white tabular-nums leading-none shrink-0">{opacityPct}%</span>
-        </div>
-        <input
-          type="range"
-          min={Math.round(BG_OPACITY_MIN * 100)}
-          max={Math.round(BG_OPACITY_MAX * 100)}
-          step={1}
-          value={opacityPct}
-          onChange={(e) => {
-            const v = Number(e.target.value) / 100;
-            setConfig((prev) => ({ ...prev, bgOpacity: v }));
-          }}
-          aria-label="Độ rõ ảnh nền"
-          aria-valuetext={`${opacityPct}%`}
-          className="w-full accent-accent cursor-pointer"
-        />
-        <div className="flex items-center justify-between text-[11px] text-slate-500 tabular-nums">
-          <span>{Math.round(BG_OPACITY_MIN * 100)}%</span>
-          <button
-            type="button"
-            onClick={() => setConfig((prev) => ({ ...prev, bgOpacity: 0.45 }))}
-            className="min-h-[44px] md:min-h-0 inline-flex items-center text-slate-400 hover:text-accent-fg transition-colors focus-ring rounded px-2"
-          >
-            Mặc định 45%
-          </button>
-          <span>{Math.round(BG_OPACITY_MAX * 100)}%</span>
-        </div>
-      </section>
-
-      {/* c) Hạt màu nhấn */}
-      <section className={sectionBox}>
-        <div>
-          <h3 className={sectionTitle}>Màu nhấn</h3>
-          <p className={sectionHint}>
-            4 hạt màu trích từ ảnh Tháng {viewMonth.month0 + 1}/{viewMonth.year}. Màu nhấn được chỉnh độ sáng để chữ đạt chuẩn tương phản.
-          </p>
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-          <button
-            type="button"
-            onClick={() => setConfig((prev) => ({ ...prev, accent: { kind: 'auto' } }))}
-            aria-pressed={config.accent.kind === 'auto'}
-            className={`col-span-2 sm:col-span-1 ${accentButtonClass(config.accent.kind === 'auto')}`}
-          >
-            <Wand2 className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-            <span className="truncate py-[0.08em]">Tự động</span>
-            {aaBadge(accentChecks.auto.passesAA, accentChecks.auto.ratio)}
-          </button>
-          {ACCENT_SWATCH_INDEXES.map((index) => {
-            const choice: AccentChoice = { kind: 'swatch', index };
-            const active = sameAccent(config.accent, choice);
-            const check = accentChecks.swatches[index];
-            const hex = rgbToHex(palette.swatches[index]);
-            return (
-              <button
-                key={index}
-                type="button"
-                onClick={() => setConfig((prev) => ({ ...prev, accent: choice }))}
-                aria-pressed={active}
-                aria-label={`Hạt màu ${index + 1} (${hex})`}
-                title={`Gốc ${hex} → nhấn ${check.accentHex}`}
-                className={accentButtonClass(active)}
-              >
-                <span
-                  className="w-4 h-4 rounded-full border border-white/20 shrink-0"
-                  style={{ backgroundColor: hex }}
-                  aria-hidden="true"
-                />
-                <span className="truncate py-[0.08em] tabular-nums">{index + 1}</span>
-                {aaBadge(check.passesAA, check.ratio)}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* d) Thư viện ảnh */}
+      {/* a) Thư viện ảnh linh vật */}
       <section className={sectionBox}>
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div className="min-w-0">
-            <h3 className={sectionTitle}>Thư viện ảnh</h3>
+            <h3 className={sectionTitle}>Ảnh linh vật</h3>
             <p className={sectionHint}>
-              12 phong cảnh tháng và 24 linh vật Nam/Nữ. Ảnh tuỳ biến lưu trên máy này (thư mục custom-themes).
+              24 linh vật Nam / Nữ theo Địa Chi của ngày. Ảnh tuỳ biến lưu trên máy này (thư mục custom-themes).
             </p>
           </div>
           <button
@@ -466,7 +278,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
         </div>
 
         {!desktop && (
-          <p className="text-[11px] text-amber-300/90 flex items-center gap-1.5">
+          <p className="text-[11px] text-accent-fg/90 flex items-center gap-1.5">
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
             Nạp và đổi ảnh chỉ dùng được trong ứng dụng desktop.
           </p>
@@ -474,19 +286,19 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
 
         {/* Hộp xác nhận nạp thư mục */}
         {pending && (
-          <div className="p-3 rounded-lg bg-obsidian-elevated border border-accent/40 space-y-2.5">
-            <p className="text-xs text-slate-200">
+          <div className="p-3 rounded-lg bg-paper-raised border border-accent/40 space-y-2.5">
+            <p className="text-xs text-ink">
               Khớp <strong className="text-accent-fg tabular-nums">{pending.matched.length}</strong> ảnh
               {pending.skipped.length > 0 && (
                 <>
-                  {' '}• bỏ qua <strong className="text-slate-300 tabular-nums">{pending.skipped.length}</strong> tệp
+                  {' '}• bỏ qua <strong className="text-ink-soft tabular-nums">{pending.skipped.length}</strong> tệp
                 </>
               )}
             </p>
             <ul className="max-h-36 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
               {pending.matched.map(({ file, slot, variant }) => (
-                <li key={`${slot}:${variant}`} className="flex items-center gap-1.5 min-w-0 text-slate-300">
-                  <Check className="w-3 h-3 text-emerald-400 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                <li key={`${slot}:${variant}`} className="flex items-center gap-1.5 min-w-0 text-ink-soft">
+                  <Check className="w-3 h-3 text-emerald-700 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                   <span className="truncate py-[0.08em]">
                     {slotDisplayLabel(slot)}
                     {variant === 'mobile' ? ' (Mobile)' : ''} ← {file.name}
@@ -494,7 +306,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
                 </li>
               ))}
               {pending.skipped.map(({ file, reason }) => (
-                <li key={`skip:${file.path}`} className="flex items-center gap-1.5 min-w-0 text-slate-500">
+                <li key={`skip:${file.path}`} className="flex items-center gap-1.5 min-w-0 text-ink-mute">
                   <span className="w-3 shrink-0 text-center" aria-hidden="true">–</span>
                   <span className="truncate py-[0.08em]" title={reason}>
                     {file.name} ({reason})
@@ -504,13 +316,13 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
             </ul>
             {progress ? (
               <div className="space-y-1">
-                <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                <div className="w-full h-1.5 bg-paper-sunk rounded-full overflow-hidden">
                   <div
                     className="h-full bg-accent rounded-full transition-[width] duration-200"
                     style={{ width: `${(progress.done / progress.total) * 100}%` }}
                   />
                 </div>
-                <p className="text-[11px] text-slate-400 tabular-nums">
+                <p className="text-[11px] text-ink-soft tabular-nums">
                   Đang nạp {progress.done} / {progress.total}…
                 </p>
               </div>
@@ -520,7 +332,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
                   type="button"
                   onClick={() => setPending(null)}
                   disabled={busy}
-                  className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white border border-slate-700 hover:border-slate-500 transition-colors focus-ring disabled:opacity-50"
+                  className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-lg text-xs text-ink-soft hover:text-ink border border-line hover:border-line-strong transition-colors focus-ring disabled:opacity-50"
                 >
                   Huỷ
                 </button>
@@ -538,7 +350,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
         )}
 
         {/* Nhóm ô */}
-        <div className="flex overflow-x-auto no-scrollbar sm:inline-flex items-center gap-1 p-1 rounded-lg bg-obsidian-rail border border-slate-800" role="tablist" aria-label="Nhóm ảnh">
+        <div className="flex overflow-x-auto no-scrollbar sm:inline-flex items-center gap-1 p-1 rounded-lg bg-paper-rail border border-line" role="tablist" aria-label="Nhóm ảnh">
           {GROUP_TABS.map((t) => (
             <button
               key={t.id}
@@ -549,7 +361,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
               className={`min-h-[44px] md:min-h-0 flex-1 sm:flex-initial shrink-0 whitespace-nowrap px-3 py-1.5 rounded-md text-xs font-semibold transition-colors focus-ring ${
                 group === t.id
                   ? 'bg-accent/15 text-accent-fg border border-accent/50'
-                  : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                  : 'text-ink-soft hover:text-ink border border-transparent'
               }`}
             >
               {t.label}
@@ -565,12 +377,12 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
             return (
               <div
                 key={slot}
-                className={`rounded-lg border overflow-hidden bg-obsidian-rail flex flex-col min-w-0 ${
-                  custom || customMobile ? 'border-accent/50' : 'border-slate-800'
+                className={`rounded-lg border overflow-hidden bg-paper-rail flex flex-col min-w-0 ${
+                  custom || customMobile ? 'border-accent/50' : 'border-line'
                 }`}
               >
                 <div
-                  className={`relative w-full bg-obsidian-canvas ${group === 'months' ? 'aspect-[3/2]' : 'aspect-square'}`}
+                  className={`relative w-full bg-paper aspect-square`}
                 >
                   {src ? (
                     <img
@@ -582,7 +394,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
                       className="absolute inset-0 w-full h-full object-cover"
                     />
                   ) : (
-                    <div className="absolute inset-0 flex items-center justify-center text-[11px] text-slate-500">
+                    <div className="absolute inset-0 flex items-center justify-center text-[11px] text-ink-mute">
                       Đang tải…
                     </div>
                   )}
@@ -594,7 +406,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
                         </span>
                       )}
                       {customMobile && (
-                        <span className="px-1.5 py-0.5 rounded bg-sky-500/90 text-slate-950 text-[11px] md:text-[10px] font-bold leading-none">
+                        <span className="px-1.5 py-0.5 rounded bg-sky-600/90 text-accent-on text-[11px] md:text-[10px] font-bold leading-none">
                           Mobile
                         </span>
                       )}
@@ -602,13 +414,13 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
                   )}
                 </div>
                 <div className="p-1.5 space-y-1.5">
-                  <p className="text-[11px] font-medium text-slate-200 truncate py-[0.08em]">{slotDisplayLabel(slot)}</p>
+                  <p className="text-[11px] font-medium text-ink truncate py-[0.08em]">{slotDisplayLabel(slot)}</p>
                   <div className="flex flex-col sm:flex-row gap-1">
                     <button
                       type="button"
                       onClick={() => void handleReplaceSlot(slot)}
                       disabled={!desktop || busy}
-                      className="flex-1 min-w-0 min-h-[44px] md:min-h-0 px-1.5 py-1 rounded bg-obsidian-elevated hover:bg-accent/15 border border-slate-700/70 hover:border-accent/50 text-[11px] font-semibold text-slate-200 hover:text-accent-fg flex items-center justify-center gap-1 transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus-ring"
+                      className="flex-1 min-w-0 min-h-[44px] md:min-h-0 px-1.5 py-1 rounded bg-paper-raised hover:bg-accent/15 border border-line/70 hover:border-accent/50 text-[11px] font-semibold text-ink hover:text-accent-fg flex items-center justify-center gap-1 transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus-ring"
                       title={`Đổi ảnh ${slotDisplayLabel(slot)}`}
                     >
                       <ImageUp className="w-3 h-3 shrink-0" strokeWidth={1.5} aria-hidden="true" />
@@ -619,7 +431,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
                         type="button"
                         onClick={() => void handleRemoveSlot(slot)}
                         disabled={busy}
-                        className="flex-1 min-w-0 min-h-[44px] md:min-h-0 px-1.5 py-1 rounded bg-obsidian-elevated hover:bg-red-500/15 border border-slate-700/70 hover:border-red-500/40 text-[11px] font-semibold text-slate-300 hover:text-red-300 flex items-center justify-center gap-1 transition-colors disabled:opacity-40 focus-ring"
+                        className="flex-1 min-w-0 min-h-[44px] md:min-h-0 px-1.5 py-1 rounded bg-paper-raised hover:bg-red-600/15 border border-line/70 hover:border-red-600/40 text-[11px] font-semibold text-ink-soft hover:text-red-700 flex items-center justify-center gap-1 transition-colors disabled:opacity-40 focus-ring"
                         title={`Bỏ tuỳ biến ${slotDisplayLabel(slot)}`}
                       >
                         <Undo2 className="w-3 h-3 shrink-0" strokeWidth={1.5} aria-hidden="true" />
@@ -634,16 +446,16 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
         </div>
       </section>
 
-      {/* e) Khôi phục mặc định */}
-      <section className={`${sectionBox} ${confirmReset ? 'border-red-500/40' : ''}`}>
+      {/* b) Khôi phục mặc định */}
+      <section className={`${sectionBox} ${confirmReset ? 'border-red-600/40' : ''}`}>
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div className="min-w-0">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-soft flex items-center gap-1.5">
               <PaletteIcon className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
               Khôi phục mặc định
             </h3>
             <p className={sectionHint}>
-              Xoá toàn bộ ảnh tuỳ biến ({customSlots.length} tệp), đưa độ rõ nền về 45% và màu nhấn về Tự động.
+              Xoá toàn bộ ảnh linh vật tuỳ biến ({customSlots.length} tệp) và dùng lại ảnh mặc định.
             </p>
           </div>
           {!confirmReset && (
@@ -651,7 +463,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
               type="button"
               onClick={() => setConfirmReset(true)}
               disabled={busy}
-              className="min-h-[44px] md:min-h-0 w-full sm:w-auto justify-center px-3 py-2 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-red-300 text-xs font-semibold flex items-center gap-1.5 transition-colors focus-ring disabled:opacity-50 shrink-0"
+              className="min-h-[44px] md:min-h-0 w-full sm:w-auto justify-center px-3 py-2 rounded-lg bg-red-600/15 hover:bg-red-600/25 border border-red-600/40 text-red-700 text-xs font-semibold flex items-center gap-1.5 transition-colors focus-ring disabled:opacity-50 shrink-0"
             >
               <RotateCcw className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
               <span>Khôi phục mặc định</span>
@@ -659,8 +471,8 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
           )}
         </div>
         {confirmReset && (
-          <div className="flex items-center justify-between gap-3 flex-wrap p-3 rounded-lg bg-red-500/10 border border-red-500/30">
-            <p className="text-xs text-red-200 flex items-center gap-1.5">
+          <div className="flex items-center justify-between gap-3 flex-wrap p-3 rounded-lg bg-red-600/10 border border-red-600/30">
+            <p className="text-xs text-red-700 flex items-center gap-1.5">
               <AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
               Thao tác này không hoàn tác được. Tiếp tục?
             </p>
@@ -669,7 +481,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
                 type="button"
                 onClick={() => setConfirmReset(false)}
                 disabled={busy}
-                className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white border border-slate-700 hover:border-slate-500 transition-colors focus-ring disabled:opacity-50"
+                className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-lg text-xs text-ink-soft hover:text-ink border border-line hover:border-line-strong transition-colors focus-ring disabled:opacity-50"
               >
                 Huỷ
               </button>
@@ -677,7 +489,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
                 type="button"
                 onClick={() => void handleReset()}
                 disabled={busy}
-                className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-lg bg-red-500 hover:bg-red-400 text-slate-950 text-xs font-bold transition-colors focus-ring disabled:opacity-50"
+                className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-accent-on text-xs font-bold transition-colors focus-ring disabled:opacity-50"
               >
                 Xác nhận khôi phục
               </button>

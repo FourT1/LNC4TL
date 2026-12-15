@@ -232,21 +232,21 @@ const JournalModal: React.FC<JournalModalProps> = ({
   // (<main> có z-10 tạo stacking context riêng).
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-6 max-md:items-end max-md:p-0 bg-black/60 backdrop-blur-sm animate-in fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-6 max-md:items-end max-md:p-0 bg-ink/30 backdrop-blur-sm animate-in fade-in"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg max-h-[90vh] max-md:max-w-none max-md:max-h-[92dvh] max-md:rounded-t-[24px] max-md:rounded-b-none sheet-safe-bottom flex flex-col bg-slate-900 border border-slate-700 rounded-xl shadow-2xl leading-relaxed overflow-hidden"
+        className="w-full max-w-lg max-h-[90vh] max-md:max-w-none max-md:max-h-[92dvh] max-md:rounded-t-[24px] max-md:rounded-b-none sheet-safe-bottom flex flex-col bg-paper-rail border border-line rounded-xl shadow-2xl leading-relaxed overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Thanh nắm kéo gợi ý Bottom Sheet trên Mobile */}
-        <div className="md:hidden w-10 h-1 rounded-full bg-slate-700 mx-auto mt-2.5 shrink-0" aria-hidden="true" />
+        <div className="md:hidden w-10 h-1 rounded-full bg-line mx-auto mt-2.5 shrink-0" aria-hidden="true" />
 
         {/* Header */}
-        <div className="flex items-center justify-between flex-shrink-0 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-700/50">
+        <div className="flex items-center justify-between flex-shrink-0 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-line/50">
           <div className="min-w-0">
-            <h2 className="text-base sm:text-lg font-bold text-white">{headerTitle}</h2>
-            <p className="text-xs sm:text-sm text-slate-400 mt-0.5 num-tabular">
+            <h2 className="text-base sm:text-lg font-bold text-ink">{headerTitle}</h2>
+            <p className="text-xs sm:text-sm text-ink-soft mt-0.5 num-tabular">
               📅 {formatDMY(solarDate || date)}
             </p>
           </div>
@@ -254,7 +254,7 @@ const JournalModal: React.FC<JournalModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Đóng"
-            className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1 rounded-lg text-slate-400 hover:text-slate-200 transition-colors focus-ring inline-flex items-center justify-center shrink-0"
+            className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1 rounded-lg text-ink-soft hover:text-ink transition-colors focus-ring inline-flex items-center justify-center shrink-0"
           >
             <X className="w-5 h-5" strokeWidth={1.5} />
           </button>
@@ -263,14 +263,14 @@ const JournalModal: React.FC<JournalModalProps> = ({
         {/* Body */}
         <div className="px-4 sm:px-6 py-4 sm:py-5 space-y-4 sm:space-y-5 overflow-y-auto min-h-0 flex-1">
           {error && (
-            <p className="text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded px-3 py-1.5">
+            <p className="text-sm text-red-700 bg-red-600/10 border border-red-600/20 rounded px-3 py-1.5">
               {error}
             </p>
           )}
 
           {/* Ô nhập / chọn ngày định dạng dd/mm/yyyy */}
           <div>
-            <label className="block text-sm text-slate-400 mb-1.5">
+            <label className="block text-sm text-ink-soft mb-1.5">
               Ngày diễn ra (dd/mm/yyyy)
             </label>
             <div className="relative flex items-center">
@@ -286,7 +286,7 @@ const JournalModal: React.FC<JournalModalProps> = ({
               <button
                 type="button"
                 onClick={() => hiddenPickerRef.current?.showPicker()}
-                className="absolute right-1 md:right-2 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded text-slate-400 hover:text-amber-400 hover:bg-slate-700/50 transition-colors inline-flex items-center justify-center"
+                className="absolute right-1 md:right-2 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded text-ink-soft hover:text-accent-fg hover:bg-line/50 transition-colors inline-flex items-center justify-center"
                 title="Mở lịch chọn ngày"
                 tabIndex={-1}
               >
@@ -302,14 +302,14 @@ const JournalModal: React.FC<JournalModalProps> = ({
               />
             </div>
             {lunarText && (
-              <p className="text-xs text-amber-400/90 mt-1">🌙 Âm lịch: {lunarText}</p>
+              <p className="text-xs text-accent-fg/90 mt-1">🌙 Âm lịch: {lunarText}</p>
             )}
           </div>
 
           {mode === 'journal' ? (
             <>
               <div>
-                <label className="block text-sm text-slate-400 mb-1.5">Nội dung</label>
+                <label className="block text-sm text-ink-soft mb-1.5">Nội dung</label>
                 <textarea
                   className="input-field text-base md:text-sm"
                   rows={4}
@@ -320,7 +320,7 @@ const JournalModal: React.FC<JournalModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-sm text-slate-400 mb-1.5">Tâm trạng</label>
+                <label className="block text-sm text-ink-soft mb-1.5">Tâm trạng</label>
                 <div className="flex gap-2 flex-wrap">
                   {moods.map((m) => (
                     <button
@@ -331,8 +331,8 @@ const JournalModal: React.FC<JournalModalProps> = ({
                       aria-pressed={mood === m}
                       className={`min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 inline-flex items-center justify-center text-xl p-1.5 md:p-1 rounded-lg transition-all duration-150 ${
                         mood === m
-                          ? 'bg-amber-500/20 ring-1 ring-amber-500/40 scale-110'
-                          : 'hover:bg-slate-800 opacity-60 hover:opacity-100'
+                          ? 'bg-accent/20 ring-1 ring-accent/40 scale-110'
+                          : 'hover:bg-paper-sunk opacity-60 hover:opacity-100'
                       }`}
                     >
                       {m}
@@ -342,7 +342,7 @@ const JournalModal: React.FC<JournalModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-sm text-slate-400 mb-1.5">
+                <label className="block text-sm text-ink-soft mb-1.5">
                   Thẻ (phân cách bằng dấu phẩy)
                 </label>
                 <input
@@ -357,7 +357,7 @@ const JournalModal: React.FC<JournalModalProps> = ({
           ) : (
             <>
               <div>
-                <label className="block text-sm text-slate-400 mb-1.5">Tiêu đề</label>
+                <label className="block text-sm text-ink-soft mb-1.5">Tiêu đề</label>
                 <input
                   className="input-field min-h-[44px] text-base md:text-sm"
                   type="text"
@@ -368,7 +368,7 @@ const JournalModal: React.FC<JournalModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-sm text-slate-400 mb-1.5">Mô tả</label>
+                <label className="block text-sm text-ink-soft mb-1.5">Mô tả</label>
                 <textarea
                   className="input-field text-base md:text-sm"
                   rows={3}
@@ -379,7 +379,7 @@ const JournalModal: React.FC<JournalModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-sm text-slate-400 mb-1.5">Loại sự kiện</label>
+                <label className="block text-sm text-ink-soft mb-1.5">Loại sự kiện</label>
                 <div className="flex gap-2 flex-wrap">
                   {eventTypes.map(({ value, label }) => (
                     <button
@@ -388,8 +388,8 @@ const JournalModal: React.FC<JournalModalProps> = ({
                       onClick={() => setEventType(value)}
                       className={`min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-all duration-150 inline-flex items-center justify-center ${
                         eventType === value
-                          ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40'
-                          : 'bg-slate-800 text-slate-400 border border-slate-700/50 hover:text-slate-200'
+                          ? 'bg-accent/20 text-accent-fg border border-accent/40'
+                          : 'bg-paper-sunk text-ink-soft border border-line/50 hover:text-ink'
                       }`}
                     >
                       {label}
@@ -403,16 +403,16 @@ const JournalModal: React.FC<JournalModalProps> = ({
                   type="checkbox"
                   checked={isRecurring}
                   onChange={(e) => setIsRecurring(e.target.checked)}
-                  className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-amber-500 focus:ring-amber-500/30"
+                  className="w-4 h-4 rounded border-line-strong bg-paper-sunk text-accent-fg focus:ring-accent/30"
                 />
-                <span className="text-sm text-slate-300">Lặp hằng năm</span>
+                <span className="text-sm text-ink-soft">Lặp hằng năm</span>
               </label>
             </>
           )}
         </div>
 
         {/* Footer */}
-        <div className="flex justify-end gap-2 flex-shrink-0 px-4 sm:px-6 py-3.5 sm:py-4 border-t border-slate-700/50">
+        <div className="flex justify-end gap-2 flex-shrink-0 px-4 sm:px-6 py-3.5 sm:py-4 border-t border-line/50">
           <button
             type="button"
             onClick={onClose}

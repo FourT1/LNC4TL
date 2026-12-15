@@ -1,29 +1,24 @@
 // ============================================================================
 // theme/WorkspaceBackdrop.tsx — Lớp nền DUY NHẤT của cả ứng dụng (gắn ở gốc App, không cuộn).
 //  Luôn được gắn phía sau Đăng nhập, Lịch, Nhật Vận, Tinh Bàn, Hồ Sơ → chuyển động của nền
-//  (trống đồng quay, thiên hà) không bị ngắt và không nhảy chỗ khi chuyển màn hình.
-//  1. Kiểu nền theo lựa chọn trong Hồ Sơ → Giao diện (chartBackdrop.ts), giống nhau ở mọi màn hình:
-//     Ảnh tháng (opacity = --backdrop-opacity) | Thiên hà (ảnh tháng mờ 0.12 + sao) | Trống đồng.
+//  (trống đồng quay) không bị ngắt và không nhảy chỗ khi chuyển màn hình.
+//  1. DongSonDrum: mặt trống đồng trên nền giấy ngà — nền DUY NHẤT từ bản 0.3.0.
 //  2. LacFlockBurst: đàn chim Lạc bay một lượt theo sự kiện (vuốt đổi ngày/tháng, đăng nhập).
 //  3. HeroAmbientStage: tượng linh vật ngày — CHỈ ở Lịch → Nhật Vận, đứng trên nền chung.
 // ============================================================================
 import React, { useEffect, useRef, useState } from 'react';
 import type { CalendarSubView, TabId } from '../../core/types';
-import { useDayMascot, useMonthScene } from './useThemeAssets';
-import GalaxyBackdrop from './GalaxyBackdrop';
+import { useDayMascot } from './useThemeAssets';
 import DongSonDrum from './DongSonDrum';
 import { LacFlockBurst } from './LacBird';
-import { supportsWebGL2, type ChartBackdrop } from './chartBackdrop';
 
 /** Thời lượng crossfade ảnh nền (≤ 300ms theo plan §2.4). */
 const FADE_MS = 300;
 
-/** Độ rõ nền dùng chung (CH3): ảnh tháng & linh vật. */
-const BACKDROP_OPACITY = 'var(--backdrop-opacity, 0.45)';
-/** Hào quang Hero = 55% độ rõ nền (≈ 0.25 khi nền 0.45) — CH3. */
-const AURA_OPACITY = 'calc(var(--backdrop-opacity, 0.45) * 0.55)';
-/** DEMO Galaxy: ảnh tháng mờ bớt còn ~0.12 để sao nổi rõ mà vẫn giữ chút màu của tháng. */
-const GALAXY_SCENE_OPACITY = '0.12';
+/** Độ rõ tượng linh vật trên nền giấy ngà (cố định; ảnh nổi vừa đủ, không lấn chữ). */
+export const MASCOT_OPACITY = '0.85';
+/** Hào quang Hero (Desktop) = 30% — chỉ là quầng màu phía sau tượng. */
+const AURA_OPACITY = '0.3';
 
 interface CrossfadeImageProps {
   src: string | null;
@@ -138,7 +133,7 @@ const HeroAmbientStage: React.FC<HeroAmbientStageProps> = ({ selectedDate, gende
       >
         <CrossfadeImage
           src={mascot.src1x1}
-          opacity={BACKDROP_OPACITY}
+          opacity={MASCOT_OPACITY}
           className="absolute inset-0 w-full h-full object-contain"
         />
       </div>
@@ -150,7 +145,7 @@ const HeroAmbientStage: React.FC<HeroAmbientStageProps> = ({ selectedDate, gende
       >
         <CrossfadeImage
           src={mascot.src1x1}
-          opacity={BACKDROP_OPACITY}
+          opacity={MASCOT_OPACITY}
           className="absolute inset-0 w-full h-full object-contain object-top"
         />
       </div>
@@ -167,8 +162,6 @@ export interface WorkspaceBackdropProps {
   isAccountView?: boolean;
   /** Đang ở màn hình Đăng nhập (chưa có phiên) → chỉ nền chung + chim Lạc. */
   isLoginView?: boolean;
-  /** Kiểu nền đã chọn: ảnh tháng / Galaxy / Trống đồng (xem chartBackdrop.ts). */
-  chartBackdrop?: ChartBackdrop;
 }
 
 const WorkspaceBackdrop: React.FC<WorkspaceBackdropProps> = ({
@@ -178,35 +171,18 @@ const WorkspaceBackdrop: React.FC<WorkspaceBackdropProps> = ({
   gender,
   isAccountView = false,
   isLoginView = false,
-  chartBackdrop = 'month',
 }) => {
-  const scene = useMonthScene();
   const inApp = !isLoginView && !isAccountView;
   // Điều kiện DUY NHẤT hiển thị linh vật: Lịch → Chi tiết Nhật Vận
   const showHero = inApp && activeTab === 'calendar' && calendarSubView === 'daily';
   // Gợn sáng khi chạm cung chỉ có ở Tinh Bàn
   const onChart = inApp && activeTab === 'chart';
-  // Kiểu nền giống nhau ở MỌI màn hình; Galaxy cần WebGL2 (không có thì dùng ảnh tháng)
-  const showGalaxy = chartBackdrop === 'galaxy' && supportsWebGL2();
-  const showDrum = chartBackdrop === 'drum';
-  // Trống đồng tự vẽ nền sơn mài → ẩn ảnh tháng; Galaxy giữ ảnh tháng mờ ~0.12.
-  const sceneOpacity = showDrum ? '0' : showGalaxy ? GALAXY_SCENE_OPACITY : BACKDROP_OPACITY;
-
   return (
     <div
-      className="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-obsidian-canvas"
+      className="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-paper"
       aria-hidden="true"
-      data-month-scene={scene.slot}
     >
-      <div className="absolute inset-0">
-        <CrossfadeImage
-          src={scene.src}
-          opacity={sceneOpacity}
-          className="absolute inset-0 w-full h-full object-cover max-md:object-[center_40%] md:object-[center_45%]"
-        />
-      </div>
-      {showGalaxy && <GalaxyBackdrop />}
-      {showDrum && <DongSonDrum pulseEnabled={onChart} />}
+      <DongSonDrum pulseEnabled={onChart} />
       {/* Chim Lạc bay sau linh vật và các thẻ nội dung */}
       <LacFlockBurst />
       {showHero && <HeroAmbientStage selectedDate={selectedDate} gender={gender} />}

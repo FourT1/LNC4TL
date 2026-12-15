@@ -137,26 +137,26 @@ const OtpVerifyPanel: React.FC<OtpVerifyPanelProps> = ({
 
   return (
     <form onSubmit={handleFormSubmit} className="space-y-4">
-      <div className="p-3.5 rounded-xl bg-[#131722] border border-slate-800 space-y-1.5">
-        <div className="flex items-center gap-2 text-amber-300 text-xs font-bold">
-          <ShieldCheck className="w-4 h-4 shrink-0 text-amber-400" strokeWidth={1.5} aria-hidden="true" />
+      <div className="p-3.5 rounded-xl bg-paper-card/60 border border-line space-y-1.5">
+        <div className="flex items-center gap-2 text-accent-fg text-xs font-bold">
+          <ShieldCheck className="w-4 h-4 shrink-0 text-accent-fg" strokeWidth={1.5} aria-hidden="true" />
           <span>{headingText}</span>
         </div>
-        <p className="text-xs text-slate-300 leading-relaxed flex items-center gap-1.5 flex-wrap">
-          <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+        <p className="text-xs text-ink-soft leading-relaxed flex items-center gap-1.5 flex-wrap">
+          <Mail className="w-3.5 h-3.5 text-ink-soft shrink-0" strokeWidth={1.5} aria-hidden="true" />
           <span>Mã OTP 6 số gửi tới:</span>
-          <strong className="text-amber-200 break-all">{email}</strong>
+          <strong className="text-accent-fg break-all">{email}</strong>
         </p>
-        <p className="text-[11px] text-slate-400 flex items-center gap-1.5">
-          <Clock className="w-3.5 h-3.5 text-amber-400/80 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+        <p className="text-[11px] text-ink-soft flex items-center gap-1.5">
+          <Clock className="w-3.5 h-3.5 text-accent-fg/80 shrink-0" strokeWidth={1.5} aria-hidden="true" />
           <span>Mã có hiệu lực trong 10 phút. Bạn có thể gõ trực tiếp hoặc dán cả 6 chữ số.</span>
         </p>
       </div>
 
       {infoBanner && !successMsg && (
-        <div className="px-3.5 py-2.5 rounded-xl bg-sky-500/10 border border-sky-500/35 text-sky-200 text-xs flex items-start gap-2 leading-relaxed">
+        <div className="px-3.5 py-2.5 rounded-xl bg-sky-600/10 border border-sky-600/35 text-sky-700 text-xs flex items-start gap-2 leading-relaxed">
           <CheckCircle2
-            className="w-4 h-4 text-sky-400 shrink-0 mt-0.5"
+            className="w-4 h-4 text-sky-700 shrink-0 mt-0.5"
             strokeWidth={1.5}
             aria-hidden="true"
           />
@@ -167,9 +167,9 @@ const OtpVerifyPanel: React.FC<OtpVerifyPanelProps> = ({
       {successMsg && <SuccessBanner>{successMsg}</SuccessBanner>}
 
       {errorMsg && (
-        <div className="px-3.5 py-2.5 rounded-xl bg-red-500/15 border border-red-500/40 text-red-200 text-xs flex items-start gap-2 leading-relaxed">
+        <div className="px-3.5 py-2.5 rounded-xl bg-red-600/15 border border-red-600/40 text-red-700 text-xs flex items-start gap-2 leading-relaxed">
           <AlertCircle
-            className="w-4 h-4 text-red-400 shrink-0 mt-0.5"
+            className="w-4 h-4 text-red-700 shrink-0 mt-0.5"
             strokeWidth={1.5}
             aria-hidden="true"
           />
@@ -194,7 +194,7 @@ const OtpVerifyPanel: React.FC<OtpVerifyPanelProps> = ({
       <button
         type="submit"
         disabled={busy || resending || isLocked || joinedCode.length < OTP_LENGTH}
-        className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/15 transition-all disabled:opacity-50 focus-ring"
+        className="w-full py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-accent-on font-bold text-sm shadow-lg shadow-accent/15 transition-all disabled:opacity-50 focus-ring"
       >
         {busy
           ? 'Đang xác thực mã OTP...'
@@ -203,12 +203,12 @@ const OtpVerifyPanel: React.FC<OtpVerifyPanelProps> = ({
           : 'Xác Thực Mã OTP'}
       </button>
 
-      <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2 flex-wrap text-xs">
+      <div className="pt-2 border-t border-line/80 flex items-center justify-between gap-2 flex-wrap text-xs">
         <button
           type="button"
           onClick={onBack}
           disabled={busy || resending}
-          className="inline-flex items-center gap-1.5 text-slate-400 hover:text-slate-200 transition-colors disabled:opacity-50 focus-ring rounded px-1.5 py-1"
+          className="inline-flex items-center gap-1.5 text-ink-soft hover:text-ink transition-colors disabled:opacity-50 focus-ring rounded px-1.5 py-1"
         >
           <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
           <span>{backLabel}</span>
@@ -220,8 +220,8 @@ const OtpVerifyPanel: React.FC<OtpVerifyPanelProps> = ({
           disabled={busy || resending || cooldownSec > 0}
           className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-semibold transition-all focus-ring disabled:opacity-50 ${
             isLocked && cooldownSec === 0
-              ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
-              : 'bg-[#131722] hover:bg-[#191f2e] text-amber-300 border border-slate-700/80 hover:border-amber-500/40'
+              ? 'bg-accent text-accent-on hover:bg-accent-hover'
+              : 'bg-paper-card/60 hover:bg-paper-sunk text-accent-fg border border-line/80 hover:border-accent/40'
           }`}
         >
           <RotateCcw

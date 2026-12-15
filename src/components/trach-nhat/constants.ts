@@ -38,9 +38,9 @@ export const TUOI_BADGE_CLASS: Record<string, string> = {
 
 /** Màu thanh điểm theo độ mạnh của ngày. */
 export const BAR_COLOR: Record<DoManh, string> = {
-  ratTot: 'bg-emerald-400',
-  tot: 'bg-sky-400',
-  kha: 'bg-amber-400',
-  binhThuong: 'bg-slate-400',
-  canTranh: 'bg-rose-400',
+  ratTot: 'bg-emerald-700',
+  tot: 'bg-sky-700',
+  kha: 'bg-accent-hover',
+  binhThuong: 'bg-line-strong',
+  canTranh: 'bg-rose-700',
 };

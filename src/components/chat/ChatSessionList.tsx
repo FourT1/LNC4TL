@@ -16,21 +16,21 @@ const ChatSessionList: React.FC<ChatSessionListProps> = ({
   onSelect,
   onClose,
 }) => (
-  <div className="mx-6 mt-3 p-3.5 rounded-xl bg-slate-950/85 border border-amber-500/35 space-y-2 shrink-0">
+  <div className="mx-6 mt-3 p-3.5 rounded-xl bg-paper-rail/85 border border-accent/35 space-y-2 shrink-0">
     <div className="flex items-center justify-between text-xs">
-      <span className="font-bold text-amber-300">
+      <span className="font-bold text-accent-fg">
         5 cuộc hội thoại gần nhất (lưu trong 7 ngày)
       </span>
       <button
         type="button"
         onClick={onClose}
-        className="text-slate-400 hover:text-slate-200"
+        className="text-ink-soft hover:text-ink"
       >
         Đóng
       </button>
     </div>
     {sessions.length === 0 ? (
-      <p className="text-xs text-slate-400">
+      <p className="text-xs text-ink-soft">
         Chưa có cuộc hội thoại nào được lưu trong 7 ngày qua.
       </p>
     ) : (
@@ -44,12 +44,12 @@ const ChatSessionList: React.FC<ChatSessionListProps> = ({
               onClick={() => onSelect(sess)}
               className={`w-full px-3 py-2 rounded-lg border text-left flex items-center justify-between gap-3 transition-colors ${
                 isCurrent
-                  ? 'bg-amber-500/15 border-amber-400/60 text-amber-200'
-                  : 'bg-slate-900/90 hover:bg-slate-800 border-slate-800 text-slate-200'
+                  ? 'bg-accent/15 border-accent/60 text-accent-fg'
+                  : 'bg-paper-rail/90 hover:bg-paper-sunk border-line text-ink'
               }`}
             >
               <span className="text-xs font-medium truncate">{sess.title}</span>
-              <span className="text-[11px] text-slate-400 shrink-0 num-tabular">
+              <span className="text-[11px] text-ink-soft shrink-0 num-tabular">
                 {formatSessionTime(sess.updatedAt)}
               </span>
             </button>

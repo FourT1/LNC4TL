@@ -8,7 +8,6 @@ import { ChatLockBanner, ChatGatewayErrorBanner } from './chat/ChatBanners';
 import ChatMessageList from './chat/ChatMessageList';
 import ChatComposer from './chat/ChatComposer';
 import { useMasterChat } from './chat/useMasterChat';
-import { useMonthScene } from './theme/useThemeAssets';
 
 export interface MasterTuViChatModalProps {
   isOpen: boolean;
@@ -36,7 +35,6 @@ const MasterTuViChatModal: React.FC<MasterTuViChatModalProps> = ({
       : getActiveAuthSessionSync()?.role === 'admin';
 
   const chat = useMasterChat({ isOpen, profile, chart, horoscope, selectedDate });
-  const monthScene = useMonthScene();
 
   if (!isOpen) return null;
 
@@ -46,26 +44,9 @@ const MasterTuViChatModal: React.FC<MasterTuViChatModalProps> = ({
       onClose={onClose}
       mobileVariant="fullscreen"
       maxWidthClass="max-w-none md:max-w-4xl"
-      backdropClassName="fixed inset-0 z-50 flex items-center justify-center p-0 md:p-4 bg-black/75 backdrop-blur-md"
-      panelClassName="relative bg-obsidian-canvas md:bg-slate-900 border-0 md:border md:border-amber-500/45 rounded-none md:rounded-2xl shadow-2xl h-[100dvh] md:h-[88vh] max-w-none md:max-w-4xl flex flex-col overflow-hidden"
+      backdropClassName="fixed inset-0 z-50 flex items-center justify-center p-0 md:p-4 bg-ink/40 backdrop-blur-md"
+      panelClassName="relative bg-paper md:bg-paper-rail border-0 md:border md:border-accent/45 rounded-none md:rounded-2xl shadow-2xl h-[100dvh] md:h-[88vh] max-w-none md:max-w-4xl flex flex-col overflow-hidden"
     >
-      {/* Lớp nền phong cảnh tháng cố định + lớp phủ đọc chữ êm mắt trên Mobile (5B) */}
-      <div
-        className="md:hidden absolute inset-0 z-0 pointer-events-none overflow-hidden"
-        aria-hidden="true"
-      >
-        {monthScene.src && (
-          <img
-            src={monthScene.src}
-            alt=""
-            decoding="async"
-            className="w-full h-full object-cover object-[center_40%]"
-            style={{ opacity: 'var(--backdrop-opacity, 0.45)' }}
-          />
-        )}
-        <div className="absolute inset-0 bg-obsidian-canvas/75" />
-      </div>
-
       {/* Header Đại Sư Tử Vi AI */}
       <ChatHeader
         profile={profile}

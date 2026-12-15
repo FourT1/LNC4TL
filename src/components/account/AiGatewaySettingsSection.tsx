@@ -30,19 +30,19 @@ const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
         type="button"
         aria-expanded={showAdvanced}
         onClick={() => setShowAdvanced((v) => !v)}
-        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/50 hover:bg-slate-900/80 border border-slate-800 text-xs text-slate-300 flex items-center justify-between transition-colors focus-ring"
+        className="w-full px-3.5 py-2.5 rounded-xl bg-paper-rail/50 hover:bg-paper-rail/80 border border-line text-xs text-ink-soft flex items-center justify-between transition-colors focus-ring"
       >
         <span className="flex items-center gap-2 font-medium">
-          <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" strokeWidth={1.5} />
+          <SlidersHorizontal className="w-3.5 h-3.5 text-ink-soft" strokeWidth={1.5} />
           <span>Nâng cao</span>
-          <span className="text-[11px] text-slate-500 font-normal">
+          <span className="text-[11px] text-ink-mute font-normal">
             (Chọn nguồn AI, endpoint, model, suy luận, system prompt)
           </span>
         </span>
         {showAdvanced ? (
-          <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" strokeWidth={1.5} />
+          <ChevronDown className="w-4 h-4 text-ink-soft shrink-0" strokeWidth={1.5} />
         ) : (
-          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" strokeWidth={1.5} />
+          <ChevronRight className="w-4 h-4 text-ink-soft shrink-0" strokeWidth={1.5} />
         )}
       </button>
 
