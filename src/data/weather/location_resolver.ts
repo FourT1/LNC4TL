@@ -1,178 +1,56 @@
 // ============================================================================
-// data/weather/location_resolver.ts — Xác định vị trí dự báo theo 3 tầng (thiết bị → IP → dự phòng)
+// data/weather/location_resolver.ts — Xác định vị trí dự báo: GPS của máy hoặc tỉnh tự chọn.
+// Không đoán theo IP, không có nơi mặc định.
 // ============================================================================
 
-import { isTauriRuntime as isTauri } from '../../core/shared/runtime';
 import {
-  getDefaultFallbackLocation,
   getSavedWeatherLocation,
-  saveWeatherLocation,
+  roundCoord,
   type SavedWeatherLocation,
 } from '../weather_locations';
-import { reverseGeocodeLabel, tryIpLocation } from './geocoding';
-import { tryBrowserGeolocation, tryWindowsDefaultLocation, tryWindowsDeviceLocation } from './location_probes';
+import { reverseGeocodeLabel } from './geocoding';
+import { readGps, type GpsIssue } from './location_probes';
 import { WEATHER_REFRESH_INTERVAL_MS } from './types';
 
-/**
- * Lấy vị trí theo Windows Default Location (Settings -> Location -> Default location).
- * Trả `hasDefaultLocation: false` nếu người dùng chưa thiết lập trên Windows.
- */
-export async function resolveWindowsDefaultLocation(): Promise<{
+export interface ResolvedWeatherLocation {
+  /** `null` = chưa có vị trí nào → mời bật vị trí hoặc chọn tỉnh */
   location: SavedWeatherLocation | null;
-  hasDefaultLocation: boolean;
-}> {
-  const defCoords = await tryWindowsDefaultLocation();
-  if (!defCoords) {
-    return { location: null, hasDefaultLocation: false };
-  }
-  const label = await reverseGeocodeLabel(defCoords.lat, defCoords.lon);
-  const resolved: SavedWeatherLocation = {
-    mode: 'default_location',
-    source: 'default_location',
-    lat: defCoords.lat,
-    lon: defCoords.lon,
-    label,
-    accuracyMeters: defCoords.accuracy,
-    resolvedAt: Date.now(),
-  };
-  saveWeatherLocation(resolved);
-  return { location: resolved, hasDefaultLocation: true };
+  issue: GpsIssue | null;
 }
 
-export interface ResolveLocationResult {
-  location: SavedWeatherLocation;
-  notice: string | null;
-  needsLocationSettings: boolean;
+/** Đọc GPS rồi tra tên nơi. Không tự lưu: nơi gọi lưu khi kết quả còn hiệu lực. */
+async function locateByGps(ask: boolean): Promise<ResolvedWeatherLocation> {
+  const gps = await readGps(ask);
+  if (!gps.ok) return { location: null, issue: gps.issue };
+  const lat = roundCoord(gps.lat);
+  const lon = roundCoord(gps.lon);
+  const label = await reverseGeocodeLabel(lat, lon);
+  return {
+    location: { mode: 'auto', source: 'gps', lat, lon, label, resolvedAt: Date.now() },
+    issue: null,
+  };
+}
+
+/** Người dùng bấm "Bật vị trí": được phép hỏi quyền. Lỗi thì giữ vị trí đang dùng. */
+export async function requestGpsLocation(): Promise<ResolvedWeatherLocation> {
+  const res = await locateByGps(true);
+  return res.location ? res : { location: getSavedWeatherLocation(), issue: res.issue };
 }
 
 /**
- * Xác định vị trí dùng để dự báo thời tiết:
- * - `manual`: dùng nguyên tỉnh/thành đã chọn.
- * - `default_location`: đọc trực tiếp Windows Default Location; nếu chưa đặt trả cờ nhắc mở Windows Settings.
- * - `auto` (mặc định lần đầu): dùng Windows Location Services (WinRT Geolocator), phân biệt rõ nguồn
- *   `Default` / `GPS` / `IPAddress`, và nhắc người dùng chuyển sang Default location nếu bị ước lượng theo IP.
+ * Vị trí cho một lần cập nhật dự báo (không bao giờ hỏi quyền):
+ * - Tỉnh tự chọn: dùng nguyên.
+ * - GPS đã lưu chưa quá 30 phút: dùng lại, trừ khi `force`.
+ * - Còn lại: đọc GPS; không được thì dùng vị trí đã lưu gần nhất.
  */
-export async function resolvePreciseLocation(force = false): Promise<ResolveLocationResult> {
+export async function resolveWeatherLocation(force: boolean): Promise<ResolvedWeatherLocation> {
   const saved = getSavedWeatherLocation();
-
-  if (saved.mode === 'manual' && !force) {
-    return { location: saved, notice: null, needsLocationSettings: false };
+  if (saved?.mode === 'manual') return { location: saved, issue: null };
+  if (saved && !force && Date.now() - saved.resolvedAt < WEATHER_REFRESH_INTERVAL_MS) {
+    return { location: saved, issue: null };
   }
-
-  if (saved.mode === 'default_location') {
-    const defRes = await resolveWindowsDefaultLocation();
-    if (defRes.hasDefaultLocation && defRes.location) {
-      return { location: defRes.location, notice: null, needsLocationSettings: false };
-    }
-    const fallback = saved.resolvedAt > 0 ? saved : getDefaultFallbackLocation();
-    return {
-      location: { ...fallback, mode: 'default_location' },
-      notice:
-        'Windows chưa thiết lập Default location — bấm "Mở Default location trên Windows" để chọn đúng vị trí.',
-      needsLocationSettings: isTauri(),
-    };
-  }
-
-  if (
-    !force &&
-    saved.mode === 'auto' &&
-    saved.source !== 'fallback' &&
-    Date.now() - saved.resolvedAt < WEATHER_REFRESH_INTERVAL_MS
-  ) {
-    const isIp = saved.source === 'ip';
-    return {
-      location: saved,
-      notice: isIp
-        ? 'Đang ước lượng tạm theo IP (có thể chưa chính xác) — nếu vị trí chưa đúng, hãy bấm "Dùng Default location".'
-        : null,
-      needsLocationSettings: isIp && isTauri(),
-    };
-  }
-
-  let permissionDenied = false;
-
-  // Tầng 1a (trên Windows Tauri): Dùng Windows Location Services (WinRT Geolocator)
-  if (isTauri()) {
-    const winProbe = await tryWindowsDeviceLocation();
-    permissionDenied = winProbe.permissionDenied;
-    if (winProbe.coords) {
-      const srcRaw = (winProbe.coords.positionSource ?? '').toLowerCase();
-      const isIpSource = srcRaw === 'ipaddress';
-      const isDefaultSource = srcRaw === 'default';
-      const source: SavedWeatherLocation['source'] = isDefaultSource
-        ? 'default_location'
-        : isIpSource
-          ? 'ip'
-          : 'windows';
-      const label = await reverseGeocodeLabel(winProbe.coords.lat, winProbe.coords.lon);
-      const resolved: SavedWeatherLocation = {
-        mode: 'auto',
-        source,
-        lat: winProbe.coords.lat,
-        lon: winProbe.coords.lon,
-        label,
-        accuracyMeters: winProbe.coords.accuracy,
-        resolvedAt: Date.now(),
-      };
-      saveWeatherLocation(resolved);
-      return {
-        location: resolved,
-        notice: isIpSource
-          ? 'Windows đang ước lượng theo IP (có thể chưa chính xác) — nếu vị trí chưa đúng, hãy bấm "Dùng Default location".'
-          : null,
-        needsLocationSettings: isIpSource,
-      };
-    }
-  }
-
-  // Tầng 1b: WebView2 / Browser Geolocation (chạy khi không bị Windows chặn quyền)
-  if (!permissionDenied) {
-    try {
-      const geo = await tryBrowserGeolocation();
-      const label = await reverseGeocodeLabel(geo.lat, geo.lon);
-      const resolved: SavedWeatherLocation = {
-        mode: 'auto',
-        source: 'gps',
-        lat: geo.lat,
-        lon: geo.lon,
-        label,
-        accuracyMeters: geo.accuracy,
-        resolvedAt: Date.now(),
-      };
-      saveWeatherLocation(resolved);
-      return { location: resolved, notice: null, needsLocationSettings: false };
-    } catch {
-      /* chuyển tiếp sang fallback IP */
-    }
-  }
-
-  // Tầng 2: Ước lượng theo IP mạng
-  const ipLoc = await tryIpLocation();
-  if (ipLoc) {
-    const resolved: SavedWeatherLocation = {
-      mode: 'auto',
-      source: 'ip',
-      lat: ipLoc.lat,
-      lon: ipLoc.lon,
-      label: ipLoc.label,
-      accuracyMeters: null,
-      resolvedAt: Date.now(),
-    };
-    saveWeatherLocation(resolved);
-    return {
-      location: resolved,
-      notice: permissionDenied
-        ? 'Windows chưa cấp quyền vị trí (đang ước lượng tạm theo IP) — hãy bấm "Dùng Default location" nếu chưa chính xác.'
-        : 'Đang ước lượng tạm theo IP (có thể chưa chính xác) — nếu vị trí chưa đúng, hãy bấm "Dùng Default location".',
-      needsLocationSettings: isTauri(),
-    };
-  }
-
-  // Tầng 3: Fallback vị trí lưu cũ hoặc Hà Nội
-  const fallback = saved.resolvedAt > 0 ? saved : getDefaultFallbackLocation();
-  return {
-    location: fallback,
-    notice: 'Không truy cập được dịch vụ vị trí — đang dùng vị trí dự phòng hoặc bấm "Dùng Default location".',
-    needsLocationSettings: isTauri(),
-  };
+  const res = await locateByGps(false);
+  if (res.location) return res;
+  // Chưa từng bật vị trí: chỉ hiện lời mời, không báo lỗi
+  return { location: saved, issue: saved ? res.issue : null };
 }

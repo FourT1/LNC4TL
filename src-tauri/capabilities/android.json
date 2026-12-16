@@ -1,0 +1,17 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "android",
+  "description": "Quyền riêng cho Android: định vị GPS để dự báo thời tiết",
+  "platforms": [
+    "android"
+  ],
+  "windows": [
+    "main",
+    "main-*"
+  ],
+  "permissions": [
+    "geolocation:allow-check-permissions",
+    "geolocation:allow-request-permissions",
+    "geolocation:allow-get-current-position"
+  ]
+}

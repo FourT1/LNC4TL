@@ -1,10 +1,10 @@
 // ============================================================================
-// data/weather/geocoding.ts — Tra tên địa phương từ tọa độ & ước lượng vị trí theo IP
+// data/weather/geocoding.ts — Tra tên địa phương từ tọa độ
 // ============================================================================
 
 import { invoke } from '@tauri-apps/api/core';
 import { isTauriRuntime as isTauri } from '../../core/shared/runtime';
-import { findNearestVietnamProvince, normalizeSearchText } from '../weather_locations';
+import { findNearestVietnamPlace, normalizeSearchText, placeLabel } from '../weather_locations';
 import { fetchRemoteText } from './remote_text';
 
 /** Rút gọn tên địa phương tiếng Việt (ví dụ: "Cầu Giấy, Hà Nội") */
@@ -23,10 +23,10 @@ function formatPlaceLabel(parts: Array<string | undefined>, lat: number, lon: nu
   if (cleaned.length > 0) {
     return cleaned.slice(0, 2).join(', ');
   }
-  return findNearestVietnamProvince(lat, lon).name;
+  return placeLabel(findNearestVietnamPlace(lat, lon));
 }
 
-/** Tra cứu tên Quận/Huyện & Tỉnh/TP tiếng Việt từ tọa độ chính xác */
+/** Tra cứu tên Quận/Huyện & Tỉnh/TP tiếng Việt từ tọa độ (đã làm tròn ~1 km) */
 export async function reverseGeocodeLabel(lat: number, lon: number): Promise<string> {
   try {
     let raw: string;
@@ -34,7 +34,7 @@ export async function reverseGeocodeLabel(lat: number, lon: number): Promise<str
       raw = await invoke<string>('reverse_geocode_location', { lat, lon });
     } else {
       raw = await fetchRemoteText(
-        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&localityLanguage=vi`
+        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}&localityLanguage=vi`
       );
     }
     const json = JSON.parse(raw) as {
@@ -44,33 +44,6 @@ export async function reverseGeocodeLabel(lat: number, lon: number): Promise<str
     };
     return formatPlaceLabel([json.locality, json.city, json.principalSubdivision], lat, lon);
   } catch {
-    return findNearestVietnamProvince(lat, lon).name;
-  }
-}
-
-/** Tầng 2: Fallback ước lượng vị trí theo IP khi thiết bị tắt Location Services */
-export async function tryIpLocation(): Promise<{ lat: number; lon: number; label: string } | null> {
-  try {
-    let raw: string;
-    if (isTauri()) {
-      raw = await invoke<string>('fetch_ip_location');
-    } else {
-      raw = await fetchRemoteText('https://ipwho.is/');
-    }
-    const json = JSON.parse(raw) as {
-      success?: boolean;
-      latitude?: number | string;
-      longitude?: number | string;
-      city?: string;
-      region?: string;
-    };
-    if (json.success === false) return null;
-    const lat = Number(json.latitude);
-    const lon = Number(json.longitude);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-    const label = formatPlaceLabel([json.city, json.region], lat, lon);
-    return { lat: Number(lat.toFixed(4)), lon: Number(lon.toFixed(4)), label };
-  } catch {
-    return null;
+    return placeLabel(findNearestVietnamPlace(lat, lon));
   }
 }

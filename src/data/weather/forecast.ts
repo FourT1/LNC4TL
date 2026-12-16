@@ -5,7 +5,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { isTauriRuntime as isTauri } from '../../core/shared/runtime';
 import { pad2 } from '../../core/shared/date_format';
-import type { SavedWeatherLocation } from '../weather_locations';
+import { haversineKm, type SavedWeatherLocation } from '../weather_locations';
 import { buildWeatherAdvice } from './conditions';
 import { fetchRemoteText } from './remote_text';
 import type { WeatherCurrent, WeatherDailyItem, WeatherData, WeatherDayPart } from './types';
@@ -59,7 +59,7 @@ export async function fetchWeatherForLocation(location: SavedWeatherLocation): P
   if (isTauri()) {
     raw = await invoke<string>('fetch_weather', { lat: location.lat, lon: location.lon });
   } else {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${location.lat.toFixed(4)}&longitude=${location.lon.toFixed(4)}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max&timezone=Asia%2FHo_Chi_Minh&forecast_days=4`;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${location.lat.toFixed(2)}&longitude=${location.lon.toFixed(2)}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max&timezone=Asia%2FHo_Chi_Minh&forecast_days=4`;
     raw = await fetchRemoteText(url);
   }
 
@@ -138,11 +138,18 @@ export async function fetchWeatherForLocation(location: SavedWeatherLocation): P
   return data;
 }
 
-/** Đọc dữ liệu thời tiết lưu gần nhất (hiển thị tức thì hoặc dùng khi mất mạng) */
-export function getCachedWeather(): WeatherData | null {
+/** Dự báo lưu cách vị trí hiện tại quá mức này (km) thì coi là của nơi khác */
+const CACHE_MAX_DISTANCE_KM = 20;
+
+/** Dự báo lưu gần nhất của đúng nơi đang chọn (hiện tức thì hoặc khi mất mạng); nơi khác → null */
+export function getCachedWeather(location: SavedWeatherLocation | null): WeatherData | null {
+  if (!location) return null;
   try {
     const raw = localStorage.getItem(WEATHER_CACHE_KEY);
-    return raw ? (JSON.parse(raw) as WeatherData) : null;
+    if (!raw) return null;
+    const data = JSON.parse(raw) as WeatherData;
+    const km = haversineKm(data.location.lat, data.location.lon, location.lat, location.lon);
+    return km <= CACHE_MAX_DISTANCE_KM ? data : null;
   } catch {
     return null;
   }

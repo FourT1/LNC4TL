@@ -14,6 +14,8 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
     webView.addJavascriptInterface(ApkUpdater(this, webView), "LncUpdater")
+    // Cầu nối mở trang Cài đặt hệ thống (window.LncSettings) cho quyền vị trí
+    webView.addJavascriptInterface(SystemSettings(this), "LncSettings")
     // Nền WebView màu giấy ngà (#f3ede0) để không chớp trắng/đen trước khi trang vẽ xong
     webView.setBackgroundColor(Color.rgb(0xF3, 0xED, 0xE0))
   }

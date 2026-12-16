@@ -44,29 +44,29 @@ export function buildWeatherAdvice(current: WeatherCurrent, dayParts: WeatherDay
   if (hasStorm) {
     return {
       level: 'alert',
-      text: '⛈️ Có khả năng mưa giông — hạn chế di chuyển ngoài trời khi có sấm sét',
+      text: '⛈️ Có thể có giông sét, hạn chế ra ngoài trời',
     };
   }
   if (maxRain >= 60 || current.precipitation > 0 || (current.weatherCode >= 61 && current.weatherCode <= 82)) {
     return {
       level: 'warn',
-      text: `☂️ Khả năng mưa cao (${maxRain}%) — nhớ mang ô hoặc áo mưa`,
+      text: `☂️ Khả năng mưa cao (${maxRain}%), nhớ mang ô`,
     };
   }
   if (current.tempMaxToday >= 35 || current.uvIndexMax >= 8) {
     return {
       level: 'warn',
-      text: `☀️ Nắng nóng / UV cao (${current.uvIndexMax.toFixed(1)}) — chú ý chống nắng & uống đủ nước`,
+      text: `☀️ Nắng gắt (UV ${current.uvIndexMax.toFixed(1)}), nhớ che nắng, uống nước`,
     };
   }
   if (current.tempMinToday <= 17) {
     return {
       level: 'cold',
-      text: `🧥 Trời se lạnh (${Math.round(current.tempMinToday)}°C) — nên mặc thêm áo ấm sáng & tối`,
+      text: `🧥 Trời lạnh (${Math.round(current.tempMinToday)}°C), nên mặc thêm áo ấm`,
     };
   }
   return {
     level: 'ok',
-    text: '✨ Thời tiết dễ chịu — thuận lợi cho công việc và di chuyển',
+    text: '✨ Thời tiết dễ chịu, thuận lợi để đi lại',
   };
 }

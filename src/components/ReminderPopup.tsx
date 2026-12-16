@@ -1,13 +1,10 @@
-import React, { useMemo, useCallback } from 'react';
+import React, { useMemo } from 'react';
 import {
-  AlertCircle,
   BellRing,
   Calendar,
-  RefreshCw,
   Repeat,
   Sparkles,
   Sun,
-  WifiOff,
 } from 'lucide-react';
 import type { UpcomingSpecialEvent } from '../data/db';
 import type { UpcomingHoliday } from '../core/calendar_engine';
@@ -45,11 +42,6 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
 
   // Thời tiết: mở lại là cập nhật ngay, đang mở tự cập nhật mỗi 30 phút, tắt pop-up là dừng
   const weatherState = useWeatherForecast(isOpen);
-  const { refreshNow: refreshWeather } = weatherState;
-
-  const handleRefreshWeather = useCallback(() => {
-    void refreshWeather();
-  }, [refreshWeather]);
 
   // Linh vật ngày hôm nay (Địa Chi × giới tính hồ sơ; chưa có hồ sơ → Nam) cho Header (M-CH3)
   const mascot = useDayMascot(todayLunar, now, getActiveProfile()?.gender);
@@ -59,17 +51,6 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
   }
 
   const hasReminders = specialEvents.length > 0 || holidays.length > 0;
-  const weatherFetchedLabel = weatherState.weather?.fetchedAt
-    ? new Date(weatherState.weather.fetchedAt).toLocaleTimeString('vi-VN', {
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-    : null;
-  const hasWeatherStatus =
-    weatherState.loading ||
-    Boolean(weatherState.isOfflineCache && weatherFetchedLabel) ||
-    Boolean(weatherState.weather && weatherFetchedLabel) ||
-    Boolean(weatherState.error);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 backdrop-blur-sm p-3 max-md:p-0">
@@ -126,53 +107,9 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
                   Âm lịch: {todayLunar.lunarDayName} {todayLunar.lunarMonthName} • Ngày {todayLunar.dayCanChi}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handleRefreshWeather}
-                disabled={weatherState.loading}
-                title="Làm mới dự báo thời tiết"
-                aria-label="Làm mới dự báo thời tiết"
-                className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-2 rounded-lg bg-paper-card border border-line text-ink-soft hover:text-accent-fg hover:border-accent/50 disabled:opacity-50 transition-colors focus-ring inline-flex items-center justify-center shrink-0"
-              >
-                <RefreshCw
-                  className={`w-4 h-4 ${weatherState.loading ? 'animate-spin' : ''}`}
-                  strokeWidth={1.5}
-                />
-              </button>
             </div>
           </div>
         </div>
-
-        {/* Trạng thái thời tiết */}
-        {hasWeatherStatus && (
-          <div className="px-4 md:px-6 py-1.5 text-[11px] border-b border-line bg-paper shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1">
-            {weatherState.loading ? (
-              <span className="text-sky-700 inline-flex items-center gap-1.5">
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" strokeWidth={1.5} aria-hidden="true" />
-                <span>Đang cập nhật thời tiết {weatherState.location.label}…</span>
-              </span>
-            ) : weatherState.isOfflineCache && weatherFetchedLabel ? (
-              <span className="text-accent-fg/80 inline-flex items-center gap-1.5 num-tabular">
-                <WifiOff className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
-                <span>
-                  Thời tiết {weatherState.location.label} ngoại tuyến (lưu lúc {weatherFetchedLabel})
-                </span>
-              </span>
-            ) : weatherState.weather && weatherFetchedLabel ? (
-              <span className="text-sky-700 num-tabular inline-flex items-center gap-1.5">
-                <Sun className="w-3.5 h-3.5 text-accent-fg" strokeWidth={1.5} aria-hidden="true" />
-                <span>
-                  Thời tiết {weatherState.location.label} • {weatherFetchedLabel} (tự động 30p)
-                </span>
-              </span>
-            ) : weatherState.error ? (
-              <span className="text-accent-fg/80 inline-flex items-center gap-1.5">
-                <AlertCircle className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
-                <span>Chưa tải được dự báo thời tiết</span>
-              </span>
-            ) : null}
-          </div>
-        )}
 
         {/* Body */}
         <div className="flex-1 min-h-0 overflow-y-auto p-3.5 md:p-5 space-y-4 md:space-y-5 bg-paper">
@@ -260,19 +197,7 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
           )}
 
           {/* PHẦN GIỮA: Dự báo thời tiết */}
-          <WeatherForecastCard
-            location={weatherState.location}
-            weather={weatherState.weather}
-            loading={weatherState.loading}
-            error={weatherState.error}
-            locationNotice={weatherState.locationNotice}
-            needsLocationSettings={weatherState.needsLocationSettings}
-            isOfflineCache={weatherState.isOfflineCache}
-            onSelectProvince={(province) => void weatherState.selectProvince(province)}
-            onUsePreciseLocation={() => void weatherState.usePreciseLocation()}
-            onUseDefaultLocation={() => void weatherState.useWindowsDefaultLocation()}
-            onOpenLocationSettings={() => void weatherState.openLocationSettings()}
-          />
+          <WeatherForecastCard state={weatherState} />
         </div>
 
         {/* Footer dính đáy trên Mobile kèm safe-area-inset-bottom */}

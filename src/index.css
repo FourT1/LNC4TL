@@ -265,3 +265,15 @@ html[data-keyboard='open'] .sheet-safe-bottom { padding-bottom: 0; }
   html[data-keyboard='open'] .pb-safe-min { padding-bottom: 0.75rem; }
 }
 html[data-keyboard='open'] .mobile-bottom-nav { display: none; }
+
+/* Bảng trượt từ dưới lên (điện thoại) */
+@keyframes sheet-slide-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+@media (max-width: 767.98px) and (prefers-reduced-motion: no-preference) {
+  .sheet-slide-up { animation: sheet-slide-up 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+}
+/* Bảng chọn tỉnh: cao cố định 70% để không nhảy khi lọc; bàn phím mở thì dùng gần hết phần còn lại */
+.weather-sheet { height: 70dvh; }
+html[data-keyboard='open'] .weather-sheet { height: 92dvh; }

@@ -1,33 +1,36 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   getSavedWeatherLocation,
+  placeLabel,
   saveWeatherLocation,
   type SavedWeatherLocation,
-  type VietnamProvince,
+  type VietnamPlace,
 } from '../../data/weather_locations';
 import {
   WEATHER_REFRESH_INTERVAL_MS,
   fetchWeatherForLocation,
   getCachedWeather,
-  openWindowsLocationSettings,
-  resolvePreciseLocation,
-  resolveWindowsDefaultLocation,
+  openSettingsForIssue,
+  requestGpsLocation,
+  resolveWeatherLocation,
+  type GpsIssue,
+  type ResolvedWeatherLocation,
   type WeatherData,
 } from '../../data/weather_service';
 
 export interface WeatherForecastState {
-  location: SavedWeatherLocation;
+  /** `null` = chưa bật vị trí và chưa chọn tỉnh */
+  location: SavedWeatherLocation | null;
   weather: WeatherData | null;
   loading: boolean;
   error: string | null;
-  locationNotice: string | null;
-  needsLocationSettings: boolean;
+  locationIssue: GpsIssue | null;
   isOfflineCache: boolean;
   refreshNow: () => Promise<void>;
-  usePreciseLocation: () => Promise<void>;
-  useWindowsDefaultLocation: () => Promise<void>;
-  openLocationSettings: () => Promise<void>;
-  selectProvince: (province: VietnamProvince) => Promise<void>;
+  /** Trả về lỗi GPS nếu không lấy được vị trí, null nếu thành công */
+  requestGps: () => Promise<GpsIssue | null>;
+  openLocationSettings: () => void;
+  selectPlace: (place: VietnamPlace) => Promise<void>;
 }
 
 /**
@@ -37,63 +40,48 @@ export interface WeatherForecastState {
  * - Khi pop-up đang mở: tự động làm mới định kỳ mỗi 30 phút.
  */
 export function useWeatherForecast(isOpen: boolean): WeatherForecastState {
-  const [location, setLocation] = useState<SavedWeatherLocation>(() => getSavedWeatherLocation());
-  const [weather, setWeather] = useState<WeatherData | null>(() => getCachedWeather());
+  const [location, setLocation] = useState<SavedWeatherLocation | null>(() => getSavedWeatherLocation());
+  const [weather, setWeather] = useState<WeatherData | null>(() => getCachedWeather(location));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [locationNotice, setLocationNotice] = useState<string | null>(null);
-  const [needsLocationSettings, setNeedsLocationSettings] = useState(false);
+  const [locationIssue, setLocationIssue] = useState<GpsIssue | null>(null);
   const [isOfflineCache, setIsOfflineCache] = useState(false);
 
+  // Mỗi lần cập nhật có một số thứ tự; kết quả của lần cũ bị bỏ qua
   const reqIdRef = useRef(0);
-  const locationRef = useRef(location);
-  const weatherRef = useRef(weather);
-  const awaitingSettingsActionRef = useRef<'auto' | 'default_location' | null>(null);
-
-  useEffect(() => {
-    locationRef.current = location;
-  }, [location]);
-
-  useEffect(() => {
-    weatherRef.current = weather;
-  }, [weather]);
+  const awaitingSettingsRef = useRef(false);
 
   const runUpdate = useCallback(
-    async (opts: { forceLocation: boolean; overrideLocation?: SavedWeatherLocation }) => {
+    async (locate: () => Promise<ResolvedWeatherLocation>): Promise<GpsIssue | null> => {
       const reqId = ++reqIdRef.current;
+      const isStale = () => reqId !== reqIdRef.current;
       setLoading(true);
       setError(null);
+      let cached: WeatherData | null = null;
 
       try {
-        let targetLocation = opts.overrideLocation;
+        const { location: target, issue } = await locate();
+        if (isStale()) return null;
+        setLocation(target);
+        setLocationIssue(issue);
+        cached = getCachedWeather(target);
+        setWeather(cached);
+        if (!target) return issue;
+        saveWeatherLocation(target);
 
-        if (!targetLocation) {
-          const resolved = await resolvePreciseLocation(opts.forceLocation);
-          if (reqId !== reqIdRef.current) return;
-          targetLocation = resolved.location;
-          setLocation(targetLocation);
-          setLocationNotice(resolved.notice);
-          setNeedsLocationSettings(resolved.needsLocationSettings);
-        } else {
-          setLocation(targetLocation);
-          setLocationNotice(null);
-          setNeedsLocationSettings(false);
-        }
-
-        const data = await fetchWeatherForLocation(targetLocation);
-        if (reqId !== reqIdRef.current) return;
+        const data = await fetchWeatherForLocation(target);
+        if (isStale()) return null;
         setWeather(data);
         setIsOfflineCache(false);
-        setError(null);
+        return issue;
       } catch (err) {
-        if (reqId !== reqIdRef.current) return;
+        if (isStale()) return null;
         console.error('Tải dự báo thời tiết thất bại:', err);
-        setError('Không tải được dữ liệu thời tiết mới nhất.');
-        setIsOfflineCache(Boolean(weatherRef.current));
+        setError('Không tải được dự báo thời tiết.');
+        setIsOfflineCache(Boolean(cached));
+        return null;
       } finally {
-        if (reqId === reqIdRef.current) {
-          setLoading(false);
-        }
+        if (!isStale()) setLoading(false);
       }
     },
     []
@@ -102,104 +90,47 @@ export function useWeatherForecast(isOpen: boolean): WeatherForecastState {
   // Chỉ chạy khi Pop-up đang mở: mở lại là cập nhật ngay, và đặt chu kỳ 30 phút khi đang mở
   useEffect(() => {
     if (!isOpen) return;
-
-    void runUpdate({ forceLocation: false });
-
+    void runUpdate(() => resolveWeatherLocation(false));
     const timerId = window.setInterval(() => {
-      void runUpdate({ forceLocation: true });
+      void runUpdate(() => resolveWeatherLocation(true));
     }, WEATHER_REFRESH_INTERVAL_MS);
-
-    return () => {
-      window.clearInterval(timerId);
-    };
+    return () => window.clearInterval(timerId);
   }, [isOpen, runUpdate]);
 
-  /** Dùng chung với nút Làm mới (⟳) trên Header Pop-up */
   const refreshNow = useCallback(async () => {
-    await runUpdate({ forceLocation: locationRef.current.mode !== 'manual' });
+    await runUpdate(() => resolveWeatherLocation(true));
   }, [runUpdate]);
 
-  /** Chuyển về chế độ tự động định vị qua Windows Location Services */
-  const usePreciseLocation = useCallback(async () => {
-    const resetAuto: SavedWeatherLocation = {
-      ...locationRef.current,
-      mode: 'auto',
-      source: 'fallback',
-      resolvedAt: 0,
-    };
-    saveWeatherLocation(resetAuto);
-    setLocation(resetAuto);
-    await runUpdate({ forceLocation: true });
-  }, [runUpdate]);
+  const requestGps = useCallback(() => runUpdate(requestGpsLocation), [runUpdate]);
 
-  /**
-   * Chuyển sang dùng Windows Default Location:
-   * - Nếu đã đặt Default location trên Windows -> cập nhật ngay lập tức.
-   * - Nếu chưa đặt -> direct thẳng tới trang Default location trong Windows Settings.
-   */
-  const useWindowsDefaultLocation = useCallback(async () => {
-    const res = await resolveWindowsDefaultLocation();
-    if (res.hasDefaultLocation && res.location) {
-      await runUpdate({ forceLocation: false, overrideLocation: res.location });
-      return;
-    }
-    awaitingSettingsActionRef.current = 'default_location';
-    setNeedsLocationSettings(true);
-    setLocationNotice(
-      'Bạn chưa đặt Default location trên Windows — hãy chọn "Default location → Set default" trong Windows Settings vừa mở, sau đó quay lại đây.'
-    );
-    await openWindowsLocationSettings();
-  }, [runUpdate]);
+  const openLocationSettings = useCallback(() => {
+    if (locationIssue) awaitingSettingsRef.current = openSettingsForIssue(locationIssue);
+  }, [locationIssue]);
 
-  /** Mở thẳng Cài đặt Vị trí Windows; khi người dùng quay lại app sẽ tự kiểm tra lại ngay */
-  const openLocationSettings = useCallback(async () => {
-    awaitingSettingsActionRef.current =
-      locationRef.current.mode === 'default_location' ? 'default_location' : 'auto';
-    await openWindowsLocationSettings();
-  }, []);
-
+  // Quay lại app từ trang Cài đặt → thử lại GPS ngay
   useEffect(() => {
     if (!isOpen) return;
-    let retryTimer: number | undefined;
-    const onWindowFocus = () => {
-      const pendingAction = awaitingSettingsActionRef.current;
-      if (!pendingAction) return;
-      awaitingSettingsActionRef.current = null;
-      retryTimer = window.setTimeout(() => {
-        if (pendingAction === 'default_location') {
-          void (async () => {
-            const res = await resolveWindowsDefaultLocation();
-            if (res.hasDefaultLocation && res.location) {
-              await runUpdate({ forceLocation: false, overrideLocation: res.location });
-            }
-          })();
-        } else {
-          void usePreciseLocation();
-        }
-      }, 400);
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible' || !awaitingSettingsRef.current) return;
+      awaitingSettingsRef.current = false;
+      void requestGps();
     };
-    window.addEventListener('focus', onWindowFocus);
-    return () => {
-      window.removeEventListener('focus', onWindowFocus);
-      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
-    };
-  }, [isOpen, runUpdate, usePreciseLocation]);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [isOpen, requestGps]);
 
-  /** Chọn thủ công 1 trong 63 tỉnh/thành phố Việt Nam */
-  const selectProvince = useCallback(
-    async (province: VietnamProvince) => {
-      const nextLocation: SavedWeatherLocation = {
+  const selectPlace = useCallback(
+    async (place: VietnamPlace) => {
+      const next: SavedWeatherLocation = {
         mode: 'manual',
         source: 'manual',
-        lat: province.lat,
-        lon: province.lon,
-        label: province.name,
-        provinceId: province.id,
-        accuracyMeters: null,
+        lat: place.lat,
+        lon: place.lon,
+        label: placeLabel(place),
+        provinceId: place.id,
         resolvedAt: Date.now(),
       };
-      saveWeatherLocation(nextLocation);
-      await runUpdate({ forceLocation: false, overrideLocation: nextLocation });
+      await runUpdate(async () => ({ location: next, issue: null }));
     },
     [runUpdate]
   );
@@ -209,13 +140,11 @@ export function useWeatherForecast(isOpen: boolean): WeatherForecastState {
     weather,
     loading,
     error,
-    locationNotice,
-    needsLocationSettings,
+    locationIssue,
     isOfflineCache,
     refreshNow,
-    usePreciseLocation,
-    useWindowsDefaultLocation,
+    requestGps,
     openLocationSettings,
-    selectProvince,
+    selectPlace,
   };
 }

@@ -1,5 +1,5 @@
 // ============================================================================
-// weather_service.ts — Dịch vụ định vị chính xác 3 tầng & tải dự báo thời tiết
+// weather_service.ts — Vị trí dự báo (GPS hoặc tỉnh tự chọn) & tải dự báo thời tiết
 // từ Open-Meteo (miễn phí, không cần API key), hỗ trợ chu kỳ cập nhật 30 phút
 // và cache ngoại tuyến.
 //
@@ -18,7 +18,8 @@ export type {
   WeatherIconKind,
 } from './weather/types';
 export { buildWeatherAdvice, describeWmoCode } from './weather/conditions';
-export { openWindowsLocationSettings } from './weather/location_probes';
-export { resolvePreciseLocation, resolveWindowsDefaultLocation } from './weather/location_resolver';
-export type { ResolveLocationResult } from './weather/location_resolver';
+export { isGpsSupported, openSettingsForIssue } from './weather/location_probes';
+export type { GpsIssue } from './weather/location_probes';
+export { requestGpsLocation, resolveWeatherLocation } from './weather/location_resolver';
+export type { ResolvedWeatherLocation } from './weather/location_resolver';
 export { fetchWeatherForLocation, getCachedWeather } from './weather/forecast';

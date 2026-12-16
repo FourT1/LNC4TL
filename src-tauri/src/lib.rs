@@ -3,6 +3,7 @@
 mod ai_gateway;
 mod curl_runner;
 mod feeds;
+mod http_client;
 mod sync_fs;
 mod theme_fs;
 
@@ -11,7 +12,12 @@ use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Định vị GPS cho thời tiết: plugin chỉ có phần thật trên Android
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(tauri_plugin_geolocation::init());
+
+    builder
         .plugin(tauri_plugin_sql::Builder::default().build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
@@ -25,11 +31,7 @@ pub fn run() {
             feeds::translate_en_to_vi,
             feeds::fetch_gold_prices,
             feeds::fetch_weather,
-            feeds::get_device_location,
-            feeds::get_windows_default_location,
-            feeds::open_windows_location_settings,
             feeds::reverse_geocode_location,
-            feeds::fetch_ip_location,
             ai_gateway::call_ai_gateway,
             ai_gateway::query_ai_gateway,
             ai_gateway::ai_http_request,

@@ -1,126 +1,97 @@
 // ============================================================================
-// data/weather/location_probes.ts — Dò tọa độ thiết bị (Windows Location, Default location, WebView2)
+// data/weather/location_probes.ts — Quyền vị trí & đọc GPS
+//  - Android: plugin chính thức tauri-plugin-geolocation.
+//  - Trình duyệt (chạy thử giao diện): navigator.geolocation.
+//  - Bản máy tính: không hỗ trợ GPS, chỉ chọn tỉnh/thành.
 // ============================================================================
 
-import { invoke } from '@tauri-apps/api/core';
-import { isTauriRuntime as isTauri } from '../../core/shared/runtime';
+import {
+  checkPermissions,
+  getCurrentPosition,
+  requestPermissions,
+  type PermissionStatus,
+} from '@tauri-apps/plugin-geolocation';
+import { isAndroidRuntime, isTauriRuntime } from '../../core/shared/runtime';
 
-/** Mở trang Cài đặt Vị trí Windows (Settings -> Privacy & security -> Location) */
-export async function openWindowsLocationSettings(): Promise<void> {
-  if (!isTauri()) return;
+/** Chờ GPS tối đa 10 giây */
+const GPS_TIMEOUT_MS = 10_000;
+/** Chấp nhận vị trí hệ thống vừa đo trong 1 phút (ra kết quả ngay, đỡ tốn pin) */
+const GPS_MAX_AGE_MS = 60_000;
+
+/**
+ * Lý do không có vị trí GPS:
+ * - `denied`: chưa cho phép, còn hỏi lại được.
+ * - `blocked`: từ chối vĩnh viễn, phải bật trong Cài đặt của app.
+ * - `services-off`: công tắc Vị trí của máy đang tắt.
+ * - `unavailable`: có quyền nhưng quá 10 giây không ra kết quả.
+ */
+export type GpsIssue = 'denied' | 'blocked' | 'services-off' | 'unavailable';
+
+export type GpsResult = { ok: true; lat: number; lon: number } | { ok: false; issue: GpsIssue };
+
+interface LncSettingsBridge {
+  openAppPermissions(): boolean;
+  openLocationServices(): boolean;
+}
+
+const usePlugin = (): boolean => isTauriRuntime() && isAndroidRuntime();
+
+/** Máy này có đọc GPS được không (ẩn nút "Bật vị trí" nếu không) */
+export const isGpsSupported = (): boolean =>
+  usePlugin() || (!isTauriRuntime() && typeof navigator !== 'undefined' && 'geolocation' in navigator);
+
+const fail = (issue: GpsIssue): GpsResult => ({ ok: false, issue });
+
+/** Mức "Gần đúng" (Android 12+) cũng đủ cho dự báo thời tiết */
+const isGranted = (p: PermissionStatus): boolean =>
+  p.location === 'granted' || p.coarseLocation === 'granted';
+
+/** Plugin báo lỗi "Location services are disabled." / "Location disabled." khi Vị trí của máy tắt */
+const issueFromPluginError = (err: unknown): GpsIssue =>
+  /disabled/i.test(err instanceof Error ? err.message : String(err)) ? 'services-off' : 'unavailable';
+
+async function readGpsFromPlugin(ask: boolean): Promise<GpsResult> {
   try {
-    await invoke('open_windows_location_settings');
+    let status = await checkPermissions();
+    if (!isGranted(status) && ask) status = await requestPermissions(['location']);
+    if (!isGranted(status)) return fail(status.location === 'denied' ? 'blocked' : 'denied');
+
+    // Đồng hồ riêng phòng khi plugin không trả lời đúng hạn
+    const pos = await Promise.race([
+      getCurrentPosition({ enableHighAccuracy: true, timeout: GPS_TIMEOUT_MS, maximumAge: GPS_MAX_AGE_MS }),
+      new Promise<never>((_, reject) => {
+        window.setTimeout(() => reject(new Error('timeout')), GPS_TIMEOUT_MS + 500);
+      }),
+    ]);
+    return { ok: true, lat: pos.coords.latitude, lon: pos.coords.longitude };
   } catch (err) {
-    console.error('Không mở được Cài đặt Vị trí Windows:', err);
+    return fail(issueFromPluginError(err));
   }
 }
 
-export interface DeviceLocationProbe {
-  coords: { lat: number; lon: number; accuracy: number | null; positionSource?: string } | null;
-  permissionDenied: boolean;
-  hasDefaultLocation: boolean;
-  reason?: string;
-}
-
-/** Đọc trực tiếp Windows Default Location (`Geolocator::DefaultGeoposition`) */
-export async function tryWindowsDefaultLocation(): Promise<{
-  lat: number;
-  lon: number;
-  accuracy: number | null;
-} | null> {
-  if (!isTauri()) return null;
-  try {
-    const raw = await invoke<string>('get_windows_default_location');
-    const parsed = JSON.parse(raw) as {
-      ok?: boolean;
-      hasDefaultLocation?: boolean;
-      lat?: number;
-      lon?: number;
-      accuracy?: number | null;
-    };
-    if (
-      parsed.ok &&
-      parsed.hasDefaultLocation &&
-      typeof parsed.lat === 'number' &&
-      Number.isFinite(parsed.lat) &&
-      typeof parsed.lon === 'number' &&
-      Number.isFinite(parsed.lon)
-    ) {
-      return {
-        lat: parsed.lat,
-        lon: parsed.lon,
-        accuracy: typeof parsed.accuracy === 'number' ? parsed.accuracy : 200,
-      };
-    }
-  } catch {
-    /* bỏ qua nếu không đọc được */
+async function readGpsFromBrowser(ask: boolean): Promise<GpsResult> {
+  if (!ask) {
+    const state = await navigator.permissions?.query({ name: 'geolocation' }).catch(() => null);
+    if (state?.state !== 'granted') return fail(state?.state === 'denied' ? 'blocked' : 'denied');
   }
-  return null;
-}
-
-/** Tầng 1a: Thử lấy tọa độ chính xác từ Geolocation API của WebView2 / Trình duyệt */
-export function tryBrowserGeolocation(): Promise<{ lat: number; lon: number; accuracy: number | null }> {
-  return new Promise((resolve, reject) => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      reject(new Error('Trình duyệt không hỗ trợ Geolocation'));
-      return;
-    }
+  return new Promise((resolve) => {
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        resolve({
-          lat: Number(pos.coords.latitude.toFixed(6)),
-          lon: Number(pos.coords.longitude.toFixed(6)),
-          accuracy: Number.isFinite(pos.coords.accuracy) ? Math.round(pos.coords.accuracy) : null,
-        });
-      },
-      (err) => reject(new Error(err.message || 'Không lấy được vị trí WebView2')),
-      { enableHighAccuracy: true, timeout: 6000, maximumAge: 5 * 60 * 1000 }
+      (pos) => resolve({ ok: true, lat: pos.coords.latitude, lon: pos.coords.longitude }),
+      (err) => resolve(fail(err.code === err.PERMISSION_DENIED ? 'blocked' : 'unavailable')),
+      { enableHighAccuracy: true, timeout: GPS_TIMEOUT_MS, maximumAge: GPS_MAX_AGE_MS }
     );
   });
 }
 
-/** Tầng 1b: Thử lấy tọa độ từ Windows Location Services (WinRT Geolocator -> GeoCoordinateWatcher) */
-export async function tryWindowsDeviceLocation(): Promise<DeviceLocationProbe> {
-  if (!isTauri()) {
-    return { coords: null, permissionDenied: false, hasDefaultLocation: false, reason: 'not_tauri' };
-  }
-  try {
-    const raw = await invoke<string>('get_device_location');
-    const parsed = JSON.parse(raw) as {
-      ok?: boolean;
-      hasDefaultLocation?: boolean;
-      lat?: number;
-      lon?: number;
-      accuracy?: number | null;
-      positionSource?: string;
-      permissionDenied?: boolean;
-      reason?: string;
-    };
-    if (
-      parsed.ok &&
-      typeof parsed.lat === 'number' &&
-      Number.isFinite(parsed.lat) &&
-      typeof parsed.lon === 'number' &&
-      Number.isFinite(parsed.lon)
-    ) {
-      return {
-        coords: {
-          lat: parsed.lat,
-          lon: parsed.lon,
-          accuracy: typeof parsed.accuracy === 'number' ? parsed.accuracy : null,
-          positionSource: parsed.positionSource,
-        },
-        permissionDenied: false,
-        hasDefaultLocation: Boolean(parsed.hasDefaultLocation),
-      };
-    }
-    return {
-      coords: null,
-      permissionDenied: Boolean(parsed.permissionDenied),
-      hasDefaultLocation: Boolean(parsed.hasDefaultLocation),
-      reason: parsed.reason,
-    };
-  } catch {
-    return { coords: null, permissionDenied: false, hasDefaultLocation: false, reason: 'invoke_error' };
-  }
+/** Đọc GPS. `ask = true` chỉ khi người dùng vừa bấm nút: lúc đó mới được hiện hộp thoại xin quyền. */
+export async function readGps(ask: boolean): Promise<GpsResult> {
+  if (!isGpsSupported()) return fail('unavailable');
+  return usePlugin() ? readGpsFromPlugin(ask) : readGpsFromBrowser(ask);
+}
+
+/** Mở trang Cài đặt Android ứng với lỗi (cầu nối Kotlin `LncSettings`); false nếu không mở được */
+export function openSettingsForIssue(issue: GpsIssue): boolean {
+  const bridge = (window as unknown as { LncSettings?: LncSettingsBridge }).LncSettings;
+  if (!bridge) return false;
+  return issue === 'services-off' ? bridge.openLocationServices() : bridge.openAppPermissions();
 }
