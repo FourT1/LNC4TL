@@ -6,7 +6,8 @@ import { ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
 import type { DailyHoroscope, DayScore, LunarDateInfo, PersonProfile } from '../../core/types';
 import DayMascotCorner, { DAY_MASCOT_CORNER_PAD } from '../theme/DayMascotCorner';
 import type { useHorizontalSwipe } from '../shared/useHorizontalSwipe';
-import { categoryBadgeClass, categoryLabel, getKeySummary } from './daily_helpers';
+import { DAY_CATEGORY_LABEL } from '../../core/day_labels';
+import { categoryBadgeClass, getKeySummary } from './daily_helpers';
 
 interface DayInfoCardProps {
   date: Date;
@@ -46,7 +47,7 @@ const DayInfoCard: React.FC<DayInfoCardProps> = ({
       </span>
       {dayScore && (
         <span className={`${categoryBadgeClass[dayScore.category]} num-tabular`}>
-          {categoryLabel[dayScore.category]} — {dayScore.overall}đ
+          {DAY_CATEGORY_LABEL[dayScore.category]} — {dayScore.overall}đ
         </span>
       )}
     </div>

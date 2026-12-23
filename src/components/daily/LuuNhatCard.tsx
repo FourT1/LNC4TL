@@ -3,7 +3,8 @@
 // ============================================================================
 import React from 'react';
 import type { DailyHoroscope, DayScore, PersonProfile } from '../../core/types';
-import { categoryBadgeClass, categoryLabel, getKeySummary } from './daily_helpers';
+import { DAY_CATEGORY_LABEL } from '../../core/day_labels';
+import { categoryBadgeClass, getKeySummary } from './daily_helpers';
 
 interface LuuNhatCardProps {
   activeProfile: PersonProfile;
@@ -31,7 +32,7 @@ const LuuNhatCard: React.FC<LuuNhatCardProps> = ({
         <span
           className={`text-xs num-tabular shrink-0 ${categoryBadgeClass[dayScore.category]}`}
         >
-          {dayScore.overall}đ — {categoryLabel[dayScore.category]}
+          {dayScore.overall}đ — {DAY_CATEGORY_LABEL[dayScore.category]}
         </span>
       )}
     </div>

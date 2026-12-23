@@ -240,34 +240,23 @@
     @apply palace-cell border-accent/50 bg-paper-sunk/80 shadow-lg shadow-accent/5;
   }
 
-  /* Calendar day cells */
+  /* Ô ngày trên lịch: màu nền CHỈ nói về điểm của ngày. Đại Cát và Cần Tránh nổi lên,
+     Tốt và Bình Thường nhạt để mắt thấy ngay ngày đáng chú ý.
+     Sự kiện là chấm đỏ, ngày lễ là ngày âm màu tím (CalendarGrid.tsx). */
   .cal-excellent {
-    @apply bg-emerald-600/15 border-emerald-600/30 text-emerald-700;
+    @apply bg-emerald-700 border-emerald-700 text-white;
   }
 
   .cal-good {
-    @apply bg-sky-600/15 border-sky-600/30 text-sky-700;
+    @apply bg-paper-card/70 border-line text-ink;
   }
 
   .cal-neutral {
-    @apply bg-line/15 border-line-strong/30 text-ink-soft;
+    @apply bg-transparent border-line/70 text-ink-soft;
   }
 
   .cal-caution {
-    @apply bg-red-600/15 border-red-600/30 text-red-700;
-  }
-
-  /* Màu Hồng Golden cho ngày có Sự kiện đặc biệt */
-  .cal-event-rose-gold {
-    @apply bg-gradient-to-br from-rose-100/80 via-accent/10 to-rose-100/70
-           border-rose-600/80 text-rose-700 ring-1 ring-accent/50;
-    box-shadow: 0 0 0 1px rgba(190, 18, 60, 0.12);
-  }
-
-  /* Màu Tím Hoa Sen cho Ngày lễ Việt Nam */
-  .cal-holiday-lotus {
-    @apply bg-purple-100/65 border-purple-600/60 text-purple-700;
-    box-shadow: 0 0 0 1px rgba(126, 34, 206, 0.1);
+    @apply bg-red-200/80 border-red-600/60 text-red-800;
   }
 
   /* Glow effects dịu và tinh tế cho Dark Mode PC */

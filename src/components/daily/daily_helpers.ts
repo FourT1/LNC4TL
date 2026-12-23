@@ -9,13 +9,6 @@ export const formatDateVN = (d: Date): string => {
   return `${days[d.getDay()]}, ${formatDMY(d)}`;
 };
 
-export const categoryLabel: Record<string, string> = {
-  excellent: 'Đại Cát',
-  good: 'Tốt',
-  neutral: 'Bình Thường',
-  caution: 'Cần Tránh',
-};
-
 export const categoryBadgeClass: Record<string, string> = {
   excellent: 'badge-emerald',
   good: 'badge-sky',

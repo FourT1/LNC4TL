@@ -12,20 +12,6 @@ export const categoryCalClass: Record<DayCategory, string> = {
   caution: 'cal-caution',
 };
 
-export const categoryLabel: Record<DayCategory, string> = {
-  excellent: 'Đại Cát',
-  good: 'Tốt',
-  neutral: 'Bình Thường',
-  caution: 'Cần Tránh',
-};
-
-export const categoryColor: Record<DayCategory, string> = {
-  excellent: 'bg-emerald-700',
-  good: 'bg-sky-700',
-  neutral: 'bg-line-strong',
-  caution: 'bg-red-700',
-};
-
 export const monthNames = [
   'Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4',
   'Tháng 5', 'Tháng 6', 'Tháng 7', 'Tháng 8',

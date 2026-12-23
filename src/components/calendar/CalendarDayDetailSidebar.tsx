@@ -10,7 +10,6 @@ import type { UpcomingHoliday } from '../../core/calendar_engine';
 import type { UpcomingSpecialEvent } from '../../data/db';
 import { formatDMY, formatDaysLeft, formatLunarShort } from '../../core/date_utils';
 import DayMascotCardLayer from '../theme/DayMascotCardLayer';
-import DayMascotCorner, { DAY_MASCOT_CORNER_PAD } from '../theme/DayMascotCorner';
 
 const categoryColor: Record<DayCategory, string> = {
   excellent: 'bg-emerald-700',
@@ -68,26 +67,25 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
   const showHolidaysCard = !!selectedDayHoliday || upcomingHolidays.length > 0;
 
   return (
-    <div className="space-y-3 md:space-y-4 min-w-0">
+    <div className="max-md:hidden space-y-3 md:space-y-4 min-w-0">
       {/* 1. Card Chi tiết ngày — linh vật ngày (Địa Chi × giới tính) phủ nền 45% */}
       <div className="card max-md:rounded-[16px] max-md:p-3.5 relative overflow-hidden isolate">
         <DayMascotCardLayer info={selectedDayDetail} date={selectedDay} gender={mascotGender} />
-        <DayMascotCorner info={selectedDayDetail} date={selectedDay} gender={mascotGender} />
         <div className="relative z-10">
-          <h3 className={`text-[16px] md:text-base font-bold text-ink mb-2 md:mb-3 num-tabular ${DAY_MASCOT_CORNER_PAD}`}>
+          <h3 className="text-base font-bold text-ink mb-2 md:mb-3 num-tabular">
             📅 Chi tiết ngày ({formatDMY(selectedDay)})
           </h3>
 
           {selectedDayDetail ? (
             <div className="space-y-2.5 md:space-y-3">
               {selectedDayHoliday && (
-                <div className="max-md:mr-[88px] px-3 py-2 rounded-lg bg-purple-100/60 border border-purple-600/50 text-purple-700 text-sm font-medium flex items-center gap-2">
+                <div className="px-3 py-2 rounded-lg bg-purple-100/60 border border-purple-600/50 text-purple-700 text-sm font-medium flex items-center gap-2">
                   <span className="text-base leading-none">🪷</span>
                   <span>{selectedDayHoliday}</span>
                 </div>
               )}
 
-              <div className={DAY_MASCOT_CORNER_PAD}>
+              <div>
                 <p className="text-[14px] md:text-sm text-accent-fg">
                   {/* Mobile: "AL: 5/11" (tháng nhuận "5/4n"); desktop giữ chữ đầy đủ */}
                   <span className="md:hidden num-tabular">

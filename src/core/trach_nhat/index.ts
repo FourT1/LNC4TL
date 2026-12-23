@@ -48,3 +48,4 @@ export { isWeekend, startOfDay, toDateKey } from './date_helpers';
 export { buildTuoiInfoFromSolarDate, getDayChi, getQuanHeTuoi } from './tuoi';
 export { evaluateDay } from './scoring';
 export { bestDayPerCategory, findGoodDays } from './search';
+export { pickMajorItems } from './major_items';
