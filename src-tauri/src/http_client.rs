@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 /// GET qua HTTPS ngay trong app (thư viện `ureq` + rustls), chạy được trên Android lẫn máy tính.
-/// Khác `curl_runner`: không gọi chương trình ngoài `curl.exe` (chỉ có trên Windows).
+/// Không gọi chương trình ngoài như `curl.exe` (chỉ có trên Windows).
 ///
 /// Hàm chặn luồng gọi → chỉ dùng trong `spawn_blocking`.
 /// Lỗi trả về là `empty_err` kèm nguyên nhân; mã HTTP ngoài 2xx cũng tính là lỗi.

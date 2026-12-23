@@ -1,7 +1,6 @@
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 
-mod ai_gateway;
-mod curl_runner;
+mod external_url;
 mod feeds;
 mod http_client;
 mod theme_fs;
@@ -23,12 +22,9 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .manage(theme_fs::ThemeAllowlist::default())
         .invoke_handler(tauri::generate_handler![
-            curl_runner::open_external_url,
+            external_url::open_external_url,
             feeds::fetch_weather,
             feeds::reverse_geocode_location,
-            ai_gateway::call_ai_gateway,
-            ai_gateway::query_ai_gateway,
-            ai_gateway::ai_http_request,
             theme_fs::theme_pick_folder,
             theme_fs::theme_pick_image,
             theme_fs::theme_read_external_data_url,
@@ -40,10 +36,6 @@ pub fn run() {
         ])
         .setup(|app| {
             let _ = &app;
-            // Khởi động sẵn Local AI Gateway ở nền nếu đang trên máy tính
-            #[cfg(desktop)]
-            ai_gateway::try_spawn_local_gateway();
-
             // Mặc định mở cửa sổ toàn màn hình (maximized) khi khởi động ứng dụng Desktop
             #[cfg(desktop)]
             if let Some(window) = app.get_webview_window("main") {

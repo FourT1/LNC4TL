@@ -18,7 +18,6 @@ export {
   getProviderProfile,
   getAiGatewayConfig,
   saveAiGatewayConfig,
-  setupGatewayAccountAuth,
   type GatewayPresetInfo,
 } from './ai/gateway_config';
 

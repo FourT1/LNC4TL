@@ -4,9 +4,6 @@
 // Presets nằm ở `gateway/presets.ts`, prompt hệ thống ở `gateway/system_prompt.ts` (re-export bên dưới).
 // ============================================================================
 
-import { invoke } from '@tauri-apps/api/core';
-import { isTauriRuntime } from '../shared/runtime';
-import { fetchWithTimeout, isHttpError } from '../shared/http';
 import type { AiGatewayConfig, GatewayProviderPreset, GatewayProviderProfile } from '../types';
 import {
   DEFAULT_AI_MODEL,
@@ -30,8 +27,6 @@ export type { GatewayPresetInfo } from './gateway/presets';
 export { MASTER_QUICK_PROMPTS, MASTER_TUVI_SYSTEM_PROMPT } from './gateway/system_prompt';
 
 const AI_GATEWAY_CFG_KEY = 'lnc4tl:ai_gateway_config_v2';
-
-export const isAiTauriRuntime = (): boolean => isTauriRuntime();
 
 /** Tự động nhận diện loại Preset dựa trên URL */
 export function detectPresetFromUrl(url: string): GatewayProviderPreset {
@@ -158,58 +153,6 @@ export function getAiGatewayConfig(): AiGatewayConfig {
       },
     },
   };
-}
-
-/** `fetchWithTimeout` bọc lỗi mạng thành `HttpError('network')`; lấy lại lỗi gốc của `fetch` */
-function unwrapNetworkError(err: unknown): unknown {
-  const cause = (err as { cause?: unknown }).cause;
-  return isHttpError(err) && err.kind === 'network' && cause !== undefined ? cause : err;
-}
-
-/** Lưu Key / Token tài khoản Google vào LNC Local Gateway cũ (giữ tương thích kiểu export) */
-export async function setupGatewayAccountAuth(
-  params: {
-    apiKey: string;
-    authMode?: 'google_account_key' | 'custom_openai_proxy';
-    upstreamBaseUrl?: string;
-    projectId?: string;
-    location?: string;
-  },
-  cfg: AiGatewayConfig = getAiGatewayConfig()
-): Promise<{ ok: boolean; message?: string; maskedKey?: string; error?: string }> {
-  try {
-    const bodyJson = JSON.stringify(params);
-    let raw = '';
-    if (isAiTauriRuntime()) {
-      raw = await invoke<string>('query_ai_gateway', {
-        gatewayBaseUrl: cfg.gatewayUrl,
-        virtualKey: cfg.virtualKey,
-        method: 'POST',
-        subPath: '/auth/setup',
-        bodyJson,
-      });
-    } else {
-      const base = cfg.gatewayUrl
-        .replace(/\/v1\/chat\/completions\/?$/, '')
-        .replace(/\/v1\/?$/, '');
-      // Giữ hành vi fetch cũ: không timeout (timeoutMs: 0); lỗi mạng trả lại lỗi gốc để thông báo y hệt
-      const res = await fetchWithTimeout(`${base}/auth/setup`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: bodyJson,
-        timeoutMs: 0,
-      }).catch((err: unknown) => {
-        throw unwrapNetworkError(err);
-      });
-      raw = await res.text();
-    }
-    return JSON.parse(raw);
-  } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err.message : String(err),
-    };
-  }
 }
 
 /** Lưu bản nháp cấu hình giao diện cục bộ của Admin (KHÔNG lưu raw API Key vào localStorage!) */
