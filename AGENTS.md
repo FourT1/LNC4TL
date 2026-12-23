@@ -8,6 +8,10 @@
 
 ## 2. RÀNG BUỘC BẮT BUỘC
 
+### 2.0. Phạm vi sản phẩm
+- Lưu Nhật Các là ứng dụng **một chủ sở hữu (Bản Mệnh)**: lịch âm dương, Trạch Nhật, Tử Vi và Đại Sư AI.
+- **Không thêm lại** quản lý thu chi, giá vàng, Duyên Phận / so sánh cặp đôi, tài khoản gia đình nhiều thành viên, đồng bộ Google Drive hay tin tức. Phần tài chính thuộc repo riêng Kim Mạch (xem `docs/adr/0001`, `docs/adr/0002`).
+
 ### 2.1. Luôn lập Plan trước khi thực hiện
 - Trước khi **sửa lỗi (bug fix) hay cập nhật/thêm tính năng mới** (trừ những câu lệnh tra cứu nhỏ hoặc sửa typo cực nhỏ), **BẮT BUỘC phải lập kế hoạch (Plan)** chi tiết rõ ràng (mục tiêu, kiến trúc, file cần sửa, luồng xử lý) dưới dạng artifact để người dùng review và ghi chú (note) trước khi bắt đầu sửa code.
 - Sau khi người dùng duyệt plan mới bắt tay vào triển khai.
