@@ -53,11 +53,11 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
   const hasReminders = specialEvents.length > 0 || holidays.length > 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 backdrop-blur-sm p-3 max-md:p-0">
-      {/* Khung Pop-up Chào Ngày Mới (Desktop Modal / Mobile Full-Screen Sheet 100dvh) */}
-      <div className="w-[90vw] max-w-6xl max-h-[86vh] max-md:w-full max-md:max-w-none max-md:h-[100dvh] max-md:max-h-[100dvh] max-md:rounded-none max-md:border-0 bg-paper-rail border border-accent/40 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 backdrop-blur-sm p-3">
+      {/* Khung Pop-up Chào Ngày Mới (chỉ Windows; điện thoại có màn Hôm Nay) */}
+      <div className="w-[90vw] max-w-6xl max-h-[86vh] bg-paper-rail border border-accent/40 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
         {/* Header có linh vật ngày hôm nay lấp ló tinh tế bên phải (M-CH3) */}
-        <div className="relative overflow-hidden px-4 md:px-6 py-3.5 max-md:pt-[max(0.875rem,env(safe-area-inset-top))] bg-paper-raised border-b border-line/50 shrink-0">
+        <div className="relative overflow-hidden px-4 md:px-6 py-3.5 bg-paper-raised border-b border-line/50 shrink-0">
           {mascot.src1x1 && (
             <div
               className="absolute right-0 inset-y-0 w-36 sm:w-44 pointer-events-none select-none z-0"
@@ -115,7 +115,7 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
         <div className="flex-1 min-h-0 overflow-y-auto p-3.5 md:p-5 space-y-4 md:space-y-5 bg-paper">
           {/* PHẦN TRÊN: Nhắc nhở Sự kiện đặc biệt & Ngày lễ */}
           {hasReminders && (
-            <div className="rounded-xl max-md:rounded-[18px] p-4 bg-paper-card border border-accent/30 space-y-3">
+            <div className="rounded-xl p-4 bg-paper-card border border-accent/30 space-y-3">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-accent-fg" strokeWidth={1.5} aria-hidden="true" />
                 <h3 className="text-xs font-bold uppercase tracking-wider text-accent-fg">
@@ -200,7 +200,7 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
           <WeatherForecastCard state={weatherState} />
         </div>
 
-        {/* Footer dính đáy trên Mobile kèm safe-area-inset-bottom */}
+        {/* Chân pop-up */}
         <div className="px-4 md:px-6 pt-3 pb-safe-min md:py-3.5 bg-paper-raised border-t border-line flex justify-center shrink-0">
           <button
             type="button"

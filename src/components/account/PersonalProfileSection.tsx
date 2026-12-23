@@ -235,7 +235,7 @@ const PersonalProfileSection: React.FC<PersonalProfileSectionProps> = ({
         />
 
         <p className="md:hidden text-[11px] max-md:text-[12px] text-ink-soft leading-relaxed">
-          Chưa rõ giờ sinh vẫn dùng được Tìm Ngày Đẹp; có giờ sinh mới mở đủ Tinh Bàn &amp; Nhật Vận.
+          Chưa rõ giờ sinh vẫn dùng được Tìm Ngày Đẹp; có giờ sinh mới có Tinh Bàn và điểm ngày theo lá số.
         </p>
         <p className="hidden md:block text-[11px] max-md:text-[12px] text-ink-soft leading-relaxed">
           Nếu chưa nhớ chính xác giờ sinh, bạn có thể để <strong>Chưa rõ giờ sinh</strong> để dùng Tìm Ngày Đẹp (Trạch Nhật); khi bổ sung giờ sinh Âm lịch sẽ mở khoá trọn vẹn Tinh Bàn 12 Cung và Nhật Vận.

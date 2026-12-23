@@ -194,7 +194,18 @@ export interface DayScore {
   /** CSS class tương ứng */
   colorClass: string;
   summary: string;
+  /** Riêng câu khuyên trong `summary`, không kèm nhãn và điểm */
+  advice: string;
   details: string[];
+  /** Mức kéo điểm lên (+) hay xuống (−) của từng yếu tố, so với mức trung tính 50 */
+  factors: DayScoreFactor[];
+}
+
+export interface DayScoreFactor {
+  /** Tên hiển thị: "Trực Nguy", "Ngày Hắc Đạo"… */
+  label: string;
+  /** Trọng số × (điểm yếu tố − 50) */
+  impact: number;
 }
 
 // ---------------------------------------------------------------------------

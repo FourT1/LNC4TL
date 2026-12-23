@@ -20,11 +20,13 @@ import {
   X,
 } from 'lucide-react';
 import type { AuthSession, PersonProfile } from '../../core/types';
+import { isTauriRuntime } from '../../core/shared/runtime';
 import SupabaseConfigPanel from '../shared/SupabaseConfigPanel';
 import PersonalProfileSection from './PersonalProfileSection';
 import AiGatewaySettingsSection from './AiGatewaySettingsSection';
 import AccountPasswordSection from './AccountPasswordSection';
 import AppearanceSettingsSection from './AppearanceSettingsSection';
+import DataBackupSection from './DataBackupSection';
 
 export interface AccountSettingsContentProps {
   mode: 'modal' | 'page';
@@ -263,6 +265,7 @@ export const AccountSettingsContent: React.FC<AccountSettingsContentProps> = ({
         {/* Thân thẻ bán đặc; mọi nút và ô nhập bên trong cao tối thiểu 44px */}
         <div className="bg-paper-card/[0.88] backdrop-blur-md rounded-[16px] p-3 border border-line/80 space-y-3 min-w-0 [&_button]:min-h-[44px] [&_select]:min-h-[44px] [&_input:not([type=checkbox])]:min-h-[44px] [&_label:has(input[type=checkbox])]:min-h-[44px]">
           {renderActiveSection()}
+          {isAdmin && effectiveSection === 'profile' && isTauriRuntime() && <DataBackupSection />}
         </div>
 
         {/* 2 nút thao tác tài khoản full-touch cuối trang */}

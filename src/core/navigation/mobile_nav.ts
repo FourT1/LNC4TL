@@ -1,11 +1,11 @@
 // ============================================================================
 // navigation/mobile_nav.ts — Ánh xạ điều hướng Desktop (2 tab + subView) <->
-// Mobile Bottom Nav (4 tab: Lịch, Nhật Vận, Tinh Bàn, Hồ Sơ).
+// Mobile Bottom Nav (4 tab: Hôm Nay, Lịch, Tinh Bàn, Hồ Sơ).
 // Thuần TypeScript: không import React, không chạm DOM hay Tauri.
 // ============================================================================
 import type { CalendarSubView, ProfileRequirementLevel, TabId } from '../types';
 
-/** 4 mục điều hướng trên thanh đáy Mobile (< 768px). */
+/** 4 mục điều hướng trên thanh đáy Mobile (< 768px); 'daily' là tab Hôm Nay. */
 export type MobileTabId = 'calendar' | 'daily' | 'chart' | 'account';
 
 /** Trạng thái điều hướng trung tâm tại App.tsx. */
@@ -23,7 +23,7 @@ export interface MobileTabRequirement {
 
 /**
  * Xác định mục đang chọn trên Bottom Nav Mobile từ state trung tâm:
- * ưu tiên trang Hồ sơ inline -> Tinh Bàn -> Chi tiết Nhật Vận -> Lịch Tháng.
+ * ưu tiên trang Hồ sơ inline -> Tinh Bàn -> Hôm Nay -> Lịch Tháng.
  */
 export function resolveMobileTab(state: AppNavState): MobileTabId {
   if (state.mobileAccountOpen) return 'account';
@@ -34,12 +34,10 @@ export function resolveMobileTab(state: AppNavState): MobileTabId {
 
 /**
  * Kiểm tra mức yêu cầu hồ sơ khi người dùng bấm chọn tab Mobile.
- * Nhật Vận và Tinh Bàn đòi hỏi đủ ngày/giờ sinh ('full_chart'); Lịch và Hồ sơ mở tự do.
+ * Chỉ Tinh Bàn đòi hỏi đủ ngày/giờ sinh ('full_chart'). Hôm Nay mở tự do: thiếu giờ sinh thì
+ * hiện điểm chung của ngày.
  */
 export function getMobileTabRequirement(tab: MobileTabId): MobileTabRequirement | null {
-  if (tab === 'daily') {
-    return { featureName: 'Chi tiết Nhật Vận', level: 'full_chart' };
-  }
   if (tab === 'chart') {
     return { featureName: 'Tinh Bàn 12 Cung', level: 'full_chart' };
   }
@@ -80,12 +78,12 @@ export function applyMobileTabState(prev: AppNavState, target: MobileTabId): App
 export function getMobileHeaderTitle(tab: MobileTabId): string {
   switch (tab) {
     case 'calendar':
-      return 'Lịch Tử Vi AI';
+      return 'Lịch';
     case 'daily':
-      return 'Chi Tiết Nhật Vận';
+      return 'Hôm Nay';
     case 'chart':
       return 'Tinh Bàn';
     case 'account':
-      return 'Hồ Sơ & Tài Khoản';
+      return 'Hồ Sơ';
   }
 }

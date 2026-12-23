@@ -1,19 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import {
   ChevronDown,
-  Cloud,
-  CloudDrizzle,
-  CloudFog,
-  CloudLightning,
-  CloudMoon,
-  CloudRain,
-  CloudSun,
   Droplets,
   LocateFixed,
   MapPin,
-  Moon,
   RefreshCw,
-  Snowflake,
   Sun,
   Umbrella,
   WifiOff,
@@ -26,37 +17,11 @@ import {
   type WeatherData,
 } from '../../data/weather_service';
 import type { WeatherForecastState } from './useWeatherForecast';
+import { renderWeatherIcon } from './weather_icon';
 import WeatherLocationSheet, { GPS_ISSUE_TEXT } from './WeatherLocationSheet';
 
 interface WeatherForecastCardProps {
   state: WeatherForecastState;
-}
-
-function renderWeatherIcon(code: number, isDay: boolean, className = 'w-6 h-6') {
-  const { icon } = describeWmoCode(code, isDay);
-  switch (icon) {
-    case 'sun':
-      return <Sun className={`${className} text-accent-fg`} strokeWidth={1.5} />;
-    case 'moon':
-      return <Moon className={`${className} text-indigo-700`} strokeWidth={1.5} />;
-    case 'partly-cloudy-day':
-      return <CloudSun className={`${className} text-accent-fg`} strokeWidth={1.5} />;
-    case 'partly-cloudy-night':
-      return <CloudMoon className={`${className} text-sky-700`} strokeWidth={1.5} />;
-    case 'fog':
-      return <CloudFog className={`${className} text-ink-soft`} strokeWidth={1.5} />;
-    case 'drizzle':
-      return <CloudDrizzle className={`${className} text-sky-700`} strokeWidth={1.5} />;
-    case 'rain':
-      return <CloudRain className={`${className} text-sky-700`} strokeWidth={1.5} />;
-    case 'storm':
-      return <CloudLightning className={`${className} text-rose-700`} strokeWidth={1.5} />;
-    case 'snow':
-      return <Snowflake className={`${className} text-cyan-700`} strokeWidth={1.5} />;
-    case 'cloud':
-    default:
-      return <Cloud className={`${className} text-ink-soft`} strokeWidth={1.5} />;
-  }
 }
 
 function getAdviceStyle(level: WeatherAdvice['level']): string {
@@ -182,7 +147,7 @@ const ForecastBody: React.FC<{ weather: WeatherData }> = ({ weather }) => {
   );
 };
 
-/** Thẻ thời tiết trong Chào Ngày Mới: nơi dự báo, dự báo hôm nay và 3 ngày tới. */
+/** Thẻ thời tiết trong Chào Ngày Mới (Windows) và bảng dự báo của Hôm Nay (điện thoại): nơi dự báo, dự báo hôm nay và 3 ngày tới. */
 const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({ state }) => {
   const { location, weather, loading, error, locationIssue, isOfflineCache } = state;
   const [sheetOpen, setSheetOpen] = useState(false);

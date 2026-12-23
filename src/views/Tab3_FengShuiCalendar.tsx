@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { CalendarDays, CalendarPlus, CalendarSearch } from 'lucide-react';
-import { hasFullNatalProfile, meetsProfileRequirement } from '../core/auth';
+import { hasFullNatalProfile } from '../core/auth';
 import type {
   CalendarEvent,
   DayScore,
@@ -22,7 +22,6 @@ import {
   getUpcomingSpecialEvents,
   type UpcomingSpecialEvent,
 } from '../data/db';
-import { getActiveProfile } from '../data/profile_store';
 import JournalModal from '../components/JournalModal';
 import TrachNhatPanel from '../components/TrachNhatPanel';
 import { useMonthlyCalendarScores } from '../components/calendar/useMonthlyCalendarScores';
@@ -216,22 +215,14 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
     onDateSelect(cell.date);
   };
 
-  /** Kiểm tra hồ sơ đầy đủ (ngày & giờ sinh) trước khi mở Chi tiết Nhật Vận */
+  /** Mở chi tiết một ngày; CalendarHubView kiểm tra hồ sơ nếu cần */
   const handleRequestDailyDetail = useCallback(
     (date: Date) => {
       setSelectedDay(date);
       onDateSelect(date);
-      if (!onOpenDailyDetail) return;
-      const latestProfile = getActiveProfile() ?? profile;
-      if (meetsProfileRequirement(latestProfile, 'full_chart')) {
-        onOpenDailyDetail(date);
-        return;
-      }
-      onRequireProfile('Chi tiết Nhật Vận', 'full_chart', () => {
-        onOpenDailyDetail(date);
-      });
+      onOpenDailyDetail?.(date);
     },
-    [onDateSelect, onOpenDailyDetail, onRequireProfile, profile]
+    [onDateSelect, onOpenDailyDetail]
   );
 
   const jumpToDateStr = (dateStr: string) => {

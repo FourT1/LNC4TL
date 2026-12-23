@@ -35,7 +35,7 @@ const QuickJournalCard: React.FC<QuickJournalCardProps> = ({ journals, onAdd }) 
         ))}
       </div>
     ) : (
-      <p className="text-xs md:text-sm text-ink-mute">Chưa có ghi chú nào cho ngày này.</p>
+      <p className="text-sm text-ink-mute">Chưa có ghi chú nào cho ngày này.</p>
     )}
   </div>
 );

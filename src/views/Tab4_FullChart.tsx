@@ -26,7 +26,7 @@ import {
 } from '../components/chart/chart_helpers';
 import MasterTuViChatModal from '../components/MasterTuViChatModal';
 import { useMasterChatLauncher } from '../components/chat/useMasterChatLauncher';
-import { useIsMobileViewport } from '../components/theme/useThemeAssets';
+import { useIsMobileViewport } from '../components/shared/useIsMobileViewport';
 import { emitPalacePulse } from '../components/theme/palacePulse';
 
 export interface Tab4Props {

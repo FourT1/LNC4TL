@@ -1,5 +1,5 @@
 // ============================================================================
-// daily/EventRow.tsx — Một dòng sự kiện gọn (mobile): thời điểm, tên, sửa / xoá
+// daily/EventRow.tsx — Một dòng sự kiện gọn (mobile): tên, sửa / xoá
 // ============================================================================
 import React from 'react';
 import { Pencil, Repeat, Trash2 } from 'lucide-react';
@@ -7,15 +7,12 @@ import type { CalendarEvent } from '../../core/types';
 
 interface EventRowProps {
   event: CalendarEvent;
-  /** "Hôm nay", "Ngày mai", "Còn 3 ngày"… (bỏ trống khi danh sách chỉ của một ngày) */
-  when?: string;
   onEdit: (event: CalendarEvent) => void;
   onDelete: (event: CalendarEvent) => void;
 }
 
-const EventRow: React.FC<EventRowProps> = ({ event, when, onEdit, onDelete }) => (
+const EventRow: React.FC<EventRowProps> = ({ event, onEdit, onDelete }) => (
   <li className="flex items-center gap-2 min-h-[44px] border-t border-line/70 text-sm">
-    {when && <span className="w-[76px] shrink-0 text-ink-soft num-tabular">{when}</span>}
     <span className="min-w-0 flex-1 py-2">
       <span className="font-medium text-ink break-words">{event.title}</span>
       {event.isRecurring && (

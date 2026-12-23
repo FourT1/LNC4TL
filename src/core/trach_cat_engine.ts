@@ -7,8 +7,10 @@ import type {
   PersonProfile,
   DayScore,
   DayCategory,
+  DayScoreFactor,
   LunarDateInfo,
 } from './types';
+import { DAY_CATEGORY_LABEL } from './day_labels';
 import { hasFullNatalProfile } from './auth';
 import { getLunarDateInfo } from './calendar_engine';
 import { toIsoDate } from './shared/date_format';
@@ -34,37 +36,46 @@ const HUANG_DAO_BONUS = trachCat.huangDaoBonus; // +15
 const HAC_DAO_PENALTY = trachCat.hacDaoPenalty; // -10
 const THRESHOLDS = trachCat.categoryThresholds;
 
+/** Trọng số 4 yếu tố của điểm ngày (tổng = 1) */
+const WEIGHT = { zhi: 0.30, xiu: 0.20, huangDao: 0.15, liuNhat: 0.35 };
+/** Điểm trung tính của mỗi yếu tố: cao hơn là kéo lên, thấp hơn là kéo xuống */
+const NEUTRAL_SCORE = 50;
+
 /** Các cung trọng yếu dùng để chấm điểm sao Lưu Nhật cá nhân */
 const KEY_PALACES = ['Mệnh', 'Tài', 'Quan', 'Thiên Di'];
 
 /** Phân loại ngày dựa trên điểm số tổng hợp (0..100) */
-function classifyDay(score: number): { category: DayCategory; colorClass: string; label: string } {
-  if (score >= THRESHOLDS.excellent) {
-    return { category: 'excellent', colorClass: 'cal-excellent', label: 'Ngày Đại Cát' };
-  }
-  if (score >= THRESHOLDS.good) {
-    return { category: 'good', colorClass: 'cal-good', label: 'Ngày Tốt' };
-  }
-  if (score >= THRESHOLDS.neutral) {
-    return { category: 'neutral', colorClass: 'cal-neutral', label: 'Ngày Bình' };
-  }
-  return { category: 'caution', colorClass: 'cal-caution', label: 'Ngày Cần Tránh' };
+function classifyDay(score: number): { category: DayCategory; colorClass: string } {
+  if (score >= THRESHOLDS.excellent) return { category: 'excellent', colorClass: 'cal-excellent' };
+  if (score >= THRESHOLDS.good) return { category: 'good', colorClass: 'cal-good' };
+  if (score >= THRESHOLDS.neutral) return { category: 'neutral', colorClass: 'cal-neutral' };
+  return { category: 'caution', colorClass: 'cal-caution' };
 }
 
-/** Tạo câu nhận xét ngắn gọn bằng tiếng Việt theo nhóm điểm */
-function buildDaySummary(category: DayCategory, label: string, overall: number, personalized: boolean): string {
+/** Câu khuyên ngắn theo nhóm điểm */
+const DAY_ADVICE: Record<DayCategory, string> = {
+  excellent: 'Thuận lợi khởi sự, gặp gỡ và quyết định việc quan trọng.',
+  good: 'Ngày hanh thông, phù hợp triển khai công việc trọng tâm.',
+  neutral: 'Nhịp khí bình ổn, phù hợp duy trì công việc thường nhật.',
+  caution: 'Nên cẩn trọng, hạn chế khởi sự lớn hoặc quyết định vội.',
+};
+
+/** Câu nhận xét đầy đủ: nhãn, điểm và câu khuyên */
+function buildDaySummary(category: DayCategory, overall: number, personalized: boolean): string {
   const modeTag = personalized ? '' : ' (thiên khí chung)';
-  switch (category) {
-    case 'excellent':
-      return `${label} (${overall} điểm)${modeTag} — Thuận lợi khởi sự, gặp gỡ và quyết định việc quan trọng.`;
-    case 'good':
-      return `${label} (${overall} điểm)${modeTag} — Ngày hanh thông, phù hợp triển khai công việc trọng tâm.`;
-    case 'neutral':
-      return `${label} (${overall} điểm)${modeTag} — Nhịp khí bình ổn, phù hợp duy trì công việc thường nhật.`;
-    case 'caution':
-    default:
-      return `${label} (${overall} điểm)${modeTag} — Nên cẩn trọng, hạn chế khởi sự lớn hoặc quyết định vội.`;
-  }
+  return `Ngày ${DAY_CATEGORY_LABEL[category]} (${overall} điểm)${modeTag} — ${DAY_ADVICE[category]}`;
+}
+
+/**
+ * Yếu tố giải thích rõ nhất cho nhãn của ngày: ngày Tốt trở lên lấy điều kéo điểm lên nhiều
+ * nhất, ngày còn lại lấy điều kéo xuống nhiều nhất. Không có thì lấy chiều kia; null khi mọi
+ * yếu tố đều trung tính.
+ */
+export function strongestFactor(score: DayScore): DayScoreFactor | null {
+  const byImpact = score.factors.filter((f) => f.impact !== 0).sort((a, b) => b.impact - a.impact);
+  if (byImpact.length === 0) return null;
+  const isGoodDay = score.category === 'excellent' || score.category === 'good';
+  return isGoodDay ? byImpact[0] : byImpact[byImpact.length - 1];
 }
 
 /**
@@ -101,18 +112,29 @@ function scorePersonWithLunarInfo(
     details.push('Ngày Hắc Đạo (-10)');
   }
 
+  const factors: DayScoreFactor[] = [
+    { label: `Trực ${lunarInfo.zhi || '?'}`, impact: WEIGHT.zhi * (zhiScore - NEUTRAL_SCORE) },
+    { label: `Sao ${lunarInfo.xiu || '?'}`, impact: WEIGHT.xiu * (xiuScore - NEUTRAL_SCORE) },
+    {
+      label: lunarInfo.isHuangDao ? 'Ngày Hoàng Đạo' : 'Ngày Hắc Đạo',
+      impact: WEIGHT.huangDao * (huangDaoScore - NEUTRAL_SCORE),
+    },
+  ];
+
   // Trường hợp chưa đủ hồ sơ lá số (thiếu ngày sinh hoặc giờ sinh = -1): chấm điểm lịch chung chuẩn hoá
   if (!profile || !hasFullNatalProfile(profile)) {
     details.push('Lưu Nhật: nhập ngày & giờ sinh để cá nhân hoá');
-    const rawGeneral = (zhiScore * 0.30 + xiuScore * 0.20 + huangDaoScore * 0.15) / 0.65;
+    const rawGeneral = (zhiScore * WEIGHT.zhi + xiuScore * WEIGHT.xiu + huangDaoScore * WEIGHT.huangDao) / 0.65;
     const overall = Math.max(0, Math.min(100, Math.round(rawGeneral)));
-    const { category, colorClass, label } = classifyDay(overall);
+    const { category, colorClass } = classifyDay(overall);
     return {
       overall,
       category,
       colorClass,
-      summary: buildDaySummary(category, label, overall, false),
+      summary: buildDaySummary(category, overall, false),
+      advice: DAY_ADVICE[category],
       details,
+      factors,
     };
   }
 
@@ -167,6 +189,11 @@ function scorePersonWithLunarInfo(
       liuNhatScore = Math.round((catCount / total) * 100);
     }
 
+    factors.push({
+      label: `Lưu Nhật (${catCount} sao cát, ${hungCount} sao hung)`,
+      impact: WEIGHT.liuNhat * (liuNhatScore - NEUTRAL_SCORE),
+    });
+
     if (catCount > hungCount) {
       details.push(`Lưu Nhật: ${catCount} sao cát, ${hungCount} sao hung — tốt`);
     } else if (hungCount > catCount) {
@@ -181,19 +208,21 @@ function scorePersonWithLunarInfo(
 
   // Điểm tổng hợp cá nhân hoá (30% Trực + 20% Sao + 15% Hoàng Đạo + 35% Lưu Nhật)
   const rawPersonal =
-    zhiScore * 0.30 +
-    xiuScore * 0.20 +
-    huangDaoScore * 0.15 +
-    liuNhatScore * 0.35;
+    zhiScore * WEIGHT.zhi +
+    xiuScore * WEIGHT.xiu +
+    huangDaoScore * WEIGHT.huangDao +
+    liuNhatScore * WEIGHT.liuNhat;
   const overall = Math.max(0, Math.min(100, Math.round(rawPersonal)));
-  const { category, colorClass, label } = classifyDay(overall);
+  const { category, colorClass } = classifyDay(overall);
 
   return {
     overall,
     category,
     colorClass,
-    summary: buildDaySummary(category, label, overall, true),
+    summary: buildDaySummary(category, overall, true),
+    advice: DAY_ADVICE[category],
     details,
+    factors,
   };
 }
 

@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import { Send } from 'lucide-react';
 import { MASTER_QUICK_PROMPTS } from '../../core/ai_chat_service';
-import { useIsMobileViewport } from '../theme/useThemeAssets';
+import { useIsMobileViewport } from '../shared/useIsMobileViewport';
 
 /** Chiều cao tối đa của ô nhập (~5 dòng × 24px + đệm); vượt thì cuộn bên trong. */
 const TEXTAREA_MAX_HEIGHT = 132;

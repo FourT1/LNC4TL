@@ -52,6 +52,8 @@ import { useKeyboardShortcut, isTypingTarget } from './components/shared/useKeyb
 import ThemeProvider from './components/theme/ThemeProvider';
 import WorkspaceBackdrop from './components/theme/WorkspaceBackdrop';
 import { useKeyboardViewport } from './components/shared/useKeyboardViewport';
+import { isMobileViewport, useIsMobileViewport } from './components/shared/useIsMobileViewport';
+import { formatDMY, formatIsoDate } from './core/date_utils';
 import { emitLacFlock } from './components/theme/lacFlockBus';
 
 async function notifyUpcomingEventsOnce(accountId?: string): Promise<void> {
@@ -72,10 +74,13 @@ async function notifyUpcomingEventsOnce(accountId?: string): Promise<void> {
   }
 }
 
+/** Màn mở đầu: điện thoại vào Hôm Nay, Windows vào Lịch Tháng */
+const homeSubView = (): CalendarSubView => (isMobileViewport() ? 'daily' : 'month');
+
 const App: React.FC = () => {
-  // Mặc định mở Lịch Tử Vi AI (Tổng quan tháng)
+  const isMobile = useIsMobileViewport();
   const [activeTab, setActiveTab] = useState<TabId>('calendar');
-  const [calendarSubView, setCalendarSubView] = useState<CalendarSubView>('month');
+  const [calendarSubView, setCalendarSubView] = useState<CalendarSubView>(homeSubView);
   const [chartSubView, setChartSubView] = useState<ChartSubView>('natal');
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   // Đồng bộ hồ sơ cá nhân 1–1 từ ProfileStore
@@ -106,10 +111,12 @@ const App: React.FC = () => {
     }
   });
 
-  // Pop-up Chào Ngày Mới mở ngay khi đăng nhập vào phần mềm
+  // Windows: pop-up Chào Ngày Mới mở ngay khi đăng nhập (điện thoại có màn Hôm Nay)
   const [reminderOpen, setReminderOpen] = useState(false);
   const [upcomingSpecialEvents, setUpcomingSpecialEvents] = useState<UpcomingSpecialEvent[]>([]);
   const [upcomingHolidays, setUpcomingHolidays] = useState<UpcomingHoliday[]>([]);
+  // Tăng sau mỗi lần đồng bộ từ máy chủ để màn đang mở nạp lại dữ liệu
+  const [dataVersion, setDataVersion] = useState(0);
   const [updateAvailable, setUpdateAvailable] = useState<UpdateCheckResult | null>(null);
 
   useEffect(() => {
@@ -143,13 +150,27 @@ const App: React.FC = () => {
     [activeProfile]
   );
 
-  // Nếu đang ở tab Tinh Bàn hoặc Chi tiết Nhật Vận mà hồ sơ không còn đủ giờ sinh thì quay về Lịch Tháng
+  // Hồ sơ không còn đủ giờ sinh: rời Tinh Bàn, và trên Windows rời cả Chi tiết Nhật Vận
   useEffect(() => {
     if (!hasFullNatalProfile(activeProfile)) {
       if (activeTab === 'chart') setActiveTab('calendar');
-      if (calendarSubView === 'daily') setCalendarSubView('month');
+      if (calendarSubView === 'daily' && !isMobile) setCalendarSubView('month');
     }
-  }, [activeTab, calendarSubView, activeProfile]);
+  }, [activeTab, calendarSubView, activeProfile, isMobile]);
+
+  // Điện thoại giữ app qua đêm: mở lại vào ngày mới thì màn đang xem hôm qua chuyển sang hôm nay
+  useEffect(() => {
+    let today = formatIsoDate(new Date());
+    const onVisible = () => {
+      const now = formatIsoDate(new Date());
+      if (document.visibilityState !== 'visible' || now === today || !isMobileViewport()) return;
+      const previous = today;
+      today = now;
+      setSelectedDate((d) => (formatIsoDate(d) === previous ? new Date() : d));
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
 
   // Khi khung nhìn mở rộng lên Desktop (>= 768px), tự tắt chế độ trang Hồ sơ inline của Mobile
   useEffect(() => {
@@ -190,9 +211,9 @@ const App: React.FC = () => {
 
   const commitMobileTab = useCallback(
     (target: MobileTabId) => {
-      // Vào lại tab Nhật Vận từ tab khác → luôn mở ngày hôm nay
-      // (nút "Xem Chi tiết Nhật Vận" ở Lịch đi đường khác nên vẫn giữ ngày đã chọn)
-      if (target === 'daily' && mobileTab !== 'daily') setSelectedDate(new Date());
+      // Bấm tab Hôm Nay → luôn về ngày hôm nay
+      // (nút "Xem ngày này" ở Lịch đi đường khác nên vẫn giữ ngày đã chọn)
+      if (target === 'daily') setSelectedDate(new Date());
       const next = applyMobileTabState(
         { activeTab, calendarSubView, mobileAccountOpen },
         target
@@ -201,7 +222,7 @@ const App: React.FC = () => {
       setCalendarSubView(next.calendarSubView);
       setMobileAccountOpen(next.mobileAccountOpen);
     },
-    [activeTab, calendarSubView, mobileAccountOpen, mobileTab]
+    [activeTab, calendarSubView, mobileAccountOpen]
   );
 
   const handleMobileTabChange = useCallback(
@@ -238,6 +259,7 @@ const App: React.FC = () => {
       await syncUserDataFromSupabase(accountId);
       const syncedSpecials = await getUpcomingSpecialEvents(7, new Date(), accountId);
       setUpcomingSpecialEvents(syncedSpecials);
+      setDataVersion((v) => v + 1);
     } catch {
       // Giữ dữ liệu cache cục bộ khi mất mạng
     }
@@ -253,7 +275,7 @@ const App: React.FC = () => {
     }
     setUpcomingHolidays(holidays);
     setUpcomingSpecialEvents(specialEvents);
-    setReminderOpen(true);
+    setReminderOpen(!isMobileViewport());
   }, []);
 
   // Kiểm tra bản mới mỗi lần mở app (không phụ thuộc đăng nhập).
@@ -305,7 +327,8 @@ const App: React.FC = () => {
     setProfileGate(null);
     setMobileAccountOpen(false);
     setActiveTab('calendar');
-    setCalendarSubView('month');
+    setCalendarSubView(homeSubView());
+    setSelectedDate(new Date());
     setAuthSession(session);
     // Đăng nhập thành công → đàn chim Lạc bay ngang một lượt làm hiệu ứng chuyển cảnh
     emitLacFlock('right');
@@ -324,7 +347,7 @@ const App: React.FC = () => {
     setProfileGate(null);
     setLoginRegisterPrompt(false);
     setActiveTab('calendar');
-    setCalendarSubView('month');
+    setCalendarSubView(homeSubView());
     setActiveProfile(null);
     setAuthSession(null);
   };
@@ -337,7 +360,7 @@ const App: React.FC = () => {
     setProfileGate(null);
     setLoginRegisterPrompt(true);
     setActiveTab('calendar');
-    setCalendarSubView('month');
+    setCalendarSubView(homeSubView());
     setActiveProfile(null);
     setAuthSession(null);
   };
@@ -365,6 +388,7 @@ const App: React.FC = () => {
             selectedDate={selectedDate}
             onDateChange={setSelectedDate}
             profile={activeProfile}
+            dataVersion={dataVersion}
             onRequireProfile={ensureProfile}
           />
         );
@@ -447,6 +471,11 @@ const App: React.FC = () => {
           reminderCount={upcomingSpecialEvents.length + upcomingHolidays.length}
           isAdmin={isAdmin}
           mobileTab={mobileTab}
+          otherDay={
+            mobileTab === 'daily' && formatIsoDate(selectedDate) !== formatIsoDate(new Date())
+              ? { label: formatDMY(selectedDate), onBackToToday: () => setSelectedDate(new Date()) }
+              : null
+          }
         />
 
         {/* Vùng làm việc: wrapper không cuộn, chỉ <main> cuộn (lớp nền nằm ở gốc app) */}
@@ -523,7 +552,7 @@ const App: React.FC = () => {
         <MobileBottomNav activeTab={mobileTab} onTabChange={handleMobileTabChange} />
       </div>
 
-      {/* Pop-up Chào Ngày Mới */}
+      {/* Pop-up Chào Ngày Mới (chỉ Windows) */}
       <ReminderPopup
         isOpen={reminderOpen}
         onClose={() => setReminderOpen(false)}

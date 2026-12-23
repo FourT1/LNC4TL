@@ -2,7 +2,7 @@
 // theme/useThemeAssets.ts — Hook chọn ảnh linh vật ngày cho UI.
 // Chỉ gọi engine thuần TS (src/core/theme) + ThemeProvider; không tự tính lịch.
 // ============================================================================
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import {
   defaultAssetUrl,
   getDayBranchSlug,
@@ -15,27 +15,8 @@ import {
   type ThemeSlotId,
 } from '../../core/theme';
 import type { LunarDateInfo } from '../../core/types';
+import { useIsMobileViewport } from '../shared/useIsMobileViewport';
 import { useOptionalTheme } from './ThemeProvider';
-
-/** Khung nhìn hẹp (Mobile ≤ 767px) — ưu tiên ảnh biến thể `mobile/` nếu gói tuỳ biến có. */
-const MOBILE_QUERY = '(max-width: 767px)';
-
-export function useIsMobileViewport(): boolean {
-  const [isMobile, setIsMobile] = useState<boolean>(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia(MOBILE_QUERY).matches
-      : false
-  );
-  useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return;
-    const mql = window.matchMedia(MOBILE_QUERY);
-    const onChange = () => setIsMobile(mql.matches);
-    onChange();
-    mql.addEventListener('change', onChange);
-    return () => mql.removeEventListener('change', onChange);
-  }, []);
-  return isMobile;
-}
 
 /** Biến thể ảnh dùng cho ô: `mobile` khi khung hẹp và ô có ảnh mobile tuỳ biến, ngược lại `main`. */
 function useSlotVariant(slot: ThemeSlotId): ThemeAssetVariant {

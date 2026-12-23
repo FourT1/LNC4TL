@@ -1,5 +1,5 @@
 // ============================================================================
-// daily/LuuNhatCard.tsx — Thẻ sao Lưu Nhật cá nhân, hoặc lời mời hoàn thiện hồ sơ khi thiếu giờ sinh
+// daily/LuuNhatCard.tsx — Thẻ sao Lưu Nhật cá nhân, hoặc lời mời hoàn thiện hồ sơ khi thiếu giờ sinh (Windows)
 // ============================================================================
 import React from 'react';
 import type { DailyHoroscope, DayScore, PersonProfile } from '../../core/types';
@@ -23,7 +23,7 @@ const LuuNhatCard: React.FC<LuuNhatCardProps> = ({
   horoscope,
   onCompleteProfile,
 }) => (
-  <div className={`card-glass max-md:rounded-[16px] max-md:p-3.5 border-accent/25 glow-gold ${canRenderNatal ? 'max-md:hidden' : ''}`}>
+  <div className="card-glass border-accent/25 glow-gold">
     <div className="flex items-center justify-between gap-2 mb-2">
       <h4 className="text-sm font-bold text-accent-fg truncate py-[0.08em]">
         {activeProfile.avatar} Lưu Nhật của {activeProfile.name}

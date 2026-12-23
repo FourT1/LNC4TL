@@ -1,6 +1,6 @@
 // ============================================================================
 // mobile/MobileBottomNav.tsx — Thanh điều hướng cố định dưới đáy Mobile (< 768px)
-// gồm đúng 4 mục: Lịch, Nhật Vận, Tinh Bàn, Hồ Sơ (Q9B, DESIGN.md §Mobile Shell).
+// gồm đúng 4 mục: Hôm Nay, Lịch, Tinh Bàn, Hồ Sơ (Q9B, DESIGN.md §Mobile Shell).
 // Cỡ chữ >= 11px, vùng chạm >= 44×52px, đệm safe-area-inset-bottom, màu nhấn động.
 // ============================================================================
 import React from 'react';
@@ -17,8 +17,8 @@ const MOBILE_NAV_ITEMS: readonly {
   label: string;
   icon: React.ComponentType<{ className?: string; strokeWidth?: string | number }>;
 }[] = [
+  { id: 'daily', label: 'Hôm Nay', icon: Sparkles },
   { id: 'calendar', label: 'Lịch', icon: Calendar },
-  { id: 'daily', label: 'Nhật Vận', icon: Sparkles },
   { id: 'chart', label: 'Tinh Bàn', icon: Compass },
   { id: 'account', label: 'Hồ Sơ', icon: UserCheck },
 ];

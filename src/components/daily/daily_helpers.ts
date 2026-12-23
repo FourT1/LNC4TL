@@ -1,5 +1,5 @@
 // ============================================================================
-// daily/daily_helpers.ts — Nhãn, màu và hàm định dạng của màn Nhật Vận
+// daily/daily_helpers.ts — Nhãn, màu và hàm định dạng của Nhật Vận và Hôm Nay
 // ============================================================================
 import type { DailyHoroscope } from '../../core/types';
 import { formatDMY } from '../../core/date_utils';
@@ -41,6 +41,3 @@ export const getKeySummary = (horoscope: DailyHoroscope | null): string[] => {
   }
   return summaries;
 };
-
-/** Số nhãn Nghi/Kỵ tối đa hiện sẵn trên mobile; phần còn lại mở bằng nút "+N". */
-export const NGHI_KY_LIMIT = 8;

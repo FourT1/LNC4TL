@@ -1,5 +1,5 @@
 // ============================================================================
-// daily/DayEventsCard.tsx — Danh sách sự kiện của ngày đang xem
+// daily/DayEventsCard.tsx — Danh sách sự kiện của ngày đang xem (Windows)
 // ============================================================================
 import React from 'react';
 import type { CalendarEvent } from '../../core/types';
@@ -9,7 +9,7 @@ interface DayEventsCardProps {
 }
 
 const DayEventsCard: React.FC<DayEventsCardProps> = ({ events }) => (
-  <div className="card-glass max-md:rounded-[16px] max-md:p-3.5">
+  <div className="card-glass">
     <h4 className="text-sm font-bold text-ink mb-2">📌 Sự kiện trong ngày</h4>
     <div className="space-y-2">
       {events.map((evt, i) => (
