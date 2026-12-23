@@ -11,7 +11,20 @@
     /* Độ đặc thẻ cố định 47% (người dùng chọn) + kính mờ; hộp thoại đặc hơn để đọc được */
     --card-alpha: 0.47;
     --border-hairline: rgba(138, 90, 28, 0.22);
+    /* Chữ mờ, chú thích (màu ink-mute trong tailwind.config.js) */
+    --ink-mute: 100 116 139;
+    /* Chữ nhấn nâu đồng (màu accent-fg trong tailwind.config.js) */
+    --accent-fg: 122 77 20;
     color-scheme: light;
+  }
+
+  /* Điện thoại: thẻ đặc hơn và chữ mờ đậm hơn để đạt tương phản 4,5:1 */
+  @media (max-width: 767px) {
+    :root {
+      --card-alpha: 0.8;
+      --ink-mute: 77 90 109;
+      --accent-fg: 102 62 12;
+    }
   }
 
   html,
@@ -157,6 +170,67 @@
            transition-all duration-200;
   }
 
+  /* ---------------------------------------------------------------------------
+     Chuẩn điện thoại (< 768px), xem DESIGN.md:
+     mỗi màn một nút nâu đặc (.btn-primary), nút khác chỉ có viền; nhãn màu đủ đậm.
+     --------------------------------------------------------------------------- */
+  @media (max-width: 767px) {
+    .btn-primary {
+      @apply bg-accent text-accent-on border-accent hover:bg-accent-hover;
+    }
+
+    /* Nút phụ: thêm .btn-quiet cho .btn-primary không phải việc chính của màn */
+    .btn-secondary,
+    .btn-rose,
+    .btn-rose-gold,
+    .btn-primary.btn-quiet {
+      @apply bg-none bg-paper-card/70 border-line-strong text-ink hover:bg-paper-sunk;
+    }
+
+    .btn-primary.btn-quiet {
+      @apply text-accent-fg border-accent/50;
+    }
+
+    .card-subtle {
+      background-color: rgb(var(--card-rgb) / 0.7);
+    }
+
+    .badge-emerald {
+      @apply text-emerald-800;
+    }
+
+    .badge-sky {
+      @apply text-sky-800;
+    }
+
+    .badge-red {
+      @apply text-red-800;
+    }
+
+    .badge-rose {
+      @apply text-rose-800;
+    }
+
+    .badge-lotus {
+      @apply text-purple-800;
+    }
+
+    /* Nới vùng chạm lên tối thiểu 44×44px mà không đổi kích thước nhìn thấy */
+    .tap-44 {
+      position: relative;
+    }
+
+    .tap-44::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+    }
+  }
+
   .palace-cell {
     @apply bg-paper-rail/45 backdrop-blur-sm border border-line/40 rounded-lg p-2.5 h-full min-h-[140px] min-w-0 overflow-hidden
            flex flex-col leading-normal hover:border-accent/30 transition-all duration-200 cursor-pointer;
@@ -277,3 +351,37 @@ html[data-keyboard='open'] .mobile-bottom-nav { display: none; }
 /* Bảng chọn tỉnh: cao cố định 70% để không nhảy khi lọc; bàn phím mở thì dùng gần hết phần còn lại */
 .weather-sheet { height: 70dvh; }
 html[data-keyboard='open'] .weather-sheet { height: 92dvh; }
+
+/* Điện thoại: chữ màu nằm trên nền cùng tông nhạt cần đậm hơn một bậc để đạt 4,5:1 */
+@layer utilities {
+  @media (max-width: 767px) {
+    .text-sky-700,
+    .text-sky-700\/70,
+    .text-sky-700\/80,
+    .text-sky-700\/85 {
+      color: theme('colors.sky.800');
+    }
+
+    .text-emerald-700,
+    .text-emerald-700\/80 {
+      color: theme('colors.emerald.800');
+    }
+
+    .text-red-700 {
+      color: theme('colors.red.800');
+    }
+
+    .text-rose-700,
+    .text-rose-700\/70,
+    .text-rose-700\/80,
+    .text-rose-700\/90 {
+      color: theme('colors.rose.800');
+    }
+
+    .text-purple-700,
+    .text-purple-700\/80,
+    .text-purple-700\/90 {
+      color: theme('colors.purple.800');
+    }
+  }
+}

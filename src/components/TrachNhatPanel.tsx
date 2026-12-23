@@ -148,7 +148,7 @@ const TrachNhatPanel: React.FC<TrachNhatPanelProps> = ({
 
           {/* Footer */}
           <div className="flex items-center justify-between gap-3 px-4 sm:px-6 pt-3 pb-safe-min md:py-3 border-t border-line bg-paper-rail/95 md:bg-paper-rail backdrop-blur-md md:backdrop-blur-none">
-            <p className="text-[11px] text-ink-soft md:text-ink-mute leading-relaxed">
+            <p className="text-[11px] max-md:text-[12px] text-ink-soft md:text-ink-mute leading-relaxed">
               Trạch Nhật Cá Nhân · Lưu Nhật Các
             </p>
             <button

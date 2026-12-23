@@ -39,7 +39,7 @@ export default {
         ink: {
           DEFAULT: '#1e293b',
           soft: '#475569',
-          mute: '#64748b',
+          mute: 'rgb(var(--ink-mute) / <alpha-value>)', // #64748b; đậm hơn trên điện thoại (src/index.css)
         },
         // Viền nâu nhạt và viền nhấn mạnh
         line: {
@@ -50,7 +50,7 @@ export default {
         accent: {
           DEFAULT: '#8a5a1c',
           hover: '#734a15',
-          fg: '#7a4d14',
+          fg: 'rgb(var(--accent-fg) / <alpha-value>)', // #7a4d14; đậm hơn trên điện thoại
           on: '#ffffff',
         },
       },

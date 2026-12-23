@@ -7,9 +7,9 @@ import android.provider.Settings
 import android.webkit.JavascriptInterface
 
 /**
- * Cầu nối JS → Android mở các trang Cài đặt hệ thống (gắn vào WebView với tên `LncSettings`).
- * Dùng khi quyền vị trí bị từ chối vĩnh viễn hoặc công tắc Vị trí của máy đang tắt.
- * Trả về false nếu máy không có trang cài đặt tương ứng.
+ * Cầu nối JS → Android mở màn hình ngoài app (gắn vào WebView với tên `LncSettings`):
+ * các trang Cài đặt hệ thống khi quyền vị trí bị chặn, và trình duyệt cho liên kết web.
+ * Trả về false nếu máy không có ứng dụng xử lý.
  */
 class SystemSettings(private val activity: Activity) {
 
@@ -25,6 +25,15 @@ class SystemSettings(private val activity: Activity) {
   /** Trang bật / tắt Vị trí của máy */
   @JavascriptInterface
   fun openLocationServices(): Boolean = open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+
+  /** Mở liên kết web bằng trình duyệt mặc định; chỉ nhận http/https */
+  @JavascriptInterface
+  fun openUrl(url: String): Boolean {
+    val uri = Uri.parse(url.trim())
+    val scheme = uri.scheme?.lowercase()
+    if ((scheme != "https" && scheme != "http") || uri.host.isNullOrEmpty()) return false
+    return open(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
+  }
 
   private fun open(intent: Intent): Boolean = try {
     activity.startActivity(intent)

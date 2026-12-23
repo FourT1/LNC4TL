@@ -7,7 +7,7 @@ import { categoryColor, categoryLabel } from './calendar_helpers';
 
 const CalendarLegend: React.FC = () => (
   <>
-    <div className="md:hidden mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px]">
+    <div className="md:hidden mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] max-md:text-[12px]">
       <span className="flex items-center gap-1 text-rose-700"><i className="w-2.5 h-2.5 rounded-sm bg-gradient-to-br from-rose-700 via-accent-hover to-rose-600" />Sự kiện</span>
       <span className="flex items-center gap-1 text-purple-700"><i className="w-2.5 h-2.5 rounded-sm bg-purple-600/80" />Ngày lễ</span>
       {(['excellent', 'good', 'neutral', 'caution'] as DayCategory[]).map((cat) => (

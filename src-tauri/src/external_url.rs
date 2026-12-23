@@ -28,10 +28,11 @@ pub fn open_external_url(url: String) -> Result<(), String> {
             .args(["url.dll,FileProtocolHandler", &safe_url])
             .spawn()
             .map_err(|e| e.to_string())?;
+        Ok(())
     }
+    // Hệ khác không mở được từ đây: báo lỗi để giao diện dùng cách khác, không báo thành công giả
     #[cfg(not(target_os = "windows"))]
     {
-        let _ = safe_url;
+        Err(format!("Chưa hỗ trợ mở liên kết trên hệ điều hành này: {}", safe_url))
     }
-    Ok(())
 }

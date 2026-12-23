@@ -21,7 +21,7 @@ const ModelPicker: React.FC<ModelPickerProps> = ({ state, onFeedback }) => {
   return (
     <>
       {modelsNote && (
-        <p className="text-[11px] text-accent-fg/90 bg-accent/10 border border-accent/25 rounded-lg p-2.5 leading-relaxed">
+        <p className="text-[11px] max-md:text-[12px] text-accent-fg/90 bg-accent/10 border border-accent/25 rounded-lg p-2.5 leading-relaxed">
           {modelsNote}
         </p>
       )}
@@ -66,7 +66,7 @@ const ModelPicker: React.FC<ModelPickerProps> = ({ state, onFeedback }) => {
                     }`}
                   >
                     <p className="font-mono truncate">{m.id}</p>
-                    <p className="text-[10px] text-ink-soft truncate leading-normal py-[0.08em]">
+                    <p className="text-[10px] max-md:text-[12px] text-ink-soft truncate leading-normal py-[0.08em]">
                       {m.displayName}
                     </p>
                   </button>

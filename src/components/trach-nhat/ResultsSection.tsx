@@ -118,7 +118,7 @@ const ResultsSection: React.FC<ResultsSectionProps> = ({ search, onDateSelect, o
                     {group.label}
                   </span>
                   <div className="flex-1 h-px bg-paper-sunk" />
-                  <span className="text-[11px] text-ink-mute">{group.days.length} ngày</span>
+                  <span className="text-[11px] max-md:text-[12px] text-ink-mute">{group.days.length} ngày</span>
                 </div>
               )}
               <div className="space-y-2">
@@ -145,7 +145,7 @@ const ResultsSection: React.FC<ResultsSectionProps> = ({ search, onDateSelect, o
         </div>
       )}
 
-      <p className="mt-4 text-[11px] text-ink-mute leading-relaxed">
+      <p className="mt-4 text-[11px] max-md:text-[12px] text-ink-mute leading-relaxed">
         Điểm cao hơn nghĩa là nhiều tiêu chí thuận hơn — không phải bảo đảm tuyệt đối. Nên
         đối chiếu thêm với tuổi, phương hướng và phong tục địa phương.
       </p>

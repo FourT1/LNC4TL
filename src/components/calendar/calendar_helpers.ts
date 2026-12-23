@@ -1,7 +1,7 @@
 // ============================================================================
 // calendar/calendar_helpers.ts — Nhãn, màu, kiểu ô ngày và hàm dùng chung của màn Lịch
 // ============================================================================
-import type { CalendarEvent, DayCategory, DayScore } from '../../core/types';
+import type { DayCategory, DayScore } from '../../core/types';
 
 export const dayOfWeekHeaders = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
@@ -25,17 +25,6 @@ export const categoryColor: Record<DayCategory, string> = {
   neutral: 'bg-line-strong',
   caution: 'bg-red-700',
 };
-
-const isLeap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-
-/** Sự kiện có rơi vào ngày `key` (YYYY-MM-DD) không, tính cả sự kiện lặp hằng năm và 29/2 */
-export const matchDay = (e: CalendarEvent, key: string): boolean =>
-  e.solarDate === key ||
-  (!!e.isRecurring &&
-    (e.solarDate.slice(5) === key.slice(5) ||
-      (e.solarDate.slice(5) === '02-29' &&
-        key.slice(5) === '02-28' &&
-        !isLeap(+key.slice(0, 4)))));
 
 export const monthNames = [
   'Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4',

@@ -106,7 +106,7 @@ const MobilePalaceDetailCard: React.FC<MobilePalaceDetailCardProps> = ({
             <span className={menh ? 'text-accent-fg' : 'text-accent-fg'}>{palace.name}</span>
           </h3>
           {palace.isBodyPalace && (
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-accent/20 text-accent-fg border border-accent/50 shrink-0">
+            <span className="px-2 py-0.5 rounded-full text-[11px] max-md:text-[12px] font-bold bg-accent/20 text-accent-fg border border-accent/50 shrink-0">
               THÂN
             </span>
           )}
@@ -117,8 +117,8 @@ const MobilePalaceDetailCard: React.FC<MobilePalaceDetailCardProps> = ({
             {palace.ganZhi}
           </span>
           {palace.decadalAge && (
-            <span className="px-2 py-0.5 rounded-full text-[11px] text-ink-soft bg-paper-rail/70 border border-line/60 num-tabular">
-              Đại vận {palace.decadalAge}
+            <span className="px-2 py-0.5 rounded-full text-[11px] max-md:text-[12px] text-ink-soft bg-paper-rail/70 border border-line/60 num-tabular">
+              Đại vận {palace.decadalAge.join('–')}
             </span>
           )}
         </div>
@@ -129,7 +129,7 @@ const MobilePalaceDetailCard: React.FC<MobilePalaceDetailCardProps> = ({
         <p className="text-xs font-semibold text-ink-soft">Chính tinh</p>
         {palace.majorStars.length === 0 ? (
           <div className="rounded-xl bg-paper-card/80 border border-line/50 px-3.5 py-2.5">
-            <p className="text-[13px] text-ink-soft italic leading-relaxed">
+            <p className="text-[13px] max-md:text-[14px] text-ink-soft italic leading-relaxed">
               Vô chính diệu — cung không có chính tinh tọa thủ, khi luận giải cần xét chính tinh
               cung xung chiếu và tam hợp.
             </p>
@@ -155,7 +155,7 @@ const MobilePalaceDetailCard: React.FC<MobilePalaceDetailCardProps> = ({
                       {bright && <span className={badgeCls}>{bright}</span>}
                       {mutagen && (
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border ${mutagenCls}`}
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] max-md:text-[12px] font-bold border ${mutagenCls}`}
                         >
                           Hóa {mutagen}
                         </span>
@@ -163,7 +163,7 @@ const MobilePalaceDetailCard: React.FC<MobilePalaceDetailCardProps> = ({
                     </div>
                   </div>
                   {desc && (
-                    <p className="text-[13px] text-ink-soft leading-relaxed">{desc}</p>
+                    <p className="text-[13px] max-md:text-[14px] text-ink-soft leading-relaxed">{desc}</p>
                   )}
                 </div>
               );
@@ -191,11 +191,11 @@ const MobilePalaceDetailCard: React.FC<MobilePalaceDetailCardProps> = ({
                 >
                   <span>{star.name}</span>
                   {bright && (
-                    <span className={`text-[11px] font-medium ${brightCls}`}>{bright}</span>
+                    <span className={`text-[11px] max-md:text-[12px] font-medium ${brightCls}`}>{bright}</span>
                   )}
                   {mutagen && (
                     <span
-                      className={`px-1.5 py-0 rounded text-[11px] font-bold border ${mutagenCls}`}
+                      className={`px-1.5 py-0 rounded text-[11px] max-md:text-[12px] font-bold border ${mutagenCls}`}
                     >
                       Hóa {mutagen}
                     </span>
@@ -230,7 +230,7 @@ const MobilePalaceDetailCard: React.FC<MobilePalaceDetailCardProps> = ({
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-sky-700">Sao Lưu Nhật</span>
             {overlayDateLabel && (
-              <span className="text-[11px] text-sky-700/85 num-tabular">{overlayDateLabel}</span>
+              <span className="text-[11px] max-md:text-[12px] text-sky-700/85 num-tabular">{overlayDateLabel}</span>
             )}
           </div>
 
@@ -239,7 +239,7 @@ const MobilePalaceDetailCard: React.FC<MobilePalaceDetailCardProps> = ({
               {overlay.mutagens.map((m, idx) => (
                 <span
                   key={`ov-mut-${idx}`}
-                  className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-600/15 text-sky-700 border border-sky-600/35"
+                  className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] max-md:text-[12px] font-semibold bg-sky-600/15 text-sky-700 border border-sky-600/35"
                 >
                   {m}
                 </span>
@@ -258,7 +258,7 @@ const MobilePalaceDetailCard: React.FC<MobilePalaceDetailCardProps> = ({
                     className="rounded-xl bg-sky-600/10 border border-sky-600/25 px-3 py-2 space-y-0.5"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[13px] font-medium text-sky-700">{star.name}</span>
+                      <span className="text-[13px] max-md:text-[14px] font-medium text-sky-700">{star.name}</span>
                       {bright && <span className="text-xs text-ink-soft">{bright}</span>}
                     </div>
                     {desc && (

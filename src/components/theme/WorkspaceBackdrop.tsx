@@ -103,16 +103,13 @@ interface HeroAmbientStageProps {
  * "Hero Ambient Stage" 2 lớp cho subtab Chi tiết Nhật Vận (Q9A/Q9B):
  *  - Desktop: lớp 1 hào quang (ảnh 16:9 cover, blur 36px, opacity = nền × 0.55);
  *    lớp 2 tượng (ảnh 1:1 contain, cao 94%, tâm đặt ở 65% chiều ngang, tan biên mềm).
- *  - Mobile (max-md): chỉ có tượng 1:1 rộng bằng màn ở trên cùng, tan biên dưới vào NỀN CHUNG
- *    (không còn lớp hào quang riêng → nền đồng bộ với các màn hình khác).
+ *  - Mobile (max-md): không có; linh vật nằm ở góc thẻ (DayMascotCorner) để không lót sau chữ.
  */
 const HeroAmbientStage: React.FC<HeroAmbientStageProps> = ({ selectedDate, gender }) => {
   const mascot = useDayMascot(null, selectedDate, gender);
 
   // Mặt nạ elip: giữ đặc 60% lõi (đầu tượng nằm ~10–30% chiều cao → không bị mờ/cắt), tan dần ra mép
   const statueMask = 'radial-gradient(ellipse 72% 74% at 50% 50%, #000 60%, transparent 100%)';
-  // Mobile: tan biên dưới về nền
-  const mobileMask = 'linear-gradient(to bottom, #000 0%, #000 62%, transparent 100%)';
 
   return (
     <div className="absolute inset-0" data-hero-stage={mascot.slot}>
@@ -135,18 +132,6 @@ const HeroAmbientStage: React.FC<HeroAmbientStageProps> = ({ selectedDate, gende
           src={mascot.src1x1}
           opacity={MASCOT_OPACITY}
           className="absolute inset-0 w-full h-full object-contain"
-        />
-      </div>
-
-      {/* Mobile — tượng linh vật ở trên cùng, rộng bằng màn, mép dưới tan vào nền chung */}
-      <div
-        className="fixed top-[calc(52px+env(safe-area-inset-top))] inset-x-0 aspect-square max-h-[70vh] md:hidden"
-        style={{ WebkitMaskImage: mobileMask, maskImage: mobileMask }}
-      >
-        <CrossfadeImage
-          src={mascot.src1x1}
-          opacity={MASCOT_OPACITY}
-          className="absolute inset-0 w-full h-full object-contain object-top"
         />
       </div>
     </div>

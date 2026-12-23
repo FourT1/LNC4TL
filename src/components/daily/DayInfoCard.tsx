@@ -4,10 +4,12 @@
 import React from 'react';
 import { ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
 import type { DailyHoroscope, DayScore, LunarDateInfo, PersonProfile } from '../../core/types';
+import DayMascotCorner, { DAY_MASCOT_CORNER_PAD } from '../theme/DayMascotCorner';
 import type { useHorizontalSwipe } from '../shared/useHorizontalSwipe';
 import { categoryBadgeClass, categoryLabel, getKeySummary } from './daily_helpers';
 
 interface DayInfoCardProps {
+  date: Date;
   lunarInfo: LunarDateInfo;
   dayScore: DayScore | null;
   horoscope: DailyHoroscope | null;
@@ -20,6 +22,7 @@ interface DayInfoCardProps {
 }
 
 const DayInfoCard: React.FC<DayInfoCardProps> = ({
+  date,
   lunarInfo,
   dayScore,
   horoscope,
@@ -29,12 +32,13 @@ const DayInfoCard: React.FC<DayInfoCardProps> = ({
   onToggleScoreDetail,
   daySwipe,
 }) => (
-  <div {...daySwipe} className="card-glass max-md:rounded-[16px] max-md:p-3.5">
-    <h3 className="text-[15px] md:text-base font-bold text-ink mb-2 md:mb-3 flex items-center gap-2">
+  <div {...daySwipe} className="card-glass max-md:rounded-[16px] max-md:p-3.5 max-md:relative max-md:overflow-hidden">
+    <DayMascotCorner info={lunarInfo} date={date} gender={activeProfile?.gender} />
+    <h3 className={`text-[16px] md:text-base font-bold text-ink mb-2 md:mb-3 flex items-center gap-2 ${DAY_MASCOT_CORNER_PAD}`}>
       <Sparkles className="w-4 h-4 text-accent-fg shrink-0" strokeWidth={1.5} />
       Thông Tin Ngày
     </h3>
-    <div className="flex flex-wrap gap-1.5 md:gap-2 mb-2.5 md:mb-3">
+    <div className={`flex flex-wrap gap-1.5 md:gap-2 mb-2.5 md:mb-3 ${DAY_MASCOT_CORNER_PAD}`}>
       <span className="badge-gold">Trực: {lunarInfo.zhi}</span>
       <span className="badge-sky">Sao: {lunarInfo.xiu}</span>
       <span className={lunarInfo.isHuangDao ? 'badge-emerald' : 'badge-red'}>
@@ -71,12 +75,12 @@ const DayInfoCard: React.FC<DayInfoCardProps> = ({
             style={{ width: `${dayScore.overall}%` }}
           />
         </div>
-        <p className="text-[13px] md:text-sm text-ink-soft mt-1.5 leading-relaxed">
+        <p className="text-[14px] md:text-sm text-ink-soft mt-1.5 leading-relaxed">
           {dayScore.summary}
         </p>
         {/* Lưu Nhật gộp vào đây trên mobile (thẻ riêng ẩn khi đã đủ lá số) */}
         {activeProfile && canRenderNatal && (
-          <p className="md:hidden mt-1.5 text-[13px] text-accent-fg/90 leading-relaxed">
+          <p className="md:hidden mt-1.5 text-[13px] max-md:text-[14px] text-accent-fg/90 leading-relaxed">
             {activeProfile.avatar} Lưu Nhật: {getKeySummary(horoscope).join(' · ')}
           </p>
         )}
@@ -85,7 +89,7 @@ const DayInfoCard: React.FC<DayInfoCardProps> = ({
             type="button"
             onClick={onToggleScoreDetail}
             aria-expanded={scoreDetailOpen}
-            className="md:hidden mt-1 text-xs text-ink-soft hover:text-accent-fg inline-flex items-center gap-0.5 focus-ring rounded"
+            className="md:hidden min-h-[44px] text-sm text-ink-soft hover:text-accent-fg inline-flex items-center gap-0.5 focus-ring rounded"
           >
             {scoreDetailOpen ? <ChevronUp className="w-3.5 h-3.5" strokeWidth={1.5} /> : <ChevronDown className="w-3.5 h-3.5" strokeWidth={1.5} />}
             Chi tiết điểm ({dayScore.details.length})
@@ -94,7 +98,7 @@ const DayInfoCard: React.FC<DayInfoCardProps> = ({
         {dayScore.details.length > 0 && (
           <ul className={`mt-1.5 space-y-0.5 ${scoreDetailOpen ? '' : 'max-md:hidden'}`}>
             {dayScore.details.map((detail, idx) => (
-              <li key={idx} className="text-xs text-ink-mute leading-relaxed">
+              <li key={idx} className="text-xs max-md:text-[14px] text-ink-soft md:text-ink-mute leading-relaxed">
                 • {detail}
               </li>
             ))}

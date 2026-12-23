@@ -17,7 +17,7 @@ const QuickJournalCard: React.FC<QuickJournalCardProps> = ({ journals, onAdd }) 
       <button
         type="button"
         onClick={onAdd}
-        className="btn-primary max-md:min-h-[36px] max-md:px-3 text-xs py-1 px-2 inline-flex items-center justify-center gap-1 focus-ring"
+        className="btn-primary btn-quiet max-md:min-h-[44px] max-md:px-3 text-xs py-1 px-2 inline-flex items-center justify-center gap-1 focus-ring"
       >
         <Plus className="w-3.5 h-3.5 md:w-3 md:h-3" strokeWidth={1.5} /> Thêm
       </button>

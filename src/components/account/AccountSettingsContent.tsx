@@ -84,8 +84,12 @@ export const AccountSettingsContent: React.FC<AccountSettingsContentProps> = ({
 
   const tabButtonBase =
     mode === 'page'
-      ? 'min-h-[40px] flex-1 shrink-0 px-2.5 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors focus-ring'
+      ? 'min-h-[44px] flex-1 shrink-0 px-2.5 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors focus-ring'
       : 'py-2 px-2 max-sm:min-h-[44px] max-sm:shrink-0 max-sm:px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-colors focus-ring';
+
+  /** Mục đang chọn: trang điện thoại dùng chung màu nhấn, cửa sổ desktop giữ màu riêng từng mục */
+  const tabActive = (desktopClass: string) =>
+    mode === 'page' ? 'bg-accent/15 text-accent-fg border border-accent/50' : desktopClass;
 
   const renderTabButtons = () => (
     <>
@@ -108,7 +112,7 @@ export const AccountSettingsContent: React.FC<AccountSettingsContentProps> = ({
           onClick={() => selectTab('ai_gateway')}
           className={`${tabButtonBase} ${
             effectiveSection === 'ai_gateway'
-              ? 'bg-sky-600/20 text-sky-700 border border-sky-600/40'
+              ? tabActive('bg-sky-600/20 text-sky-700 border border-sky-600/40')
               : 'text-ink-soft hover:text-ink border border-transparent'
           }`}
         >
@@ -122,7 +126,7 @@ export const AccountSettingsContent: React.FC<AccountSettingsContentProps> = ({
         onClick={() => selectTab('password')}
         className={`${tabButtonBase} ${
           effectiveSection === 'password'
-            ? 'bg-rose-600/20 text-rose-700 border border-rose-600/40'
+            ? tabActive('bg-rose-600/20 text-rose-700 border border-rose-600/40')
             : 'text-ink-soft hover:text-ink border border-transparent'
         }`}
       >
@@ -149,7 +153,7 @@ export const AccountSettingsContent: React.FC<AccountSettingsContentProps> = ({
           onClick={() => selectTab('supabase')}
           className={`${tabButtonBase} ${
             effectiveSection === 'supabase'
-              ? 'bg-emerald-600/20 text-emerald-700 border border-emerald-600/40'
+              ? tabActive('bg-emerald-600/20 text-emerald-700 border border-emerald-600/40')
               : 'text-ink-soft hover:text-ink border border-transparent'
           }`}
         >
@@ -241,7 +245,7 @@ export const AccountSettingsContent: React.FC<AccountSettingsContentProps> = ({
             <span className="text-ink-soft">({displayEmail})</span>
           </p>
           {isAdmin && (
-            <span className="px-2 py-0.5 rounded-md bg-accent/20 border border-accent/50 text-[11px] font-bold tracking-wider text-accent-fg leading-none shrink-0">
+            <span className="px-2 py-0.5 rounded-md bg-accent/20 border border-accent/50 text-[11px] max-md:text-[12px] font-bold tracking-wider text-accent-fg leading-none shrink-0">
               ADMIN
             </span>
           )}
@@ -256,8 +260,8 @@ export const AccountSettingsContent: React.FC<AccountSettingsContentProps> = ({
           {renderTabButtons()}
         </div>
 
-        {/* Thân thẻ bán đặc */}
-        <div className="bg-paper-card/[0.88] backdrop-blur-md rounded-[16px] p-3 border border-line/80 space-y-3 min-w-0">
+        {/* Thân thẻ bán đặc; mọi nút và ô nhập bên trong cao tối thiểu 44px */}
+        <div className="bg-paper-card/[0.88] backdrop-blur-md rounded-[16px] p-3 border border-line/80 space-y-3 min-w-0 [&_button]:min-h-[44px] [&_select]:min-h-[44px] [&_input:not([type=checkbox])]:min-h-[44px] [&_label:has(input[type=checkbox])]:min-h-[44px]">
           {renderActiveSection()}
         </div>
 
@@ -267,7 +271,7 @@ export const AccountSettingsContent: React.FC<AccountSettingsContentProps> = ({
             type="button"
             disabled={busy}
             onClick={onStartRegisterNewAccount}
-            className="w-full min-h-[40px] px-3 py-2 rounded-[14px] bg-accent/15 hover:bg-accent/25 text-accent-fg border border-accent/40 text-xs font-semibold flex items-center justify-center gap-2 transition-all focus-ring disabled:opacity-50"
+            className="w-full min-h-[44px] px-3 py-2 rounded-[14px] bg-paper-card/90 hover:bg-paper-sunk text-accent-fg border border-accent/50 text-xs font-semibold flex items-center justify-center gap-2 transition-all focus-ring disabled:opacity-50"
           >
             <UserPlus className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
             <span className="truncate py-[0.08em]">Đăng ký mới</span>
@@ -276,7 +280,7 @@ export const AccountSettingsContent: React.FC<AccountSettingsContentProps> = ({
             type="button"
             disabled={busy}
             onClick={onLogout}
-            className="w-full min-h-[40px] px-3 py-2 rounded-[14px] bg-red-600/15 hover:bg-red-600/25 text-red-700 border border-red-600/40 text-xs font-semibold flex items-center justify-center gap-2 transition-all focus-ring disabled:opacity-50"
+            className="w-full min-h-[44px] px-3 py-2 rounded-[14px] bg-paper-card/90 hover:bg-red-600/10 text-red-700 border border-red-600/50 text-xs font-semibold flex items-center justify-center gap-2 transition-all focus-ring disabled:opacity-50"
           >
             <LogOut className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
             <span className="truncate py-[0.08em]">Đăng xuất</span>
@@ -300,7 +304,7 @@ export const AccountSettingsContent: React.FC<AccountSettingsContentProps> = ({
                 : 'Tài Khoản & Hồ Sơ Cá Nhân'}
             </span>
             {isAdmin && (
-              <span className="px-2 py-0.5 rounded-md bg-accent/20 border border-accent/50 text-[11px] md:text-[10px] font-bold tracking-wider text-accent-fg leading-none">
+              <span className="px-2 py-0.5 rounded-md bg-accent/20 border border-accent/50 text-[10px] max-md:text-[12px] font-bold tracking-wider text-accent-fg leading-none">
                 ADMIN
               </span>
             )}
@@ -341,7 +345,7 @@ export const AccountSettingsContent: React.FC<AccountSettingsContentProps> = ({
 
       {/* Footer */}
       <div className="px-4 sm:px-6 py-3.5 bg-paper-rail border-t border-line flex items-center justify-between gap-3 flex-wrap">
-        <span className="text-[11px] text-ink-mute">
+        <span className="text-[11px] max-md:text-[12px] text-ink-mute">
           Không gian cá nhân • Lưu Nhật Các &amp; Đại Sư Tử Vi AI
         </span>
         <div className="flex items-center gap-2 flex-wrap">

@@ -3,6 +3,7 @@
 // ============================================================================
 
 import { pad2, toIsoDate } from '../../core/shared/date_format';
+import { eventFallsOn } from '../../core/calendar/event_match';
 import type { CalendarEvent } from '../../core/types';
 import { getDb, isTauriRuntime } from './connection';
 import {
@@ -35,7 +36,7 @@ export async function getEvents(accountId?: string): Promise<CalendarEvent[]> {
   }
 }
 
-/** Lấy sự kiện theo ngày dương lịch (YYYY-MM-DD) của tài khoản hiện tại. */
+/** Lấy sự kiện của một ngày dương lịch (YYYY-MM-DD), gồm cả sự kiện lặp hằng năm rơi vào ngày đó. */
 export async function getEventsByDate(
   solarDate: string,
   accountId?: string
@@ -46,10 +47,10 @@ export async function getEventsByDate(
   try {
     const database = await getDb();
     const rows = await database.select<EventRow[]>(
-      'SELECT * FROM events WHERE account_id = ? AND solar_date = ? ORDER BY created_at ASC',
+      'SELECT * FROM events WHERE account_id = ? AND (solar_date = ? OR is_recurring = 1) ORDER BY created_at ASC',
       [accId, solarDate]
     );
-    return rows.map(mapRowToEvent);
+    return rows.map(mapRowToEvent).filter((event) => eventFallsOn(event, solarDate));
   } catch (error) {
     console.error('[DB] Failed to get events by date:', error);
     return [];

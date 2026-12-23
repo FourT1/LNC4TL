@@ -107,7 +107,7 @@ const ModelConfigStep: React.FC<ModelConfigStepProps> = ({ state, busy, onFeedba
           <button
             type="button"
             onClick={() => setSystemPersona(MASTER_TUVI_SYSTEM_PROMPT)}
-            className="text-[11px] text-accent-fg hover:text-accent-fg flex items-center gap-1"
+            className="text-[11px] max-md:text-[12px] text-accent-fg hover:text-accent-fg flex items-center gap-1"
           >
             <RotateCcw className="w-3 h-3" strokeWidth={1.5} />
             <span>Khôi phục gốc</span>

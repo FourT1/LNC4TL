@@ -49,7 +49,7 @@ const ChatSessionList: React.FC<ChatSessionListProps> = ({
               }`}
             >
               <span className="text-xs font-medium truncate">{sess.title}</span>
-              <span className="text-[11px] text-ink-soft shrink-0 num-tabular">
+              <span className="text-[11px] max-md:text-[12px] text-ink-soft shrink-0 num-tabular">
                 {formatSessionTime(sess.updatedAt)}
               </span>
             </button>

@@ -15,10 +15,13 @@ export const isAndroidRuntime = (): boolean =>
 
 /**
  * Mở URL trên trình duyệt web mặc định của hệ điều hành (Chrome, Edge, Firefox...).
- * Trong Tauri gọi lệnh Rust `open_external_url`; lỗi hoặc chạy web thì dùng window.open.
+ * Android dùng cầu nối Kotlin `LncSettings.openUrl`; Windows gọi lệnh Rust `open_external_url`;
+ * lỗi hoặc chạy web thì dùng window.open.
  */
 export async function openExternalUrl(url: string): Promise<void> {
   if (!url) return;
+  const bridge = (window as unknown as { LncSettings?: { openUrl?(url: string): boolean } }).LncSettings;
+  if (bridge?.openUrl?.(url)) return;
   if (isTauriRuntime()) {
     try {
       await invoke('open_external_url', { url });

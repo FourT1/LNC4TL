@@ -302,7 +302,7 @@ const JournalModal: React.FC<JournalModalProps> = ({
               />
             </div>
             {lunarText && (
-              <p className="text-xs text-accent-fg/90 mt-1">🌙 Âm lịch: {lunarText}</p>
+              <p className="text-xs max-md:text-[14px] text-accent-fg/90 mt-1">🌙 Âm lịch: {lunarText}</p>
             )}
           </div>
 

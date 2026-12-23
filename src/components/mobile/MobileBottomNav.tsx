@@ -49,7 +49,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ activeTab, onT
                 strokeWidth={1.5}
                 aria-hidden="true"
               />
-              <span className="max-w-full text-[11px] font-semibold leading-normal py-[0.08em] truncate">
+              <span className="max-w-full text-[11px] max-md:text-[12px] font-semibold leading-normal py-[0.08em] truncate">
                 {label}
               </span>
             </button>

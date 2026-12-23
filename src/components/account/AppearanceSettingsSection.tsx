@@ -69,7 +69,7 @@ const errText = (err: unknown) => (err instanceof Error ? err.message : String(e
 
 const sectionBox = 'p-4 rounded-xl bg-paper-card border border-line space-y-3';
 const sectionTitle = 'text-xs font-bold uppercase tracking-wider text-accent-fg';
-const sectionHint = 'text-[11px] text-ink-soft mt-0.5 leading-relaxed';
+const sectionHint = 'text-[11px] max-md:text-[12px] text-ink-soft mt-0.5 leading-relaxed';
 
 const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
   busy,
@@ -278,7 +278,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
         </div>
 
         {!desktop && (
-          <p className="text-[11px] text-accent-fg/90 flex items-center gap-1.5">
+          <p className="text-[11px] max-md:text-[12px] text-accent-fg/90 flex items-center gap-1.5">
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
             Nạp và đổi ảnh chỉ dùng được trong ứng dụng desktop.
           </p>
@@ -295,7 +295,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
                 </>
               )}
             </p>
-            <ul className="max-h-36 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
+            <ul className="max-h-36 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1 text-[11px] max-md:text-[12px]">
               {pending.matched.map(({ file, slot, variant }) => (
                 <li key={`${slot}:${variant}`} className="flex items-center gap-1.5 min-w-0 text-ink-soft">
                   <Check className="w-3 h-3 text-emerald-700 shrink-0" strokeWidth={1.5} aria-hidden="true" />
@@ -322,7 +322,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
                     style={{ width: `${(progress.done / progress.total) * 100}%` }}
                   />
                 </div>
-                <p className="text-[11px] text-ink-soft tabular-nums">
+                <p className="text-[11px] max-md:text-[12px] text-ink-soft tabular-nums">
                   Đang nạp {progress.done} / {progress.total}…
                 </p>
               </div>
@@ -394,19 +394,19 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
                       className="absolute inset-0 w-full h-full object-cover"
                     />
                   ) : (
-                    <div className="absolute inset-0 flex items-center justify-center text-[11px] text-ink-mute">
+                    <div className="absolute inset-0 flex items-center justify-center text-[11px] max-md:text-[12px] text-ink-mute">
                       Đang tải…
                     </div>
                   )}
                   {(custom || customMobile) && (
                     <div className="absolute top-1 left-1 flex flex-wrap gap-1">
                       {custom && (
-                        <span className="px-1.5 py-0.5 rounded bg-accent text-accent-on text-[11px] md:text-[10px] font-bold leading-none">
+                        <span className="px-1.5 py-0.5 rounded bg-accent text-accent-on text-[10px] max-md:text-[12px] font-bold leading-none">
                           Tuỳ biến
                         </span>
                       )}
                       {customMobile && (
-                        <span className="px-1.5 py-0.5 rounded bg-sky-600/90 text-accent-on text-[11px] md:text-[10px] font-bold leading-none">
+                        <span className="px-1.5 py-0.5 rounded bg-sky-600/90 text-accent-on text-[10px] max-md:text-[12px] font-bold leading-none">
                           Mobile
                         </span>
                       )}
@@ -414,13 +414,13 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
                   )}
                 </div>
                 <div className="p-1.5 space-y-1.5">
-                  <p className="text-[11px] font-medium text-ink truncate py-[0.08em]">{slotDisplayLabel(slot)}</p>
+                  <p className="text-[11px] max-md:text-[12px] font-medium text-ink truncate py-[0.08em]">{slotDisplayLabel(slot)}</p>
                   <div className="flex flex-col sm:flex-row gap-1">
                     <button
                       type="button"
                       onClick={() => void handleReplaceSlot(slot)}
                       disabled={!desktop || busy}
-                      className="flex-1 min-w-0 min-h-[44px] md:min-h-0 px-1.5 py-1 rounded bg-paper-raised hover:bg-accent/15 border border-line/70 hover:border-accent/50 text-[11px] font-semibold text-ink hover:text-accent-fg flex items-center justify-center gap-1 transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus-ring"
+                      className="flex-1 min-w-0 min-h-[44px] md:min-h-0 px-1.5 py-1 rounded bg-paper-raised hover:bg-accent/15 border border-line/70 hover:border-accent/50 text-[11px] max-md:text-[12px] font-semibold text-ink hover:text-accent-fg flex items-center justify-center gap-1 transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus-ring"
                       title={`Đổi ảnh ${slotDisplayLabel(slot)}`}
                     >
                       <ImageUp className="w-3 h-3 shrink-0" strokeWidth={1.5} aria-hidden="true" />
@@ -431,7 +431,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
                         type="button"
                         onClick={() => void handleRemoveSlot(slot)}
                         disabled={busy}
-                        className="flex-1 min-w-0 min-h-[44px] md:min-h-0 px-1.5 py-1 rounded bg-paper-raised hover:bg-red-600/15 border border-line/70 hover:border-red-600/40 text-[11px] font-semibold text-ink-soft hover:text-red-700 flex items-center justify-center gap-1 transition-colors disabled:opacity-40 focus-ring"
+                        className="flex-1 min-w-0 min-h-[44px] md:min-h-0 px-1.5 py-1 rounded bg-paper-raised hover:bg-red-600/15 border border-line/70 hover:border-red-600/40 text-[11px] max-md:text-[12px] font-semibold text-ink-soft hover:text-red-700 flex items-center justify-center gap-1 transition-colors disabled:opacity-40 focus-ring"
                         title={`Bỏ tuỳ biến ${slotDisplayLabel(slot)}`}
                       >
                         <Undo2 className="w-3 h-3 shrink-0" strokeWidth={1.5} aria-hidden="true" />

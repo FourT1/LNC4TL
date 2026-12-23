@@ -42,7 +42,7 @@ const ConnectionTestPanel: React.FC<ConnectionTestPanelProps> = ({ state }) => {
                 </>
               )}
             </span>
-            <div className="flex items-center gap-2 text-[11px] font-mono num-tabular">
+            <div className="flex items-center gap-2 text-[11px] max-md:text-[12px] font-mono num-tabular">
               {connTestResult.requestedModel && (
                 <span className="px-2 py-0.5 rounded bg-paper-rail/80 border border-line">
                   {connTestResult.requestedModel}

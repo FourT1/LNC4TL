@@ -70,7 +70,7 @@ const AccountPasswordSection: React.FC<AccountPasswordSectionProps> = ({
         <h3 className="text-xs font-bold uppercase tracking-wider text-rose-700">
           Đổi Mật Khẩu Tài Khoản
         </h3>
-        <p className="text-[11px] text-ink-soft mt-0.5 leading-relaxed">
+        <p className="text-[11px] max-md:text-[12px] text-ink-soft mt-0.5 leading-relaxed">
           Hệ thống sẽ xác thực lại mật khẩu hiện tại của <strong className="text-ink">{email}</strong> trước khi cập nhật mật khẩu mới trên Supabase Auth.
         </p>
       </div>
@@ -97,7 +97,7 @@ const AccountPasswordSection: React.FC<AccountPasswordSectionProps> = ({
             onClick={() => setShowPass((prev) => !prev)}
             title={showPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             aria-label={showPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-ink-soft hover:text-accent-fg transition-colors focus-ring rounded"
+            className="absolute right-2.5 max-md:right-0 max-md:w-11 max-md:inline-flex max-md:items-center max-md:justify-center top-1/2 -translate-y-1/2 p-1 text-ink-soft hover:text-accent-fg transition-colors focus-ring rounded"
           >
             {showPass ? (
               <EyeOff className="w-4 h-4" strokeWidth={1.5} />
@@ -151,7 +151,7 @@ const AccountPasswordSection: React.FC<AccountPasswordSectionProps> = ({
       <button
         type="submit"
         disabled={busy}
-        className="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-accent-on font-bold text-xs transition-all disabled:opacity-50 focus-ring"
+        className="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 max-md:bg-accent max-md:hover:bg-accent-hover text-accent-on font-bold text-xs transition-all disabled:opacity-50 focus-ring"
       >
         {busy ? 'Đang cập nhật...' : 'Cập Nhật Mật Khẩu'}
       </button>

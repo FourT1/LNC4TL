@@ -229,6 +229,7 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
           {/* Thông tin & Điểm ngày */}
           {lunarInfo && (
             <DayInfoCard
+              date={currentDate}
               lunarInfo={lunarInfo}
               dayScore={dayScore}
               horoscope={horoscope}

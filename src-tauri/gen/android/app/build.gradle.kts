@@ -24,6 +24,10 @@ val keystoreProperties = Properties().apply {
     }
 }
 
+// Bản thử "LNC Thử" (scripts/build-ban-thu.ps1 đặt LNC_THU=1): mã ứng dụng và tên riêng để cài
+// song song với app chính, ký bằng khóa debug. Không đặt biến này thì mọi bản build giữ nguyên.
+val banThu = System.getenv("LNC_THU") == "1"
+
 android {
     if (keystorePropertiesFile.exists()) {
         signingConfigs {
@@ -40,10 +44,16 @@ android {
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
         applicationId = "com.lnc4tl.luunhatcac"
+        if (banThu) applicationIdSuffix = ".thu"
         minSdk = 24
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+    }
+    // Tên "LNC Thử" ghi đè app_name khi build bản thử
+    if (banThu) {
+        sourceSets.getByName("release").res.srcDir("src/thu/res")
+        sourceSets.getByName("debug").res.srcDir("src/thu/res")
     }
     buildTypes {
         getByName("debug") {
@@ -59,7 +69,9 @@ android {
             }
         }
         getByName("release") {
-            if (keystorePropertiesFile.exists()) {
+            if (banThu) {
+                signingConfig = signingConfigs.getByName("debug")
+            } else if (keystorePropertiesFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")
             }
             optimization {

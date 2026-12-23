@@ -51,7 +51,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
           <h3 className="md:hidden text-sm font-bold text-accent-fg truncate py-[0.08em]">
             Đại Sư Tử Vi AI
           </h3>
-          <p className="md:hidden text-[11px] text-ink-soft truncate py-[0.08em]">
+          <p className="md:hidden text-[11px] max-md:text-[12px] text-ink-soft truncate py-[0.08em]">
             {profile.name} · {chart.fiveElement}
           </p>
 
@@ -84,7 +84,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
             strokeWidth={1.5}
             aria-hidden="true"
           />
-          <span className="md:hidden text-[11px] num-tabular">{recentSessionCount}/5</span>
+          <span className="md:hidden text-[11px] max-md:text-[12px] num-tabular">{recentSessionCount}/5</span>
           <span className="hidden md:inline num-tabular">Lịch sử ({recentSessionCount}/5)</span>
         </button>
 
@@ -132,7 +132,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
 
     {/* Thanh phụ trên Mobile: thông tin Mệnh ngắn + nút Luận Tổng Quan gọn */}
     <div className="md:hidden px-3 py-1.5 border-t border-line/80 bg-paper/60 flex items-center justify-between gap-2">
-      <p className="text-[11px] text-ink-soft truncate py-[0.08em] min-w-0 num-tabular">
+      <p className="text-[11px] max-md:text-[12px] text-ink-soft truncate py-[0.08em] min-w-0 num-tabular">
         {chart.solarDate} · Mệnh {chart.soul}
       </p>
       <button

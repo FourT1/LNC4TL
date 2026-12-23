@@ -128,7 +128,7 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
           {getMobileHeaderTitle(resolvedMobileTab)}
         </h2>
         {resolvedMobileTab === 'account' && isAdmin && (
-          <span className="px-1.5 py-0.5 rounded-md bg-accent/20 border border-accent/50 text-[11px] font-bold tracking-wider text-accent-fg leading-none shrink-0">
+          <span className="px-1.5 py-0.5 rounded-md bg-accent/20 border border-accent/50 text-[11px] max-md:text-[12px] font-bold tracking-wider text-accent-fg leading-none shrink-0">
             ADMIN
           </span>
         )}
@@ -158,7 +158,7 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
             <h2 className="text-sm font-bold text-ink tracking-wide truncate leading-normal py-[0.08em]">
               {meta.title}
             </h2>
-            <span className="hidden xl:inline text-[11px] text-ink-soft truncate leading-normal py-[0.08em]">
+            <span className="hidden xl:inline text-[11px] max-md:text-[12px] text-ink-soft truncate leading-normal py-[0.08em]">
               · {meta.subtitle}
             </span>
           </div>
@@ -172,11 +172,11 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
           onClick={onOpenReminder}
           title="Mở Thông báo hàng ngày (nhắc việc & thời tiết)"
           aria-label="Mở Thông báo hàng ngày"
-          className="relative min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 p-2 rounded-lg bg-paper-card hover:bg-paper-raised border border-line/60 hover:border-accent/40 text-accent-fg transition-all focus-ring inline-flex items-center justify-center"
+          className="relative min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-2 rounded-lg bg-paper-card hover:bg-paper-raised border border-line/60 hover:border-accent/40 text-accent-fg transition-all focus-ring inline-flex items-center justify-center"
         >
           <Bell className="w-4 h-4" strokeWidth={1.5} />
           {reminderCount > 0 && (
-            <span className="num-tabular absolute top-0.5 right-0.5 md:-top-1 md:-right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-[11px] md:text-[10px] font-bold text-accent-on flex items-center justify-center shadow">
+            <span className="num-tabular absolute top-0.5 right-0.5 md:-top-1 md:-right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-[10px] max-md:text-[12px] font-bold text-accent-on flex items-center justify-center shadow">
               {reminderCount > 9 ? '9+' : reminderCount}
             </span>
           )}
@@ -192,7 +192,7 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
               }}
               aria-expanded={backupOpen}
               title="Sao lưu & Khôi phục dữ liệu SQLite (Quản trị)"
-              className={`min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 p-2 rounded-lg border transition-all focus-ring inline-flex items-center justify-center gap-1.5 text-xs font-medium ${
+              className={`min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-2 rounded-lg border transition-all focus-ring inline-flex items-center justify-center gap-1.5 text-xs font-medium ${
                 backupOpen
                   ? 'bg-paper-raised border-accent/60 text-accent-fg'
                   : 'bg-paper-card hover:bg-paper-raised border-line/60 text-ink-soft hover:text-ink'
@@ -206,7 +206,7 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
               <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-1.5rem)] rounded-xl bg-paper-raised border border-line/80 shadow-2xl p-3 space-y-2 z-50 animate-palette-in">
                 <div className="pb-1.5 border-b border-line/60">
                   <p className="text-xs font-bold text-ink">Dữ liệu cục bộ (SQLite)</p>
-                  <p className="text-[11px] text-ink-soft">
+                  <p className="text-[11px] max-md:text-[12px] text-ink-soft">
                     Xuất bản sao lưu hoặc khôi phục từ tệp `.db`
                   </p>
                 </div>
@@ -230,7 +230,7 @@ const TopWorkspaceBar: React.FC<TopWorkspaceBarProps> = ({
                 </button>
                 {backupMsg && (
                   <p
-                    className={`text-[11px] leading-relaxed pt-1 ${
+                    className={`text-[11px] max-md:text-[12px] leading-relaxed pt-1 ${
                       backupMsg.ok ? 'text-emerald-700' : 'text-red-700'
                     }`}
                   >

@@ -91,7 +91,7 @@ const ProviderSourceStep: React.FC<ProviderSourceStepProps> = ({ state, busy }) 
                     />
                   )}
                 </div>
-                <p className="text-[10px] text-ink-soft truncate mt-0.5 leading-normal py-[0.08em]">
+                <p className="text-[10px] max-md:text-[12px] text-ink-soft truncate mt-0.5 leading-normal py-[0.08em]">
                   {p.shortDesc}
                 </p>
               </button>
@@ -118,7 +118,7 @@ const ProviderSourceStep: React.FC<ProviderSourceStepProps> = ({ state, busy }) 
                 />
               )}
             </div>
-            <p className="text-[10px] text-ink-soft truncate mt-0.5 leading-normal py-[0.08em]">
+            <p className="text-[10px] max-md:text-[12px] text-ink-soft truncate mt-0.5 leading-normal py-[0.08em]">
               {inProxyMode
                 ? `Đang dùng: ${detectedProxyBadge}`
                 : 'OpenRouter • HTTPS Gateway'}

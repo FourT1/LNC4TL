@@ -56,7 +56,7 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
           type="button"
           disabled={thinking || isLocked}
           onClick={() => onSend(item.prompt)}
-          className="min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full bg-paper-rail hover:bg-accent/20 text-ink-soft hover:text-accent-fg border border-line/70 hover:border-accent/40 text-xs whitespace-nowrap inline-flex items-center transition-all shrink-0 disabled:opacity-50 focus-ring"
+          className="min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full bg-paper-rail hover:bg-accent/20 text-ink-soft hover:text-accent-fg border border-line/70 hover:border-accent/40 text-xs max-md:text-[14px] whitespace-nowrap inline-flex items-center transition-all shrink-0 disabled:opacity-50 focus-ring"
         >
           {item.label}
         </button>

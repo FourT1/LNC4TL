@@ -133,7 +133,7 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
                 ? `Bổ Sung Giờ Sinh Cho ${featureName}`
                 : `Hoàn Thiện Hồ Sơ Cho ${featureName}`}
             </h3>
-            <p className="text-[11px] text-ink-soft truncate leading-normal py-[0.08em]">
+            <p className="text-[11px] max-md:text-[12px] text-ink-soft truncate leading-normal py-[0.08em]">
               Lưu 1 lần duy nhất cho không gian cá nhân của bạn
             </p>
           </div>
@@ -230,7 +230,7 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
         />
 
         {requirementLevel === 'birth_date' && (
-          <p className="text-[11px] text-ink-soft leading-relaxed">
+          <p className="text-[11px] max-md:text-[12px] text-ink-soft leading-relaxed">
             Có thể chọn Chưa rõ giờ sinh cho Trạch Nhật; nhập giờ sinh sẽ mở khoá thêm Tinh Bàn 12 cung.
           </p>
         )}

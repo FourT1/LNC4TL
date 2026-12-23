@@ -37,7 +37,7 @@ const NghiKyCard: React.FC<NghiKyCardProps> = ({ lunarInfo, yiAll, jiAll, onTogg
               <button
                 type="button"
                 onClick={onToggleYi}
-                className="md:hidden badge-emerald !bg-transparent border-dashed focus-ring"
+                className="md:hidden tap-44 badge-emerald !bg-transparent border-dashed focus-ring"
               >
                 {yiAll ? 'Thu gọn' : `+${lunarInfo.yiList.length - NGHI_KY_LIMIT}`}
               </button>
@@ -70,7 +70,7 @@ const NghiKyCard: React.FC<NghiKyCardProps> = ({ lunarInfo, yiAll, jiAll, onTogg
               <button
                 type="button"
                 onClick={onToggleJi}
-                className="md:hidden badge-red !bg-transparent border-dashed focus-ring"
+                className="md:hidden tap-44 badge-red !bg-transparent border-dashed focus-ring"
               >
                 {jiAll ? 'Thu gọn' : `+${lunarInfo.jiList.length - NGHI_KY_LIMIT}`}
               </button>

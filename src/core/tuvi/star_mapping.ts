@@ -65,7 +65,7 @@ export function mapPalace(palace: any, index: number): PalaceData {
     majorStars: mapStars(palace?.majorStars, 'major'),
     minorStars: mapStars(palace?.minorStars, 'minor'),
     adjectiveStars: mapStars(palace?.adjectiveStars, 'adjective'),
-    decadalAge: palace?.decadal?.range ?? palace?.decadal ?? undefined,
+    decadalAge: palace?.decadal?.range ?? undefined,
     isBodyPalace: Boolean(palace?.isBodyPalace),
     changsheng12: palace?.changsheng12 || undefined,
     boshi12: palace?.boshi12 || undefined,

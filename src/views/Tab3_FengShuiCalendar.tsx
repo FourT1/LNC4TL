@@ -14,6 +14,7 @@ import {
   getVietnameseHoliday,
   type UpcomingHoliday,
 } from '../core/calendar_engine';
+import { eventFallsOn } from '../core/calendar/event_match';
 import { formatIsoDate } from '../core/date_utils';
 import {
   deleteEvent,
@@ -29,7 +30,7 @@ import CalendarDayDetailSidebar from '../components/calendar/CalendarDayDetailSi
 import CalendarGrid from '../components/calendar/CalendarGrid';
 import CalendarLegend from '../components/calendar/CalendarLegend';
 import MonthHeader from '../components/calendar/MonthHeader';
-import { matchDay, type DayCellData } from '../components/calendar/calendar_helpers';
+import type { DayCellData } from '../components/calendar/calendar_helpers';
 import { useHorizontalSwipe } from '../components/shared/useHorizontalSwipe';
 import { useShouldReduceMotion } from '../components/vendor/animate-ui/utils';
 import { emitLacFlock } from '../components/theme/lacFlockBus';
@@ -206,7 +207,7 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
       }
     }
     setSelectedDayScore(dayScores.get(key) ?? null);
-    setSelectedDayEvents(events.filter((e) => matchDay(e, key)));
+    setSelectedDayEvents(events.filter((e) => eventFallsOn(e, key)));
   }, [selectedDay, lunarDays, dayScores, events]);
 
   const handleDayClick = (cell: DayCellData) => {
@@ -276,7 +277,7 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
 
   const dayHasEvents = (date: Date): boolean => {
     const key = formatIsoDate(date);
-    return events.some((e) => matchDay(e, key));
+    return events.some((e) => eventFallsOn(e, key));
   };
 
   const isSelectedDay = (d: Date): boolean =>

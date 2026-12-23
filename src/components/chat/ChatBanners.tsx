@@ -68,7 +68,7 @@ export const ChatGatewayErrorBanner: React.FC<ChatGatewayErrorBannerProps> = ({
               </strong>
               .
             </p>
-            <p className="whitespace-pre-wrap text-[11px] text-ink-soft font-mono">
+            <p className="whitespace-pre-wrap text-[11px] max-md:text-[12px] text-ink-soft font-mono">
               Chi tiết kỹ thuật: {error.message}
             </p>
           </>

@@ -30,7 +30,7 @@ const NatalReadingSection: React.FC<NatalReadingSectionProps> = ({
           </h3>
         </div>
         {natalReading.subtitle && (
-          <p className={`text-xs text-ink-soft mt-0.5 ${readingExpanded ? '' : 'max-md:hidden'}`}>
+          <p className={`text-xs max-md:text-[14px] text-ink-soft mt-0.5 ${readingExpanded ? '' : 'max-md:hidden'}`}>
             {natalReading.subtitle}
           </p>
         )}
@@ -40,7 +40,7 @@ const NatalReadingSection: React.FC<NatalReadingSectionProps> = ({
         <button
           type="button"
           onClick={onToggleExpanded}
-          className="min-h-[36px] md:min-h-0 px-3 md:px-2.5 py-1 rounded-lg bg-paper-sunk hover:bg-line border border-line text-ink-soft text-xs font-medium inline-flex items-center gap-1 transition-colors focus-ring"
+          className="min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1 rounded-lg bg-paper-sunk hover:bg-line border border-line text-ink-soft text-xs font-medium inline-flex items-center gap-1 transition-colors focus-ring"
         >
           {readingExpanded ? (
             <>

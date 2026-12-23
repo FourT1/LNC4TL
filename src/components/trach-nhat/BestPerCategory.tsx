@@ -50,7 +50,7 @@ const BestPerCategory: React.FC<BestPerCategoryProps> = ({
             key={cat}
             className="rounded-lg bg-paper-rail/60 border border-line px-2.5 py-2 min-w-0"
           >
-            <p className="text-[11px] text-ink-mute truncate" title={label}>
+            <p className="text-[11px] max-md:text-[12px] text-ink-mute truncate" title={label}>
               {label}
             </p>
             {b ? (
@@ -67,12 +67,12 @@ const BestPerCategory: React.FC<BestPerCategoryProps> = ({
                 >
                   {b.diem}đ
                 </span>
-                <span className="block text-[11px] text-ink-mute">
+                <span className="block text-[11px] max-md:text-[12px] text-ink-mute">
                   {b.info.lunarDayName} {b.info.lunarMonthName}
                 </span>
               </button>
             ) : (
-              <p className="text-[11px] text-ink-mute mt-0.5">
+              <p className="text-[11px] max-md:text-[12px] text-ink-mute mt-0.5">
                 Không có ngày đạt mức {DO_MANH_LABEL[minLevel].toLowerCase()}
               </p>
             )}

@@ -56,7 +56,7 @@ const DateBanner: React.FC<DateBannerProps> = ({
             <button
               type="button"
               onClick={onGoToday}
-              className="hidden md:inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold bg-accent/15 text-accent-fg border border-accent/40 hover:bg-accent/25 items-center transition-colors focus-ring"
+              className="hidden md:inline-flex px-2 py-0.5 rounded-md text-[11px] max-md:text-[12px] font-semibold bg-accent/15 text-accent-fg border border-accent/40 hover:bg-accent/25 items-center transition-colors focus-ring"
             >
               Về hôm nay
             </button>
@@ -65,7 +65,7 @@ const DateBanner: React.FC<DateBannerProps> = ({
         {/* Mobile: âm lịch + can chi + tiết khí gộp MỘT dòng 11px, cắt ngắn khi quá dài */}
         {lunarInfo && (
           <p
-            className="md:hidden mt-0.5 text-[11px] leading-snug truncate py-[0.08em]"
+            className="md:hidden mt-0.5 text-[11px] max-md:text-[12px] leading-snug truncate py-[0.08em]"
             title={`Âm lịch: ${lunarInfo.lunarDayName} ${lunarInfo.lunarMonthName} — Ngày ${lunarInfo.dayCanChi}, năm ${lunarInfo.yearCanChi} (${lunarInfo.zodiac})${lunarInfo.jieQi ? ` — Tiết ${lunarInfo.jieQi}` : ''}`}
           >
             <span className="text-accent-fg font-medium num-tabular">

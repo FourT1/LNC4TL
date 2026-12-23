@@ -128,7 +128,7 @@ const ForecastBody: React.FC<{ weather: WeatherData }> = ({ weather }) => {
               <Icon className="w-3 h-3 text-ink-mute" strokeWidth={1.75} aria-hidden="true" />
               {label}
             </dt>
-            <dd className="mt-0.5 text-[13px] font-bold text-ink num-tabular whitespace-nowrap">{value}</dd>
+            <dd className="mt-0.5 text-[13px] max-md:text-[14px] font-bold text-ink num-tabular whitespace-nowrap">{value}</dd>
           </div>
         ))}
       </dl>

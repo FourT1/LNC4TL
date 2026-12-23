@@ -111,7 +111,7 @@ export interface PalaceData {
   /** Tạp diệu */
   adjectiveStars: StarData[];
   /** Đại vận (10 năm) */
-  decadalAge?: string;
+  decadalAge?: [number, number];
   /** Cờ đánh dấu Cung Thân (hậu vận) */
   isBodyPalace?: boolean;
   /** Vòng Tràng Sinh */

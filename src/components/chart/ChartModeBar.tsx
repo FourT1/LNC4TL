@@ -3,6 +3,7 @@
 // ============================================================================
 import React from 'react';
 import { formatIsoDate } from '../../core/date_utils';
+import DateField from '../shared/DateField';
 import { HighlightPill } from '../vendor/animate-ui/HighlightPill';
 import type { OverlayMode } from './chart_helpers';
 
@@ -29,7 +30,7 @@ const ChartModeBar: React.FC<ChartModeBarProps> = ({
         <button
           type="button"
           onClick={() => onModeChange('natal')}
-          className={`relative min-h-[34px] md:min-h-0 px-3.5 md:px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-all focus-ring ${
+          className={`relative min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-all focus-ring ${
             overlayMode === 'natal'
               ? 'text-accent-fg border border-transparent'
               : 'text-ink-soft hover:text-ink border border-transparent'
@@ -46,7 +47,7 @@ const ChartModeBar: React.FC<ChartModeBarProps> = ({
         <button
           type="button"
           onClick={() => onModeChange('daily')}
-          className={`relative min-h-[34px] md:min-h-0 px-3.5 md:px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-all focus-ring ${
+          className={`relative min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-all focus-ring ${
             overlayMode === 'daily'
               ? 'text-sky-700 border border-transparent'
               : 'text-ink-soft hover:text-ink border border-transparent'
@@ -63,15 +64,13 @@ const ChartModeBar: React.FC<ChartModeBarProps> = ({
       </div>
 
       {overlayMode === 'daily' && (
-        <input
-          type="date"
+        <DateField
+          ariaLabel="Ngày xem Lưu Nhật"
           value={formatIsoDate(overlayDate)}
-          onChange={(e) => {
-            if (e.target.value) {
-              onDateChange(new Date(`${e.target.value}T00:00:00`));
-            }
+          onChange={(iso) => {
+            if (iso) onDateChange(new Date(`${iso}T00:00:00`));
           }}
-          className="input-field w-auto min-h-[40px] md:min-h-0 text-base md:text-xs py-1.5 px-2.5 num-tabular"
+          className="min-h-[44px] md:min-h-0 text-base md:text-xs py-1.5 px-2.5"
         />
       )}
     </div>

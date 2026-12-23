@@ -7,6 +7,7 @@ import { Info, RotateCcw, Search } from 'lucide-react';
 import { DO_MANH_LABEL, TUOI_LOC_LABEL } from '../../core/trach_nhat';
 import type { PersonProfile } from '../../core/types';
 import { formatDMY } from '../../core/calendar_engine';
+import DateField from '../shared/DateField';
 import { MIN_OPTIONS, RANGE_PRESETS, TUOI_OPTIONS } from './constants';
 import CategoryPicker from './CategoryPicker';
 import PartnerTempForm from './PartnerTempForm';
@@ -81,12 +82,11 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({
         >
           2. Bắt đầu từ
         </label>
-        <input
+        <DateField
           id="trach-nhat-start"
-          type="date"
-          className="input-field min-h-[44px] md:min-h-0 text-base md:text-sm num-tabular"
+          className="min-h-[44px] md:min-h-0 text-base md:text-sm"
           value={startIso}
-          onChange={(e) => setStartIso(e.target.value)}
+          onChange={setStartIso}
         />
         <div className="flex flex-wrap gap-1.5 mt-2">
           {RANGE_PRESETS.map((n) => (
@@ -106,7 +106,7 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({
           ))}
         </div>
         {endDate && (
-          <p className="text-[11px] text-ink-mute mt-1.5 num-tabular">
+          <p className="text-[11px] max-md:text-[12px] text-ink-mute mt-1.5 num-tabular">
             Tìm đến hết {formatDMY(endDate)}
           </p>
         )}
@@ -199,11 +199,11 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({
             </span>
           </div>
         ) : (
-          <p className="text-[11px] text-ink-mute mt-1.5 leading-relaxed">
+          <p className="text-[11px] max-md:text-[12px] text-ink-mute mt-1.5 leading-relaxed">
             Chưa có ngày sinh trong hồ sơ để đối chiếu tuổi bản mệnh.
           </p>
         )}
-        <p className="text-[11px] text-ink-mute md:text-ink-mute mt-1 leading-relaxed">
+        <p className="text-[11px] max-md:text-[12px] text-ink-mute mt-1 leading-relaxed">
           Ngày Lục Xung với tuổi đã chọn sẽ bị loại; Lục Hợp +6, Tam Hợp +4, Lục Hại −9.
         </p>
       </div>
@@ -240,7 +240,7 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({
         </button>
       </div>
 
-      <details className="text-[11px] text-ink-mute leading-relaxed">
+      <details className="text-[11px] max-md:text-[12px] text-ink-mute leading-relaxed">
         <summary className="cursor-pointer hover:text-ink-soft min-h-[44px] md:min-h-0 flex items-center gap-1">
           <Info className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
           <span>Cách tính điểm</span>

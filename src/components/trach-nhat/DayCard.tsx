@@ -34,7 +34,7 @@ const DayCard: React.FC<DayCardProps> = ({ r, rank, expanded, onToggle, onPick, 
             <div className={`text-2xl font-bold leading-none num-tabular ${color}`}>
               {r.solarDay}
             </div>
-            <div className="text-[11px] md:text-[10px] text-ink-soft md:text-ink-mute mt-1 num-tabular">
+            <div className="text-[10px] max-md:text-[12px] text-ink-soft md:text-ink-mute mt-1 num-tabular">
               T{r.solarMonth}
             </div>
           </div>
@@ -42,7 +42,7 @@ const DayCard: React.FC<DayCardProps> = ({ r, rank, expanded, onToggle, onPick, 
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
               {rank !== undefined && (
-                <span className="text-[11px] md:text-[10px] font-bold px-1.5 py-0.5 rounded bg-accent/15 text-accent-fg border border-accent/30 num-tabular">
+                <span className="text-[10px] max-md:text-[12px] font-bold px-1.5 py-0.5 rounded bg-accent/15 text-accent-fg border border-accent/30 num-tabular">
                   #{rank}
                 </span>
               )}
@@ -80,10 +80,10 @@ const DayCard: React.FC<DayCardProps> = ({ r, rank, expanded, onToggle, onPick, 
 
           <div className="shrink-0 text-right">
             <div className={`text-2xl font-bold leading-none num-tabular ${color}`}>{r.diem}</div>
-            <div className="text-[11px] md:text-[10px] text-ink-soft md:text-ink-mute mt-1 num-tabular">
+            <div className="text-[10px] max-md:text-[12px] text-ink-soft md:text-ink-mute mt-1 num-tabular">
               /100
             </div>
-            <div className="text-[11px] text-ink-soft mt-1 whitespace-nowrap">
+            <div className="text-[11px] max-md:text-[12px] text-ink-soft mt-1 whitespace-nowrap">
               {DO_MANH_LABEL[r.doManh]}
             </div>
           </div>
@@ -122,7 +122,7 @@ const DayCard: React.FC<DayCardProps> = ({ r, rank, expanded, onToggle, onPick, 
           <button
             type="button"
             onClick={onPick}
-            className="btn-primary min-h-[44px] sm:min-h-0 text-xs py-2 sm:py-1 px-2.5 inline-flex items-center justify-center focus-ring"
+            className="btn-primary btn-quiet min-h-[44px] sm:min-h-0 text-xs py-2 sm:py-1 px-2.5 inline-flex items-center justify-center focus-ring"
           >
             Xem trên lịch
           </button>
@@ -132,7 +132,7 @@ const DayCard: React.FC<DayCardProps> = ({ r, rank, expanded, onToggle, onPick, 
       {expanded && (
         <div className="px-3 pb-3 pt-2 border-t border-line/80 space-y-2.5">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-mute mb-1">
+            <p className="text-[11px] max-md:text-[12px] font-semibold uppercase tracking-wide text-ink-mute mb-1">
               Lý do chấm điểm
             </p>
             <ul className="space-y-0.5">
@@ -154,7 +154,7 @@ const DayCard: React.FC<DayCardProps> = ({ r, rank, expanded, onToggle, onPick, 
 
           {r.viecNen.length > 0 && (
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700/80 mb-1">
+              <p className="text-[11px] max-md:text-[12px] font-semibold uppercase tracking-wide text-emerald-700/80 mb-1">
                 Việc nên làm (Nghi)
               </p>
               <div className="flex flex-wrap gap-1 max-md:[&>*]:whitespace-normal max-md:[&>*]:break-words max-md:[&>*]:max-w-full">
@@ -169,7 +169,7 @@ const DayCard: React.FC<DayCardProps> = ({ r, rank, expanded, onToggle, onPick, 
 
           {r.viecTranh.length > 0 && (
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-rose-700/80 mb-1">
+              <p className="text-[11px] max-md:text-[12px] font-semibold uppercase tracking-wide text-rose-700/80 mb-1">
                 Việc nên tránh (Kỵ)
               </p>
               <div className="flex flex-wrap gap-1 max-md:[&>*]:whitespace-normal max-md:[&>*]:break-words max-md:[&>*]:max-w-full">

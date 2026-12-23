@@ -8,7 +8,7 @@ import type {
   ProfileRequirementLevel,
 } from '../core/types';
 import { getNatalChart, getDailyHoroscope } from '../core/tuvi_engine';
-import { formatIsoDate } from '../core/date_utils';
+import { formatDMY } from '../core/date_utils';
 import { getNatalAiReadingFromDb } from '../data/db';
 import type { NatalAiReadingPayload } from '../data/natal_ai_readings';
 import { getProfileFingerprint } from '../data/profile_store';
@@ -256,7 +256,7 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
             <ThienBanCard
               profile={profile}
               chart={chart}
-              overlayDateLabel={horoscope ? formatIsoDate(overlayDate) : undefined}
+              overlayDateLabel={horoscope ? formatDMY(overlayDate) : undefined}
               onOpenMasterChat={handleOpenMasterChat}
             />
           }
@@ -269,7 +269,7 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
             profileName={profile.name}
             overlay={overlayData?.get(mobileSelectedIdx)}
             overlayDateLabel={
-              overlayMode === 'daily' ? formatIsoDate(overlayDate) : undefined
+              overlayMode === 'daily' ? formatDMY(overlayDate) : undefined
             }
             getStarDesc={getStarDesc}
           />

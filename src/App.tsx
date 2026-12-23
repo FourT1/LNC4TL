@@ -468,7 +468,7 @@ const App: React.FC = () => {
                   <p className="font-bold text-ink tracking-wide truncate leading-normal py-[0.08em]">
                     Đã có bản cập nhật mới v{updateAvailable.latestVersion}!
                   </p>
-                  <p className="text-[11px] text-accent-fg/80 truncate leading-normal py-[0.08em]">
+                  <p className="text-[11px] max-md:text-[12px] text-accent-fg/80 truncate leading-normal py-[0.08em]">
                     {updateAvailable.changelog || 'Bổ sung tính năng mới & tối ưu trải nghiệm'}
                   </p>
                 </div>

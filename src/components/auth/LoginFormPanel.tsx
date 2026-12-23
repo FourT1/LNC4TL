@@ -41,7 +41,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
     <form onSubmit={onSubmit} className="space-y-4">
       {rememberedList.length > 0 && (
         <div>
-          <p className="text-[11px] text-ink-soft uppercase tracking-wider mb-2">
+          <p className="text-[11px] max-md:text-[12px] text-ink-soft uppercase tracking-wider mb-2">
             Tài khoản đã lưu trên thiết bị này
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -66,7 +66,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
                       <p className="text-xs font-bold truncate leading-normal py-[0.08em]">
                         {item.displayName || itemEmail}
                       </p>
-                      <p className="text-[11px] md:text-[10px] text-ink-soft truncate leading-normal py-[0.08em]">
+                      <p className="text-[10px] max-md:text-[12px] text-ink-soft truncate leading-normal py-[0.08em]">
                         {itemEmail}
                       </p>
                     </div>
@@ -114,7 +114,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
           <button
             type="button"
             onClick={onForgotPassword}
-            className="min-h-[36px] max-md:py-1.5 text-xs font-medium text-accent-fg hover:text-accent-fg transition-colors focus-ring rounded px-1 inline-flex items-center"
+            className="min-h-[36px] max-md:min-h-[44px] max-md:py-1.5 text-xs font-medium text-accent-fg hover:text-accent-fg transition-colors focus-ring rounded px-1 inline-flex items-center"
           >
             Quên mật khẩu?
           </button>
@@ -177,7 +177,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
         <button
           type="button"
           onClick={onSwitchToRegister}
-          className="text-accent-fg hover:text-accent-fg font-semibold underline"
+          className="tap-44 text-accent-fg hover:text-accent-fg font-semibold underline"
         >
           Đăng ký ngay
         </button>

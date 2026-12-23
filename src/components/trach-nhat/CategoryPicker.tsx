@@ -17,7 +17,7 @@ const CategoryPicker: React.FC<CategoryPickerProps> = ({ cats, onToggle }) => (
       <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
         1. Nhóm việc
       </h3>
-      <span className="text-[11px] text-ink-mute">{cats.length} đã chọn</span>
+      <span className="text-[11px] max-md:text-[12px] text-ink-mute">{cats.length} đã chọn</span>
     </div>
     <div className="grid grid-cols-2 gap-1.5">
       {CATEGORY_GROUPS.map((g) => {
@@ -41,7 +41,7 @@ const CategoryPicker: React.FC<CategoryPickerProps> = ({ cats, onToggle }) => (
         );
       })}
     </div>
-    <p className="text-[11px] text-ink-mute mt-2 leading-relaxed">
+    <p className="text-[11px] max-md:text-[12px] text-ink-mute mt-2 leading-relaxed">
       Chọn nhiều nhóm = cần ngày hợp cho tất cả các việc đã chọn.
     </p>
   </div>

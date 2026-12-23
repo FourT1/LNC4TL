@@ -7,13 +7,11 @@ import {
   requestPermission,
   sendNotification,
 } from '@tauri-apps/plugin-notification';
-import { dateToIsoDate, pad2 } from '../../core/shared/date_format';
+import { eventFallsOn } from '../../core/calendar/event_match';
+import { dateToIsoDate } from '../../core/shared/date_format';
 import type { CalendarEvent } from '../../core/types';
 import { isTauriRuntime } from './connection';
 import { getEvents } from './events_repo';
-
-/** Năm nhuận Dương lịch: chia hết cho 4 nhưng không chia hết cho 100, hoặc chia hết cho 400 */
-const isLeapYear = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
 
 export interface UpcomingSpecialEvent {
   /** Ngày diễn ra sự kiện (YYYY-MM-DD) */
@@ -40,22 +38,9 @@ export async function getUpcomingSpecialEvents(
 
   for (let offset = 0; offset <= days; offset++) {
     const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + offset);
-    // 'mm-dd' (bỏ phần năm) để so khớp sự kiện lặp hằng năm
-    const mmdd = `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
     const key = dateToIsoDate(d);
     for (const e of allEvents) {
-      if (e.isRecurring) {
-        const eMmdd = e.solarDate.slice(5, 10);
-        // Sự kiện 29/02 được nhắc vào 28/02 ở năm không nhuận
-        const match =
-          eMmdd === mmdd ||
-          (eMmdd === '02-29' && mmdd === '02-28' && !isLeapYear(d.getFullYear()));
-        if (match) {
-          hits.push({ date: key, daysLeft: offset, event: e });
-        }
-      } else if (e.solarDate === key) {
-        hits.push({ date: key, daysLeft: offset, event: e });
-      }
+      if (eventFallsOn(e, key)) hits.push({ date: key, daysLeft: offset, event: e });
     }
   }
   return hits;

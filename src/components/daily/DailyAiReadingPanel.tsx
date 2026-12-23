@@ -45,7 +45,7 @@ const DailyAiReadingPanel: React.FC<DailyAiReadingPanelProps> = ({
           type="button"
           onClick={onUpgrade}
           disabled={upgradingAi}
-          className="min-h-[40px] sm:min-h-0 px-2 sm:px-2.5 py-2 sm:py-1 rounded-lg bg-paper-sunk hover:bg-line border border-line text-ink hover:text-accent-fg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 focus-ring"
+          className="min-h-[44px] sm:min-h-0 px-2 sm:px-2.5 py-2 sm:py-1 rounded-lg bg-paper-sunk hover:bg-line border border-line text-ink hover:text-accent-fg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 focus-ring"
           title="Bấm độn sâu qua AI Gateway cho ngày đang xem"
         >
           <RefreshCw
@@ -59,7 +59,7 @@ const DailyAiReadingPanel: React.FC<DailyAiReadingPanelProps> = ({
         <button
           type="button"
           onClick={onOpenMasterChat}
-          className="min-h-[40px] sm:min-h-0 px-2 sm:px-2.5 py-2 sm:py-1 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/40 text-accent-fg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-ring"
+          className="min-h-[44px] sm:min-h-0 px-2 sm:px-2.5 py-2 sm:py-1 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/40 text-accent-fg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-ring"
         >
           <MessageSquare className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
           <span className="truncate py-[0.08em]">Hỏi Đại Sư<span className="hidden sm:inline"> Tử Vi AI</span></span>
@@ -68,7 +68,7 @@ const DailyAiReadingPanel: React.FC<DailyAiReadingPanelProps> = ({
           type="button"
           onClick={onToggleExpanded}
           aria-expanded={aiExpanded}
-          className="min-h-[40px] sm:min-h-0 px-2.5 py-2 sm:py-1 rounded-lg bg-paper-sunk hover:bg-line border border-line text-ink-soft text-xs font-medium inline-flex items-center justify-center gap-1 transition-colors focus-ring"
+          className="min-h-[44px] sm:min-h-0 px-2.5 py-2 sm:py-1 rounded-lg bg-paper-sunk hover:bg-line border border-line text-ink-soft text-xs font-medium inline-flex items-center justify-center gap-1 transition-colors focus-ring"
         >
           {aiExpanded ? (
             <>
@@ -104,7 +104,7 @@ const DailyAiReadingPanel: React.FC<DailyAiReadingPanelProps> = ({
         </h4>
         <span className="badge-gold num-tabular shrink-0">{dailyAi.reading.score}/100đ</span>
       </div>
-      <p className="text-xs text-accent-fg/90 font-medium">
+      <p className="text-xs max-md:text-[14px] text-accent-fg/90 font-medium">
         • {dailyAi.reading.menhSummary}
       </p>
       <p className="text-sm text-ink leading-relaxed">
@@ -115,7 +115,7 @@ const DailyAiReadingPanel: React.FC<DailyAiReadingPanelProps> = ({
         🌿 <strong className="text-ink">Cảm xúc &amp; Sức khỏe:</strong>{' '}
         {dailyAi.reading.emotionHealth}
       </p>
-      <p className="text-xs text-accent-fg/90 pt-1.5 border-t border-line">
+      <p className="text-xs max-md:text-[14px] text-accent-fg/90 pt-1.5 border-t border-line">
         💡 {dailyAi.reading.actionTip}
       </p>
     </div>
