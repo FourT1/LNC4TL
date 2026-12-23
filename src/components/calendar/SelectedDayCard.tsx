@@ -17,7 +17,7 @@ interface SelectedDayCardProps {
   info: LunarDateInfo | null;
   holiday: string | null;
   dayScore: DayScore | null;
-  /** Điểm đã tính theo lá số; false → ghi rõ là điểm chung của ngày */
+  /** Điểm đã tính theo lá số; false → ghi rõ là chưa theo lá số */
   personalized: boolean;
   events: CalendarEvent[];
   mascotGender?: '男' | '女' | null;
@@ -57,7 +57,7 @@ const SelectedDayCard: React.FC<SelectedDayCardProps> = ({
         <p className="mt-1.5 flex items-baseline gap-2">
           <span className="text-[28px] leading-none font-bold text-ink num-tabular">{dayScore.overall}</span>
           <span className="text-base font-bold text-ink">{DAY_CATEGORY_LABEL[dayScore.category]}</span>
-          {!personalized && <span className="text-xs text-ink-soft">điểm chung</span>}
+          {!personalized && <span className="text-xs text-ink-soft">chưa theo lá số</span>}
         </p>
       )}
     </div>

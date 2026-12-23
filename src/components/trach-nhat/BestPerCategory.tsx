@@ -4,8 +4,7 @@
 // ============================================================================
 import React from 'react';
 import { ChevronDown, ChevronUp, Star } from 'lucide-react';
-import { DO_MANH_COLOR, DO_MANH_LABEL } from '../../core/trach_nhat';
-import type { DoManh } from '../../core/trach_nhat';
+import { DO_MANH_COLOR } from '../../core/trach_nhat';
 import { formatDMY } from '../../core/calendar_engine';
 import { toDate } from './dateHelpers';
 import type { BestPerCategory as BestList } from './useTrachNhatSearch';
@@ -13,7 +12,6 @@ import type { BestPerCategory as BestList } from './useTrachNhatSearch';
 export interface BestPerCategoryProps {
   best: BestList | null;
   bestOpen: boolean;
-  minLevel: DoManh;
   onToggle: () => void;
   onDateSelect: (date: Date) => void;
 }
@@ -21,7 +19,6 @@ export interface BestPerCategoryProps {
 const BestPerCategory: React.FC<BestPerCategoryProps> = ({
   best,
   bestOpen,
-  minLevel,
   onToggle,
   onDateSelect,
 }) => (
@@ -73,7 +70,7 @@ const BestPerCategory: React.FC<BestPerCategoryProps> = ({
               </button>
             ) : (
               <p className="text-[11px] max-md:text-[12px] text-ink-mute mt-0.5">
-                Không có ngày đạt mức {DO_MANH_LABEL[minLevel].toLowerCase()}
+                Không có ngày đạt mức đang lọc
               </p>
             )}
           </div>

@@ -2,6 +2,8 @@
 // trach_nhat/constants.ts — Nhãn, nhóm việc, trọng số và bảng điểm của Trạch Nhật
 // ============================================================================
 import { NGHI_KY } from '../calendar/han_viet_dict';
+import { DAY_CATEGORY_LABEL } from '../day_labels';
+import type { DayCategory } from '../types';
 import type { DoManh, QuanHeTuoi, TuoiLoc, ViecCategory } from './types';
 
 export const DO_MANH_ORDER: Record<DoManh, number> = {
@@ -12,18 +14,23 @@ export const DO_MANH_ORDER: Record<DoManh, number> = {
   canTranh: 1,
 };
 
-export const DO_MANH_LABEL: Record<DoManh, string> = {
-  ratTot: 'Rất tốt',
-  tot: 'Tốt',
-  kha: 'Khá tốt',
-  binhThuong: 'Bình thường',
-  canTranh: 'Cần tránh',
+/** 5 mức của engine quy về 4 mức hiển thị dùng chung với Lịch và Hôm Nay ("khá" gộp vào Bình Thường) */
+const DO_MANH_CATEGORY: Record<DoManh, DayCategory> = {
+  ratTot: 'excellent',
+  tot: 'good',
+  kha: 'neutral',
+  binhThuong: 'neutral',
+  canTranh: 'caution',
 };
+
+export function doManhLabel(level: DoManh): string {
+  return DAY_CATEGORY_LABEL[DO_MANH_CATEGORY[level]];
+}
 
 export const DO_MANH_COLOR: Record<DoManh, string> = {
   ratTot: 'text-emerald-700',
-  tot: 'text-lime-700',
-  kha: 'text-accent-fg',
+  tot: 'text-sky-700',
+  kha: 'text-ink-soft',
   binhThuong: 'text-ink-soft',
   canTranh: 'text-rose-700',
 };
@@ -173,20 +180,11 @@ export function hanToViet(han: string): string {
   return APP_HAN_TO_VI[han] || han;
 }
 
-/** Ngưỡng điểm → độ mạnh: ≥80 Rất tốt, ≥65 Tốt, ≥50 Khá, ≥32 Bình thường, còn lại Cần tránh. */
+/** Ngưỡng điểm → độ mạnh: ≥80 rất tốt, ≥65 tốt, ≥50 khá, ≥32 bình thường, còn lại cần tránh. */
 export function scoreToDoManh(score: number): DoManh {
   if (score >= 80) return 'ratTot';
   if (score >= 65) return 'tot';
   if (score >= 50) return 'kha';
   if (score >= 32) return 'binhThuong';
   return 'canTranh';
-}
-
-/** Nhãn ngắn, đồng bộ ngưỡng với scoreToDoManh để UI không mâu thuẫn. */
-export function scoreToNhan(score: number): string {
-  if (score >= 80) return 'Đại Cát';
-  if (score >= 65) return 'Cát';
-  if (score >= 50) return 'Tiểu Cát';
-  if (score >= 32) return 'Bình Hòa';
-  return 'Hung';
 }

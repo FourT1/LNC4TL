@@ -28,7 +28,7 @@ export interface BirthProfileRequiredModalProps {
 /**
  * Popup nhập/bổ sung trực tiếp Hồ sơ cá nhân (Tên hiển thị, Avatar, Ngày sinh Dương lịch, Giới tính, Giờ sinh Âm lịch)
  * với 2 cấp độ yêu cầu:
- * - `'birth_date'` (Trạch Nhật): cho phép để `"Chưa rõ giờ sinh"` (`-1`).
+ * - `'birth_date'` (Tìm Ngày Đẹp): cho phép để `"Chưa rõ giờ sinh"` (`-1`).
  * - `'full_chart'` (Tinh Bàn, Chi tiết Nhật Vận, Đại Sư Tử Vi AI): bắt buộc chọn khung giờ sinh `0..12`.
  */
 const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
@@ -231,7 +231,7 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
 
         {requirementLevel === 'birth_date' && (
           <p className="text-[11px] max-md:text-[12px] text-ink-soft leading-relaxed">
-            Có thể chọn Chưa rõ giờ sinh cho Trạch Nhật; nhập giờ sinh sẽ mở khoá thêm Tinh Bàn 12 cung.
+            Có thể chọn Chưa rõ giờ sinh cho Tìm Ngày Đẹp; nhập giờ sinh sẽ mở khoá thêm Tinh Bàn 12 cung.
           </p>
         )}
 

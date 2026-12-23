@@ -5,16 +5,24 @@ import React from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import {
   DO_MANH_COLOR,
-  DO_MANH_LABEL,
   QUAN_HE_TUOI_LABEL,
+  doManhLabel,
 } from '../../core/trach_nhat';
 import type { NgayTotResult } from '../../core/trach_nhat';
 import { formatDMY } from '../../core/calendar_engine';
+import { formatLunarShort } from '../../core/date_utils';
+import { DAY_CATEGORY_LABEL } from '../../core/day_labels';
+import type { DayScore } from '../../core/types';
+import { formatDateVN } from '../daily/daily_helpers';
 import { BAR_COLOR, TUOI_BADGE_CLASS, WEEKDAY } from './constants';
 import { toDate } from './dateHelpers';
 
 export interface DayCardProps {
   r: NgayTotResult;
+  /** Bố cục điện thoại: chữ lớn, kèm điểm chung của ngày */
+  mobile: boolean;
+  /** Điểm mà Lịch hiện cho cùng ngày, để bấm "Xem trên lịch" không thấy số lạ (undefined: đang tính) */
+  dayScore?: DayScore;
   /** Thứ hạng khi xem danh sách xếp theo điểm. */
   rank?: number;
   expanded: boolean;
@@ -23,12 +31,76 @@ export interface DayCardProps {
   onAdd: () => void;
 }
 
-const DayCard: React.FC<DayCardProps> = ({ r, rank, expanded, onToggle, onPick, onAdd }) => {
+const DayCard: React.FC<DayCardProps> = ({
+  r,
+  mobile,
+  dayScore,
+  rank,
+  expanded,
+  onToggle,
+  onPick,
+  onAdd,
+}) => {
   const color = DO_MANH_COLOR[r.doManh];
+
+  const badges = (
+    <>
+      <span className={r.hoangDao ? 'badge-emerald' : 'badge-red'}>
+        {r.hoangDao ? 'Hoàng Đạo' : 'Hắc Đạo'}
+      </span>
+      {r.truc && <span className="badge-gold">Trực {r.truc}</span>}
+      {r.nhiThapBatTu && (
+        <span className="badge-sky">
+          {r.nhiThapBatTu}
+          {r.nhiThapBatTuMo ? ` · ${r.nhiThapBatTuMo}` : ''}
+        </span>
+      )}
+      {r.info.lunarDay === 15 && <span className="badge-slate">Rằm</span>}
+      {r.quanHeTuoi?.map((x, idx) => (
+        <span
+          key={`${x.label}-${x.chi}-${idx}`}
+          className={TUOI_BADGE_CLASS[x.quanHe] ?? 'badge-slate'}
+        >
+          {x.label} ({x.chi}) · {QUAN_HE_TUOI_LABEL[x.quanHe]}
+        </span>
+      ))}
+    </>
+  );
 
   return (
     <div className="rounded-xl max-md:rounded-[18px] border border-line bg-paper-card/[0.88] md:bg-paper-rail/60 max-md:backdrop-blur-md overflow-hidden">
-      <div className="p-3">
+      {mobile && (
+        <div className="p-4 pb-3 space-y-2.5">
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <p className="text-base font-bold text-ink num-tabular">{formatDateVN(toDate(r))}</p>
+              <p className="text-sm text-ink-soft num-tabular">
+                Âm lịch {formatLunarShort(r.info.lunarDay, r.info.lunarMonth, r.info.isLeapMonth)} ·{' '}
+                {r.info.dayCanChi}
+              </p>
+            </div>
+            {rank !== undefined && (
+              <span className="shrink-0 text-sm font-bold text-ink-soft num-tabular">#{rank}</span>
+            )}
+          </div>
+          <div>
+            <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-ink">
+              Độ hợp với việc
+              <span className={`text-2xl leading-none font-bold num-tabular ${color}`}>{r.diem}</span>
+              <span className={`font-bold ${color}`}>{doManhLabel(r.doManh)}</span>
+            </p>
+            <p className="mt-1 text-xs text-ink-soft num-tabular">
+              Điểm chung của ngày{' '}
+              {dayScore ? `${dayScore.overall} · ${DAY_CATEGORY_LABEL[dayScore.category]}` : 'đang tính…'}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-1 [&>*]:whitespace-normal [&>*]:break-words [&>*]:max-w-full">
+            {badges}
+          </div>
+        </div>
+      )}
+
+      <div className="max-md:hidden p-3">
         <div className="flex items-start gap-2.5 sm:gap-3">
           <div className="w-14 shrink-0 rounded-lg bg-paper-sunk/70 border border-line/50 py-1.5 text-center">
             <div className={`text-2xl font-bold leading-none num-tabular ${color}`}>
@@ -50,31 +122,12 @@ const DayCard: React.FC<DayCardProps> = ({ r, rank, expanded, onToggle, onPick, 
               <span className="text-xs text-ink-soft md:text-ink-mute num-tabular">
                 {formatDMY(toDate(r))}
               </span>
-              <span className={`text-xs font-semibold ${color}`}>{r.nhan}</span>
             </div>
             <p className="text-sm text-accent-fg/90 mt-0.5 truncate py-[0.08em]">
               {r.info.lunarDayName} {r.info.lunarMonthName} · {r.info.dayCanChi}
             </p>
             <div className="flex flex-wrap gap-1 mt-1.5 max-md:[&>*]:whitespace-normal max-md:[&>*]:break-words max-md:[&>*]:max-w-full">
-              <span className={r.hoangDao ? 'badge-emerald' : 'badge-red'}>
-                {r.hoangDao ? 'Hoàng Đạo' : 'Hắc Đạo'}
-              </span>
-              {r.truc && <span className="badge-gold">Trực {r.truc}</span>}
-              {r.nhiThapBatTu && (
-                <span className="badge-sky">
-                  {r.nhiThapBatTu}
-                  {r.nhiThapBatTuMo ? ` · ${r.nhiThapBatTuMo}` : ''}
-                </span>
-              )}
-              {r.info.lunarDay === 15 && <span className="badge-slate">Rằm</span>}
-              {r.quanHeTuoi?.map((x, idx) => (
-                <span
-                  key={`${x.label}-${x.chi}-${idx}`}
-                  className={TUOI_BADGE_CLASS[x.quanHe] ?? 'badge-slate'}
-                >
-                  {x.label} ({x.chi}) · {QUAN_HE_TUOI_LABEL[x.quanHe]}
-                </span>
-              ))}
+              {badges}
             </div>
           </div>
 
@@ -84,7 +137,7 @@ const DayCard: React.FC<DayCardProps> = ({ r, rank, expanded, onToggle, onPick, 
               /100
             </div>
             <div className="text-[11px] max-md:text-[12px] text-ink-soft mt-1 whitespace-nowrap">
-              {DO_MANH_LABEL[r.doManh]}
+              {doManhLabel(r.doManh)}
             </div>
           </div>
         </div>
@@ -102,7 +155,7 @@ const DayCard: React.FC<DayCardProps> = ({ r, rank, expanded, onToggle, onPick, 
           type="button"
           onClick={onToggle}
           aria-expanded={expanded}
-          className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1 text-xs text-ink-soft hover:text-ink transition-colors self-start sm:self-auto focus-ring"
+          className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1 text-xs max-md:text-[14px] text-ink-soft hover:text-ink transition-colors self-start sm:self-auto focus-ring"
         >
           {expanded ? (
             <ChevronUp className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
@@ -115,14 +168,14 @@ const DayCard: React.FC<DayCardProps> = ({ r, rank, expanded, onToggle, onPick, 
           <button
             type="button"
             onClick={onAdd}
-            className="btn-secondary min-h-[44px] sm:min-h-0 text-xs py-2 sm:py-1 px-2.5 inline-flex items-center justify-center focus-ring"
+            className="btn-secondary min-h-[44px] sm:min-h-0 text-xs max-md:text-[14px] py-2 sm:py-1 px-2.5 inline-flex items-center justify-center focus-ring"
           >
             Thêm sự kiện
           </button>
           <button
             type="button"
             onClick={onPick}
-            className="btn-primary btn-quiet min-h-[44px] sm:min-h-0 text-xs py-2 sm:py-1 px-2.5 inline-flex items-center justify-center focus-ring"
+            className="btn-primary btn-quiet min-h-[44px] sm:min-h-0 text-xs max-md:text-[14px] py-2 sm:py-1 px-2.5 inline-flex items-center justify-center focus-ring"
           >
             Xem trên lịch
           </button>
@@ -137,7 +190,7 @@ const DayCard: React.FC<DayCardProps> = ({ r, rank, expanded, onToggle, onPick, 
             </p>
             <ul className="space-y-0.5">
               {r.lyDo.map((l, i) => (
-                <li key={i} className="text-xs leading-relaxed text-ink-soft">
+                <li key={i} className="text-xs max-md:text-[14px] leading-relaxed text-ink-soft">
                   <span
                     className={`num-tabular ${
                       l.huong === 'cong' ? 'text-emerald-700' : 'text-rose-700'

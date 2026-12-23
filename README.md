@@ -14,12 +14,12 @@
 
 Thanh điều hướng đáy (`MobileBottomNav`) có 4 mục:
 
-1. **Lịch (`Tab3_FengShuiCalendar`)**: Lịch tháng âm dương, ngày lễ Việt Nam, sự kiện cá nhân; chấm điểm ngày tốt/xấu trong **Web Worker (`score.worker.ts`)**. **Tìm Ngày Đẹp (`TrachNhatPanel`)** tìm ngày theo nhóm việc bằng engine `src/core/trach_nhat/`.
-2. **Nhật Vận (`Tab1_DailyDashboard`)**: Can Chi, Trực, Nhị Thập Bát Tú, Nghi/Kỵ, sao Lưu Nhật theo lá số, sự kiện và nhật ký trong ngày, luận giải AI.
+1. **Hôm Nay (`HomNayView`)**, màn mở đầu: điểm và nhãn của ngày, lý do chính, việc nên làm và nên tránh; thời tiết theo GPS hoặc tỉnh/thành tự chọn; sự kiện và ngày lễ 7 ngày tới; ghi chú; phân tích điểm, sao Lưu Nhật và luận giải AI.
+2. **Lịch (`Tab3_FengShuiCalendar`)**: Lịch tháng âm dương, ngày lễ Việt Nam, sự kiện cá nhân; chấm điểm ngày tốt/xấu trong **Web Worker (`score.worker.ts`)**. **Tìm Ngày Đẹp (`TrachNhatPanel`)** tìm ngày theo nhóm việc bằng engine `src/core/trach_nhat/`.
 3. **Tinh Bàn (`Tab4_FullChart`)**: An sao 12 cung bằng `iztro`, chính tinh, phụ tinh, Tứ Hóa, Đại Vận; hỏi đáp với **Đại Sư Tử Vi AI (`MasterTuViChatModal`)**.
-4. **Hồ Sơ (`AccountSwitchModal`)**: Hồ sơ Bản Mệnh, mật khẩu, giao diện; tài khoản admin có thêm cấu hình AI và Supabase.
+4. **Hồ Sơ (`AccountSettingsContent`)**: Hồ sơ Bản Mệnh, mật khẩu, giao diện; tài khoản admin có thêm cấu hình AI, Supabase và sao lưu dữ liệu.
 
-Ngoài ra có pop-up **Chào Ngày Mới (`ReminderPopup`)** nhắc sự kiện kèm dự báo thời tiết theo GPS hoặc tỉnh/thành tự chọn.
+Bản Windows mở vào Lịch, có pop-up **Chào Ngày Mới (`ReminderPopup`)** và màn **Chi tiết Nhật Vận (`Tab1_DailyDashboard`)** thay cho Hôm Nay.
 
 ### AI Gateway
 Mọi câu hỏi tới Đại Sư AI đi qua Supabase Edge Function `master-ai-gateway`. Admin chọn nguồn AI, model và lưu API Key trong **Hồ Sơ → AI**; key nằm trên Supabase Vault qua Edge Function `vault-key-escrow`, không lưu trên máy. Nguồn AI phải là địa chỉ HTTPS công khai vì được gọi từ máy chủ Supabase.
@@ -91,6 +91,7 @@ LNC4TL/
 │   ├── android-dev.ps1     # Chạy chế độ dev trên điện thoại Android
 │   ├── android-keystore.ps1# Tạo khóa ký APK
 │   ├── build-app.ps1       # Build bộ cài Windows (tuỳ chọn)
+│   ├── build-ban-thu.ps1   # Build APK "LNC Thử", cài song song với app chính
 │   ├── build-theme-assets.ts / build-pwa-icons.ts  # Sinh ảnh giao diện, biểu tượng
 │   └── release.ps1         # Phát hành: build APK đã ký, gắn tag, tạo GitHub Release
 ├── supabase/templates/     # Mẫu email xác nhận đăng ký, đặt lại mật khẩu

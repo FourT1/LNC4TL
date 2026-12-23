@@ -67,7 +67,6 @@ export interface NgayTotResult {
   info: LunarDateInfo;
   diem: number;
   doManh: DoManh;
-  nhan: string;
   lyDo: LyDoDiem[];
   viecNen: ViecTrongDiem[];
   viecTranh: ViecTrongDiem[];

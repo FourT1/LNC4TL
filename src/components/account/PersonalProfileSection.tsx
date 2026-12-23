@@ -147,7 +147,7 @@ const PersonalProfileSection: React.FC<PersonalProfileSectionProps> = ({
                 </>
               ) : (
                 <span className="text-accent-fg/90">
-                  Chưa nhập ngày giờ sinh — bổ sung bên dưới để mở khoá Trạch Nhật &amp; Tinh Bàn 12 Cung.
+                  Chưa nhập ngày giờ sinh — bổ sung bên dưới để mở khoá Tìm Ngày Đẹp &amp; Tinh Bàn 12 Cung.
                 </span>
               )}
             </p>
@@ -174,7 +174,7 @@ const PersonalProfileSection: React.FC<PersonalProfileSectionProps> = ({
           ) : hasBirthDateOnly ? (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-accent/15 border border-accent/35 text-[11px] max-md:text-[12px] font-semibold text-accent-fg">
               <Sparkles className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
-              <span>Đủ ngày sinh Trạch Nhật</span>
+              <span>Đủ để Tìm Ngày Đẹp</span>
             </span>
           ) : null}
         </div>
@@ -192,7 +192,7 @@ const PersonalProfileSection: React.FC<PersonalProfileSectionProps> = ({
             Thông tin Hồ sơ Mệnh Lý Cá nhân
           </h3>
           <p className="hidden md:block text-[11px] max-md:text-[12px] text-ink-soft mt-0.5 leading-relaxed">
-            Mọi tính toán Lịch Vạn Niên, Trạch Nhật, Tinh Bàn 12 Cung và Đại Sư Tử Vi AI đều căn cứ trực tiếp trên hồ sơ này.
+            Mọi tính toán Lịch Vạn Niên, Tìm Ngày Đẹp, Tinh Bàn 12 Cung và Đại Sư Tử Vi AI đều căn cứ trực tiếp trên hồ sơ này.
           </p>
         </div>
 
@@ -238,7 +238,7 @@ const PersonalProfileSection: React.FC<PersonalProfileSectionProps> = ({
           Chưa rõ giờ sinh vẫn dùng được Tìm Ngày Đẹp; có giờ sinh mới có Tinh Bàn và điểm ngày theo lá số.
         </p>
         <p className="hidden md:block text-[11px] max-md:text-[12px] text-ink-soft leading-relaxed">
-          Nếu chưa nhớ chính xác giờ sinh, bạn có thể để <strong>Chưa rõ giờ sinh</strong> để dùng Tìm Ngày Đẹp (Trạch Nhật); khi bổ sung giờ sinh Âm lịch sẽ mở khoá trọn vẹn Tinh Bàn 12 Cung và Nhật Vận.
+          Nếu chưa nhớ chính xác giờ sinh, bạn có thể để <strong>Chưa rõ giờ sinh</strong> để dùng Tìm Ngày Đẹp; khi bổ sung giờ sinh Âm lịch sẽ mở khoá trọn vẹn Tinh Bàn 12 Cung và Nhật Vận.
         </p>
 
         <div className="flex justify-end pt-2 border-t border-line/90">

@@ -35,14 +35,13 @@ export {
   CATEGORY_GROUPS,
   CATEGORY_LABEL,
   DO_MANH_COLOR,
-  DO_MANH_LABEL,
+  doManhLabel,
   DO_MANH_ORDER,
   HAN_TO_CATEGORY,
   QUAN_HE_TUOI_LABEL,
   TUOI_LOC_LABEL,
   hanToViet,
   scoreToDoManh,
-  scoreToNhan,
 } from './constants';
 export { isWeekend, startOfDay, toDateKey } from './date_helpers';
 export { buildTuoiInfoFromSolarDate, getDayChi, getQuanHeTuoi } from './tuoi';

@@ -17,7 +17,6 @@ import {
   TRUC_XAU,
   hanToViet,
   scoreToDoManh,
-  scoreToNhan,
 } from './constants';
 import { isWeekend, startOfDay, toDateKey } from './date_helpers';
 import { getDayContext, type DayContext } from './day_context';
@@ -313,7 +312,6 @@ export function scoreWithContext(date: Date, ctx: DayContext, tieuChi: TieuChiLo
     info,
     diem,
     doManh,
-    nhan: scoreToNhan(diem),
     lyDo,
     viecNen,
     viecTranh,

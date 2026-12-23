@@ -18,6 +18,7 @@ import type {
 } from '../../core/trach_nhat';
 import { UNKNOWN_BIRTH_TIME_INDEX, validateSolarBirthDate } from '../../core/auth';
 import type { PersonProfile } from '../../core/types';
+import { DEFAULT_MIN_LEVEL, DEFAULT_RANGE_DAYS } from './constants';
 import { addDays, parseIso, resultMonthKey, toIso } from './dateHelpers';
 
 /** Số dòng hiển thị mỗi lần (ban đầu và mỗi lần bấm "Xem thêm"). */
@@ -32,7 +33,14 @@ export interface ResultGroup {
   days: NgayTotResult[];
 }
 
-export function useTrachNhatSearch(selectedDate: Date, userProfile: PersonProfile | null) {
+/**
+ * @param autoSearch Điện thoại: đổi việc hay bộ lọc là tìm lại ngay. Windows: chỉ tìm khi bấm nút.
+ */
+export function useTrachNhatSearch(
+  selectedDate: Date,
+  userProfile: PersonProfile | null,
+  autoSearch = false
+) {
   const hasValidSelfBirth = Boolean(
     userProfile?.solarBirthDate && validateSolarBirthDate(userProfile.solarBirthDate)
   );
@@ -42,8 +50,8 @@ export function useTrachNhatSearch(selectedDate: Date, userProfile: PersonProfil
 
   const [cats, setCats] = useState<ViecCategory[]>(['honNhan']);
   const [startIso, setStartIso] = useState(() => toIso(selectedDate));
-  const [rangeDays, setRangeDays] = useState(90);
-  const [minLevel, setMinLevel] = useState<DoManh>('kha');
+  const [rangeDays, setRangeDays] = useState(DEFAULT_RANGE_DAYS);
+  const [minLevel, setMinLevel] = useState<DoManh>(DEFAULT_MIN_LEVEL);
   const [onlyHuangDao, setOnlyHuangDao] = useState(false);
   const [onlyWeekend, setOnlyWeekend] = useState(false);
   const [onlyRam, setOnlyRam] = useState(false);
@@ -108,8 +116,15 @@ export function useTrachNhatSearch(selectedDate: Date, userProfile: PersonProfil
   }, [defaultPartnerGender]);
 
   const toggleCat = (cat: ViecCategory) => {
-    setCats((prev) => (prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]));
+    setCats((prev) => {
+      if (!prev.includes(cat)) return [...prev, cat];
+      // Tự tìm thì luôn phải còn ít nhất một việc
+      return autoSearch && prev.length === 1 ? prev : prev.filter((c) => c !== cat);
+    });
   };
+
+  /** Chuyển hẳn sang một việc (bỏ các việc đang chọn khác). */
+  const selectOnlyCat = (cat: ViecCategory) => setCats([cat]);
 
   const runSearch = useCallback(() => {
     if (cats.length === 0) {
@@ -120,7 +135,8 @@ export function useTrachNhatSearch(selectedDate: Date, userProfile: PersonProfil
       setError('Ngày bắt đầu không hợp lệ.');
       return;
     }
-    if (hasHonNhan && partnerTrimmed !== '' && !isPartnerDateValid) {
+    // Tự tìm: đang gõ dở ngày sinh đối phương thì tạm chưa tính, không báo lỗi giữa chừng
+    if (!autoSearch && hasHonNhan && partnerTrimmed !== '' && !isPartnerDateValid) {
       setError(
         'Ngày sinh đối phương chưa đúng định dạng dd/mm/yyyy (hoặc bấm Xoá nhanh nếu chưa dùng).'
       );
@@ -154,6 +170,7 @@ export function useTrachNhatSearch(selectedDate: Date, userProfile: PersonProfil
       setResults([]);
     }
   }, [
+    autoSearch,
     cats,
     startDate,
     hasHonNhan,
@@ -169,25 +186,27 @@ export function useTrachNhatSearch(selectedDate: Date, userProfile: PersonProfil
     activePartnerTemp,
   ]);
 
-  // Tự tìm một lần khi mở panel.
+  // Tìm một lần khi mở panel; ở chế độ tự tìm thì tìm lại mỗi khi bộ lọc đổi.
   useEffect(() => {
-    if (mountedRef.current) return;
+    if (mountedRef.current && !autoSearch) return;
     mountedRef.current = true;
     runSearch();
-  }, [runSearch]);
+  }, [runSearch, autoSearch]);
 
   const handleReset = () => {
     setCats(['honNhan']);
     setStartIso(toIso(selectedDate));
-    setRangeDays(90);
-    setMinLevel('kha');
+    setRangeDays(DEFAULT_RANGE_DAYS);
+    setMinLevel(DEFAULT_MIN_LEVEL);
     setOnlyHuangDao(false);
     setOnlyWeekend(false);
     setOnlyRam(false);
     setTuoiLoc(defaultTuoi);
     clearPartnerTemp();
-    setResults(null);
-    setRangeUsed(null);
+    if (!autoSearch) {
+      setResults(null);
+      setRangeUsed(null);
+    }
     setBest(null);
     setBestOpen(false);
     setExpandedKey(null);
@@ -267,6 +286,18 @@ export function useTrachNhatSearch(selectedDate: Date, userProfile: PersonProfil
     }));
   }, [ordered, sortMode]);
 
+  /** Số điều kiện khác mặc định, không kể việc đang chọn */
+  const changedFilterCount = [
+    startIso !== toIso(selectedDate),
+    rangeDays !== DEFAULT_RANGE_DAYS,
+    minLevel !== DEFAULT_MIN_LEVEL,
+    onlyHuangDao,
+    onlyWeekend,
+    onlyRam,
+    tuoiLoc !== defaultTuoi,
+    activePartnerTemp !== null,
+  ].filter(Boolean).length;
+
   const eventTitle = cats.length > 0 ? CATEGORY_EVENT_TITLE[cats[0]] : 'Sự kiện';
 
   const showMore = () => setVisibleCount((n) => n + PAGE_SIZE);
@@ -277,6 +308,8 @@ export function useTrachNhatSearch(selectedDate: Date, userProfile: PersonProfil
     // Bộ lọc
     cats,
     toggleCat,
+    selectOnlyCat,
+    changedFilterCount,
     startIso,
     setStartIso,
     rangeDays,

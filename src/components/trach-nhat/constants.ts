@@ -1,5 +1,5 @@
 // ============================================================================
-// trach-nhat/constants.ts — Hằng số hiển thị dùng chung cho bảng Trạch Nhật
+// trach-nhat/constants.ts — Hằng số hiển thị dùng chung cho Tìm Ngày Đẹp
 // (nhãn ngắn, màu nhãn/thanh điểm, các lựa chọn bộ lọc). Không tính lịch.
 // ============================================================================
 import type { DoManh, TuoiLoc, ViecCategory } from '../../core/trach_nhat';
@@ -10,8 +10,14 @@ export const WEEKDAY = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 /** Các khoảng tìm kiếm có sẵn (số ngày). */
 export const RANGE_PRESETS = [30, 90, 180, 365];
 
-/** Các mức độ mạnh tối thiểu cho phép chọn. */
-export const MIN_OPTIONS: DoManh[] = ['ratTot', 'tot', 'kha', 'binhThuong'];
+/** Mức tối thiểu cho phép chọn (ngày Cần Tránh không bao giờ nằm trong kết quả). */
+export const MIN_OPTIONS: Array<{ level: DoManh; label: string }> = [
+  { level: 'ratTot', label: 'Chỉ Đại Cát' },
+  { level: 'tot', label: 'Từ Tốt trở lên' },
+  { level: 'binhThuong', label: 'Từ Bình Thường trở lên' },
+];
+export const DEFAULT_MIN_LEVEL: DoManh = 'tot';
+export const DEFAULT_RANGE_DAYS = 90;
 
 /** Nhãn ngắn của từng nhóm việc trên nút chọn. */
 export const CATEGORY_SHORT: Record<ViecCategory, string> = {
@@ -40,7 +46,7 @@ export const TUOI_BADGE_CLASS: Record<string, string> = {
 export const BAR_COLOR: Record<DoManh, string> = {
   ratTot: 'bg-emerald-700',
   tot: 'bg-sky-700',
-  kha: 'bg-accent-hover',
+  kha: 'bg-line-strong',
   binhThuong: 'bg-line-strong',
   canTranh: 'bg-rose-700',
 };

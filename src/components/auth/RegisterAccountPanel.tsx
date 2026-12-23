@@ -134,7 +134,7 @@ const RegisterAccountPanel: React.FC<RegisterAccountPanelProps> = ({
           aria-hidden="true"
         />
         <p>
-          Thông tin ngày giờ sinh sẽ được nhập nhanh ngay khi bạn mở các tính năng Tử Vi hoặc Trạch Nhật, đồng thời tự động đồng bộ qua tài khoản Email của bạn.
+          Thông tin ngày giờ sinh sẽ được nhập nhanh ngay khi bạn mở Tử Vi hoặc Tìm Ngày Đẹp, đồng thời tự động đồng bộ qua tài khoản Email của bạn.
         </p>
       </div>
 

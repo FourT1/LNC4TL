@@ -86,7 +86,7 @@ const HomNayView: React.FC<HomNayViewProps> = ({
       {!canRenderNatal && (
         <section aria-label="Hoàn thiện hồ sơ" className="card max-md:rounded-[16px] max-md:p-4 space-y-3">
           <p className="text-sm text-ink leading-relaxed">
-            Đây là điểm chung của ngày. Thêm ngày và giờ sinh để xem điểm theo lá số của bạn.
+            Điểm này chưa tính theo lá số. Thêm ngày và giờ sinh để xem điểm của riêng bạn.
           </p>
           <button
             type="button"
