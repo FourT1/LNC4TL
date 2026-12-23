@@ -4,7 +4,7 @@
 // ============================================================================
 import React from 'react';
 import { Info, RotateCcw, Search } from 'lucide-react';
-import { DO_MANH_LABEL, TUOI_LOC_LABEL } from '../../core/trach_nhat_engine';
+import { DO_MANH_LABEL, TUOI_LOC_LABEL } from '../../core/trach_nhat';
 import type { PersonProfile } from '../../core/types';
 import { formatDMY } from '../../core/calendar_engine';
 import { MIN_OPTIONS, RANGE_PRESETS, TUOI_OPTIONS } from './constants';

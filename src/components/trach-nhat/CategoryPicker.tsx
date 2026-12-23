@@ -2,8 +2,8 @@
 // trach-nhat/CategoryPicker.tsx — Bước 1: chọn một hoặc nhiều nhóm việc
 // ============================================================================
 import React from 'react';
-import { CATEGORY_GROUPS } from '../../core/trach_nhat_engine';
-import type { ViecCategory } from '../../core/trach_nhat_engine';
+import { CATEGORY_GROUPS } from '../../core/trach_nhat';
+import type { ViecCategory } from '../../core/trach_nhat';
 import { CATEGORY_SHORT } from './constants';
 
 export interface CategoryPickerProps {

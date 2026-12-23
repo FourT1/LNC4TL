@@ -2,7 +2,7 @@
 // trach-nhat/constants.ts — Hằng số hiển thị dùng chung cho bảng Trạch Nhật
 // (nhãn ngắn, màu nhãn/thanh điểm, các lựa chọn bộ lọc). Không tính lịch.
 // ============================================================================
-import type { DoManh, TuoiLoc, ViecCategory } from '../../core/trach_nhat_engine';
+import type { DoManh, TuoiLoc, ViecCategory } from '../../core/trach_nhat';
 
 /** Nhãn thứ trong tuần, chỉ số 0 = Chủ nhật. */
 export const WEEKDAY = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];

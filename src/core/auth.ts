@@ -29,7 +29,7 @@ import {
   type SupabaseAuthUserPayload,
   type SupabaseHttpResult,
   type SupabaseTokenBundle,
-} from './supabase_client';
+} from './supabase';
 import { SUPABASE_SCHEMA_SQL } from './supabase/schema_sql';
 import { safeTrim } from './shared/text';
 import {

@@ -8,14 +8,14 @@ import {
   bestDayPerCategory,
   buildTuoiInfoFromSolarDate,
   findGoodDays,
-} from '../../core/trach_nhat_engine';
+} from '../../core/trach_nhat';
 import type {
   DoManh,
   NgayTotResult,
   PartnerTempInput,
   TuoiLoc,
   ViecCategory,
-} from '../../core/trach_nhat_engine';
+} from '../../core/trach_nhat';
 import { UNKNOWN_BIRTH_TIME_INDEX, validateSolarBirthDate } from '../../core/auth';
 import type { PersonProfile } from '../../core/types';
 import { addDays, parseIso, resultMonthKey, toIso } from './dateHelpers';

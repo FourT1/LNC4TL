@@ -1,6 +1,6 @@
 // ============================================================================
 // supabase/index.ts — Barrel của client Supabase thuần TypeScript.
-// Chỉ export API công khai (giống `core/supabase_client.ts` cũ).
+// Chỉ export API công khai; nơi khác import từ `core/supabase`.
 // ============================================================================
 
 export type { SupabaseAuthUserPayload, SupabaseTokenBundle, SupabaseHttpResult } from './types';

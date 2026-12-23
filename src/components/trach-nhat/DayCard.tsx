@@ -7,8 +7,8 @@ import {
   DO_MANH_COLOR,
   DO_MANH_LABEL,
   QUAN_HE_TUOI_LABEL,
-} from '../../core/trach_nhat_engine';
-import type { NgayTotResult } from '../../core/trach_nhat_engine';
+} from '../../core/trach_nhat';
+import type { NgayTotResult } from '../../core/trach_nhat';
 import { formatDMY } from '../../core/calendar_engine';
 import { BAR_COLOR, TUOI_BADGE_CLASS, WEEKDAY } from './constants';
 import { toDate } from './dateHelpers';

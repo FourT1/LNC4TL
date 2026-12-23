@@ -1,6 +1,7 @@
 // ============================================================================
-// ai_chat_service.ts — Barrel Facade giữ 100% tương thích đường dẫn import
-// (Tách thành các module chuyên biệt trong src/core/ai/*; không import React)
+// ai_chat_service.ts — Cổng chung của dịch vụ AI: cấu hình gateway, client Edge
+// Function (`vault-key-escrow` cho Admin, `master-ai-gateway` cho mọi người dùng),
+// xếp hạng/dò model và prompt Đại Sư. Phần thân nằm trong src/core/ai/*.
 // ============================================================================
 
 export {
@@ -23,21 +24,23 @@ export {
 
 export {
   SWITCHABLE_HTTP_STATUSES,
-  scoreModelQuality,
-  rankModelsBestToWorst,
   classifyGatewayError,
+  isSwitchableModelError,
+} from './ai/gateway/errors';
+export {
+  buildSmartProbeQueue,
+  rankModelsBestToWorst,
+  scoreModelQuality,
+} from './ai/gateway/model_ranking';
+export type { FindWorkingModelResult, GatewayConnectionTestResult } from './ai/gateway/types';
+export {
+  autoFindVaultWorkingModel,
+  fetchVaultAiGatewayModels,
   fetchVaultAiGatewayStatus,
   saveVaultAiGatewayConfig,
   testVaultAiGateway,
-  fetchVaultAiGatewayModels,
-  autoFindVaultWorkingModel,
-  isSwitchableModelError,
-  buildSmartProbeQueue,
-  callMasterGatewayCompletion,
-  callWithAutoFailover,
-  type GatewayConnectionTestResult,
-  type FindWorkingModelResult,
-} from './ai/gateway_transport';
+} from './ai/gateway/vault_client';
+export { callMasterGatewayCompletion, callWithAutoFailover } from './ai/gateway/master_client';
 
 export {
   buildFullAstroContext,

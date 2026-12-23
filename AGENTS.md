@@ -86,8 +86,8 @@ Remove-Item -LiteralPath .tauri-build.json -Force
 - Khóa ký chỉ nằm ở `%USERPROFILE%\LNC-keystore`, không commit, không đưa lên GitHub. Agent không nhập mật khẩu khóa.
 
 ## 4. Encoding / kiểu xuống dòng
-- `src/core/trach_nhat_engine.ts`: **LF**.
-- `src/components/TrachNhatPanel.tsx`: **CRLF** — giữ nguyên khi ghi.
+- Git lưu **LF** cho mọi tệp; bản làm việc trên máy này là **CRLF** (`core.autocrlf=true`). Khi ghi, giữ nguyên
+  kiểu xuống dòng tệp đang có. Tránh `sed -i` của Git Bash vì nó đổi tệp sang LF.
 - Ghi file bằng `node` + `fs.writeFileSync(path, data, 'utf8')`; tránh
   `Set-Content` / `Out-File` vì dễ hỏng tiếng Việt.
 - `package.json` có `"type": "module"`.

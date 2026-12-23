@@ -13,7 +13,7 @@ import type {
 } from '../types';
 import { getLunarDateInfo } from '../calendar_engine';
 import { formatDMY } from '../date_utils';
-import { callWithAutoFailover } from './gateway_transport';
+import { callWithAutoFailover } from './gateway/master_client';
 import { getBirthAstroMeta } from './tuvi_birth_meta';
 import {
   buildDynamicBirthTimeContext,

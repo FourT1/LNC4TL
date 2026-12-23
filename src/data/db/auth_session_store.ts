@@ -194,7 +194,7 @@ export async function persistSessionRecord(session: AuthSession): Promise<void> 
   }
 }
 
-// Tự động cập nhật token mới vào SQLite / localStorage mỗi khi supabase_client refresh JWT ngầm
+// Tự động cập nhật token mới vào SQLite / localStorage mỗi khi client Supabase refresh JWT ngầm
 subscribeSupabaseTokenChanges((bundle) => {
   const cur = getActiveAuthSessionSync();
   if (!cur) return;

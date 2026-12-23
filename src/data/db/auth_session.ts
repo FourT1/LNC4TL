@@ -130,7 +130,7 @@ export async function getCurrentAuthSession(): Promise<AuthSession | null> {
     return null;
   }
 
-  // Nạp token vào supabase_client
+  // Nạp token vào client Supabase
   setSupabaseTokenBundle({
     userId: candidate.accountId,
     email: candidate.email,

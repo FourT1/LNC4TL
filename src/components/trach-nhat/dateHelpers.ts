@@ -2,7 +2,7 @@
 // trach-nhat/dateHelpers.ts — Chuyển đổi Date <-> chuỗi cho ô nhập ngày
 // (chỉ thao tác định dạng / cộng ngày, không tính âm lịch).
 // ============================================================================
-import type { NgayTotResult } from '../../core/trach_nhat_engine';
+import type { NgayTotResult } from '../../core/trach_nhat';
 import { dateToIsoDate, monthKey } from '../../core/shared/date_format';
 
 /** Date → 'yyyy-mm-dd' theo giờ địa phương (giá trị cho input type="date"). */
