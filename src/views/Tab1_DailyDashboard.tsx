@@ -1,16 +1,4 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import {
-  ChevronLeft,
-  ChevronRight,
-  BookOpen,
-  Sparkles,
-  AlertTriangle,
-  Plus,
-  RefreshCw,
-  MessageSquare,
-  ChevronDown,
-  ChevronUp,
-} from 'lucide-react';
 import { hasFullNatalProfile } from '../core/auth';
 import type {
   LunarDateInfo,
@@ -23,7 +11,7 @@ import type {
   ProfileRequirementLevel,
 } from '../core/types';
 import { getLunarDateInfo } from '../core/calendar_engine';
-import { formatDMY, formatIsoDate, formatLunarShort } from '../core/date_utils';
+import { formatIsoDate } from '../core/date_utils';
 import { getDailyHoroscope, getNatalChart } from '../core/tuvi_engine';
 import { scoreDayForPerson } from '../core/trach_cat_engine';
 import { getEventsByDate, getJournalsByDate } from '../data/db';
@@ -33,6 +21,13 @@ import {
   type DailyAiReadingResult,
 } from '../data/natal_ai_readings';
 import { getActiveProfile, getProfileFingerprint } from '../data/profile_store';
+import DailyAiReadingPanel from '../components/daily/DailyAiReadingPanel';
+import DateBanner from '../components/daily/DateBanner';
+import DayEventsCard from '../components/daily/DayEventsCard';
+import DayInfoCard from '../components/daily/DayInfoCard';
+import LuuNhatCard from '../components/daily/LuuNhatCard';
+import NghiKyCard from '../components/daily/NghiKyCard';
+import QuickJournalCard from '../components/daily/QuickJournalCard';
 import JournalModal from '../components/JournalModal';
 import MasterTuViChatModal from '../components/MasterTuViChatModal';
 import { useMasterChatLauncher } from '../components/chat/useMasterChatLauncher';
@@ -50,54 +45,6 @@ export interface Tab1Props {
   ) => void;
   embedded?: boolean;
 }
-
-const formatDateVN = (d: Date): string => {
-  const days = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
-  return `${days[d.getDay()]}, ${formatDMY(d)}`;
-};
-
-const categoryLabel: Record<string, string> = {
-  excellent: 'Đại Cát',
-  good: 'Tốt',
-  neutral: 'Bình Thường',
-  caution: 'Cần Tránh',
-};
-
-const categoryBadgeClass: Record<string, string> = {
-  excellent: 'badge-emerald',
-  good: 'badge-sky',
-  neutral: 'badge-slate',
-  caution: 'badge-red',
-};
-
-/** Trích các sao Lưu Nhật tiêu biểu tại cung Mệnh lưu của đương số */
-const getKeySummary = (horoscope: DailyHoroscope | null): string[] => {
-  if (!horoscope) return ['Chưa có dữ liệu sao lưu cho ngày này.'];
-  const summaries: string[] = [];
-  try {
-    const daily = horoscope.daily;
-    if (daily.palaceOverlays.length > 0) {
-      const menhOverlay = daily.palaceOverlays.find(
-        (o) => o.palaceIndex === daily.soulPalaceIndex
-      );
-      if (menhOverlay && menhOverlay.stars.length > 0) {
-        summaries.push(`Mệnh lưu: ${menhOverlay.stars.map((s) => s.name).join(', ')}`);
-      }
-      if (menhOverlay && menhOverlay.mutagens.length > 0) {
-        summaries.push(`Tứ Hóa lưu: ${menhOverlay.mutagens.join(', ')}`);
-      }
-    }
-  } catch {
-    summaries.push('Dữ liệu sao lưu đang được chuẩn bị...');
-  }
-  if (summaries.length === 0) {
-    summaries.push('Khí vận Lưu Nhật vận chuyển ổn định, không có sao biến động mạnh.');
-  }
-  return summaries;
-};
-
-/** Số nhãn Nghi/Kỵ tối đa hiện sẵn trên mobile; phần còn lại mở bằng nút "+N". */
-const NGHI_KY_LIMIT = 8;
 
 const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
   selectedDate: initialDate,
@@ -247,10 +194,6 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
     setJournals(await getJournalsByDate(dateStr));
   };
 
-  const scoreHeading = activeProfile?.name
-    ? `Điểm ngày của ${activeProfile.name}`
-    : 'Điểm ngày cá nhân';
-
   if (loading) {
     return (
       <div className="flex items-center justify-center h-full py-16">
@@ -270,87 +213,14 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
     >
       {/* Date Banner gọn chuẩn PC & Mobile 2B */}
       {/* Mobile: ô ngày tô vàng khi đang xem hôm nay (thay nút "Về hôm nay"); vuốt ngang để đổi ngày */}
-      <div
-        {...daySwipe}
-        className={`card-glass max-md:rounded-[18px] max-md:px-2 max-md:py-1.5 md:py-4 glow-gold ${
-          isViewingToday ? 'max-md:!border-accent/70 max-md:!bg-accent/15' : ''
-        }`}
-      >
-        <div className="flex items-center justify-between gap-2 md:gap-4">
-          <ChevronLeft className="md:hidden w-4 h-4 text-ink-soft/40 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-          <button
-            type="button"
-            onClick={() => goDay(-1)}
-            className="max-md:hidden btn-secondary p-2 min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0 focus-ring"
-            title="Ngày trước"
-            aria-label="Ngày trước"
-          >
-            <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
-          </button>
-
-          <div className="text-center min-w-0 flex-1">
-            <div className="flex items-center justify-center gap-1.5 md:gap-2 flex-wrap">
-              <h2
-                className={`text-sm md:text-lg font-bold num-tabular ${
-                  isViewingToday ? 'max-md:text-accent-fg md:text-ink' : 'text-ink'
-                }`}
-              >
-                {formatDateVN(currentDate)}
-              </h2>
-              {!isViewingToday && (
-                <button
-                  type="button"
-                  onClick={goToday}
-                  className="hidden md:inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold bg-accent/15 text-accent-fg border border-accent/40 hover:bg-accent/25 items-center transition-colors focus-ring"
-                >
-                  Về hôm nay
-                </button>
-              )}
-            </div>
-            {/* Mobile: âm lịch + can chi + tiết khí gộp MỘT dòng 11px, cắt ngắn khi quá dài */}
-            {lunarInfo && (
-              <p
-                className="md:hidden mt-0.5 text-[11px] leading-snug truncate py-[0.08em]"
-                title={`Âm lịch: ${lunarInfo.lunarDayName} ${lunarInfo.lunarMonthName} — Ngày ${lunarInfo.dayCanChi}, năm ${lunarInfo.yearCanChi} (${lunarInfo.zodiac})${lunarInfo.jieQi ? ` — Tiết ${lunarInfo.jieQi}` : ''}`}
-              >
-                <span className="text-accent-fg font-medium num-tabular">
-                  AL {formatLunarShort(lunarInfo.lunarDay, lunarInfo.lunarMonth, lunarInfo.isLeapMonth)}
-                </span>
-                <span className="text-ink-soft">
-                  {' · '}
-                  {lunarInfo.dayCanChi} · {lunarInfo.yearCanChi}
-                </span>
-                {lunarInfo.jieQi && <span className="text-emerald-700"> · {lunarInfo.jieQi}</span>}
-              </p>
-            )}
-            {lunarInfo && (
-              <div className="hidden md:flex mt-1 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-sm">
-                <span className="text-accent-fg font-medium">
-                  Âm lịch: {lunarInfo.lunarDayName} {lunarInfo.lunarMonthName}
-                  {lunarInfo.isLeapMonth ? ' (nhuận)' : ''}
-                </span>
-                <span className="text-ink-soft">
-                  Ngày {lunarInfo.dayCanChi} — Năm {lunarInfo.yearCanChi} ({lunarInfo.zodiac})
-                </span>
-                {lunarInfo.jieQi && (
-                  <span className="text-emerald-700">🌿 Tiết: {lunarInfo.jieQi}</span>
-                )}
-              </div>
-            )}
-          </div>
-
-          <ChevronRight className="md:hidden w-4 h-4 text-ink-soft/40 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-          <button
-            type="button"
-            onClick={() => goDay(1)}
-            className="max-md:hidden btn-secondary p-2 min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0 focus-ring"
-            title="Ngày kế tiếp"
-            aria-label="Ngày kế tiếp"
-          >
-            <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
-          </button>
-        </div>
-      </div>
+      <DateBanner
+        currentDate={currentDate}
+        lunarInfo={lunarInfo}
+        isViewingToday={isViewingToday}
+        daySwipe={daySwipe}
+        onGoDay={goDay}
+        onGoToday={goToday}
+      />
 
       {/* Bố cục 2 cột (PC 60/40, Mobile 1 cột) */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-3 md:gap-4 min-w-0">
@@ -358,151 +228,27 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
         <div className="lg:col-span-3 space-y-3 md:space-y-4 min-w-0">
           {/* Thông tin & Điểm ngày */}
           {lunarInfo && (
-            <div {...daySwipe} className="card-glass max-md:rounded-[16px] max-md:p-3.5">
-              <h3 className="text-[15px] md:text-base font-bold text-ink mb-2 md:mb-3 flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-accent-fg shrink-0" strokeWidth={1.5} />
-                Thông Tin Ngày
-              </h3>
-              <div className="flex flex-wrap gap-1.5 md:gap-2 mb-2.5 md:mb-3">
-                <span className="badge-gold">Trực: {lunarInfo.zhi}</span>
-                <span className="badge-sky">Sao: {lunarInfo.xiu}</span>
-                <span className={lunarInfo.isHuangDao ? 'badge-emerald' : 'badge-red'}>
-                  {lunarInfo.isHuangDao ? '✦ Hoàng Đạo' : '✧ Hắc Đạo'}
-                </span>
-                {dayScore && (
-                  <span className={`${categoryBadgeClass[dayScore.category]} num-tabular`}>
-                    {categoryLabel[dayScore.category]} — {dayScore.overall}đ
-                  </span>
-                )}
-              </div>
-
-              {dayScore && (
-                <div className="mb-1">
-                  <div className="flex items-center justify-between gap-2 text-sm mb-1">
-                    <span className="text-ink-soft min-w-0 truncate py-[0.08em]">
-                      {scoreHeading}
-                    </span>
-                    <span className="text-ink font-bold num-tabular shrink-0">
-                      {dayScore.overall}/100
-                    </span>
-                  </div>
-                  <div className="w-full h-2 bg-paper-sunk rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        dayScore.category === 'excellent'
-                          ? 'bg-emerald-700'
-                          : dayScore.category === 'good'
-                          ? 'bg-sky-700'
-                          : dayScore.category === 'neutral'
-                          ? 'bg-line-strong'
-                          : 'bg-red-700'
-                      }`}
-                      style={{ width: `${dayScore.overall}%` }}
-                    />
-                  </div>
-                  <p className="text-[13px] md:text-sm text-ink-soft mt-1.5 leading-relaxed">
-                    {dayScore.summary}
-                  </p>
-                  {/* Lưu Nhật gộp vào đây trên mobile (thẻ riêng ẩn khi đã đủ lá số) */}
-                  {activeProfile && canRenderNatal && (
-                    <p className="md:hidden mt-1.5 text-[13px] text-accent-fg/90 leading-relaxed">
-                      {activeProfile.avatar} Lưu Nhật: {getKeySummary(horoscope).join(' · ')}
-                    </p>
-                  )}
-                  {dayScore.details.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setScoreDetailOpen((v) => !v)}
-                      aria-expanded={scoreDetailOpen}
-                      className="md:hidden mt-1 text-xs text-ink-soft hover:text-accent-fg inline-flex items-center gap-0.5 focus-ring rounded"
-                    >
-                      {scoreDetailOpen ? <ChevronUp className="w-3.5 h-3.5" strokeWidth={1.5} /> : <ChevronDown className="w-3.5 h-3.5" strokeWidth={1.5} />}
-                      Chi tiết điểm ({dayScore.details.length})
-                    </button>
-                  )}
-                  {dayScore.details.length > 0 && (
-                    <ul className={`mt-1.5 space-y-0.5 ${scoreDetailOpen ? '' : 'max-md:hidden'}`}>
-                      {dayScore.details.map((detail, idx) => (
-                        <li key={idx} className="text-xs text-ink-mute leading-relaxed">
-                          • {detail}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              )}
-            </div>
+            <DayInfoCard
+              lunarInfo={lunarInfo}
+              dayScore={dayScore}
+              horoscope={horoscope}
+              activeProfile={activeProfile}
+              canRenderNatal={canRenderNatal}
+              scoreDetailOpen={scoreDetailOpen}
+              onToggleScoreDetail={() => setScoreDetailOpen((v) => !v)}
+              daySwipe={daySwipe}
+            />
           )}
 
           {/* Nghi / Kỵ — co khít 320px–390px không tràn ngang */}
           {lunarInfo && (
-            <div className="grid grid-cols-1 md:grid-cols-[repeat(2,minmax(0,1fr))] gap-2.5 md:gap-4 min-w-0">
-              <div className="card-glass max-md:rounded-[16px] max-md:p-3">
-                <h4 className="text-sm font-bold text-emerald-700 mb-2 flex items-center gap-1.5">
-                  <BookOpen className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} /> Nghi
-                </h4>
-                <div className="flex flex-wrap gap-1.5 min-w-0">
-                  {lunarInfo.yiList.length > 0 ? (
-                    <>
-                      {lunarInfo.yiList.map((yi, i) => (
-                        <span
-                          key={i}
-                          className={`badge-emerald max-md:whitespace-normal max-md:break-words max-w-full ${
-                            !yiAll && i >= NGHI_KY_LIMIT ? 'max-md:hidden' : ''
-                          }`}
-                        >
-                          {yi}
-                        </span>
-                      ))}
-                      {lunarInfo.yiList.length > NGHI_KY_LIMIT && (
-                        <button
-                          type="button"
-                          onClick={() => setYiAll((v) => !v)}
-                          className="md:hidden badge-emerald !bg-transparent border-dashed focus-ring"
-                        >
-                          {yiAll ? 'Thu gọn' : `+${lunarInfo.yiList.length - NGHI_KY_LIMIT}`}
-                        </button>
-                      )}
-                    </>
-                  ) : (
-                    <span className="text-sm text-ink-mute">Không có</span>
-                  )}
-                </div>
-              </div>
-
-              <div className="card-glass max-md:rounded-[16px] max-md:p-3">
-                <h4 className="text-sm font-bold text-red-700 mb-2 flex items-center gap-1.5">
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} /> Kỵ
-                </h4>
-                <div className="flex flex-wrap gap-1.5 min-w-0">
-                  {lunarInfo.jiList.length > 0 ? (
-                    <>
-                      {lunarInfo.jiList.map((ji, i) => (
-                        <span
-                          key={i}
-                          className={`badge-red max-md:whitespace-normal max-md:break-words max-w-full ${
-                            !jiAll && i >= NGHI_KY_LIMIT ? 'max-md:hidden' : ''
-                          }`}
-                        >
-                          {ji}
-                        </span>
-                      ))}
-                      {lunarInfo.jiList.length > NGHI_KY_LIMIT && (
-                        <button
-                          type="button"
-                          onClick={() => setJiAll((v) => !v)}
-                          className="md:hidden badge-red !bg-transparent border-dashed focus-ring"
-                        >
-                          {jiAll ? 'Thu gọn' : `+${lunarInfo.jiList.length - NGHI_KY_LIMIT}`}
-                        </button>
-                      )}
-                    </>
-                  ) : (
-                    <span className="text-sm text-ink-mute">Không có</span>
-                  )}
-                </div>
-              </div>
-            </div>
+            <NghiKyCard
+              lunarInfo={lunarInfo}
+              yiAll={yiAll}
+              jiAll={jiAll}
+              onToggleYi={() => setYiAll((v) => !v)}
+              onToggleJi={() => setJiAll((v) => !v)}
+            />
           )}
         </div>
 
@@ -510,214 +256,41 @@ const Tab1_DailyDashboard: React.FC<Tab1Props> = ({
         <div className="lg:col-span-2 space-y-3 md:space-y-4 min-w-0">
           {/* Thẻ Lưu Nhật cá nhân */}
           {activeProfile && (
-            <div className={`card-glass max-md:rounded-[16px] max-md:p-3.5 border-accent/25 glow-gold ${canRenderNatal ? 'max-md:hidden' : ''}`}>
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <h4 className="text-sm font-bold text-accent-fg truncate py-[0.08em]">
-                  {activeProfile.avatar} Lưu Nhật của {activeProfile.name}
-                </h4>
-                {dayScore && (
-                  <span
-                    className={`text-xs num-tabular shrink-0 ${categoryBadgeClass[dayScore.category]}`}
-                  >
-                    {dayScore.overall}đ — {categoryLabel[dayScore.category]}
-                  </span>
-                )}
-              </div>
-
-              {canRenderNatal ? (
-                <div className="space-y-1">
-                  {getKeySummary(horoscope).map((s, i) => (
-                    <p key={i} className="text-sm text-ink-soft leading-relaxed">
-                      • {s}
-                    </p>
-                  ))}
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <p className="text-xs text-ink-soft leading-relaxed">
-                    Nhập đầy đủ ngày sinh và giờ sinh Âm lịch để cá nhân hoá sao Lưu Nhật theo lá
-                    số Tử Vi của bạn.
-                  </p>
-                  {onRequireProfile && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onRequireProfile('Chi tiết Nhật Vận', 'full_chart', () => {})
-                      }
-                      className="btn-primary min-h-[44px] md:min-h-0 inline-flex items-center justify-center text-xs py-1.5 px-3 focus-ring"
-                    >
-                      Hoàn thiện hồ sơ ngày giờ sinh
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
+            <LuuNhatCard
+              activeProfile={activeProfile}
+              canRenderNatal={canRenderNatal}
+              dayScore={dayScore}
+              horoscope={horoscope}
+              onCompleteProfile={
+                onRequireProfile &&
+                (() => onRequireProfile('Chi tiết Nhật Vận', 'full_chart', () => {}))
+              }
+            />
           )}
 
           {/* Sự kiện trong ngày */}
-          {events.length > 0 && (
-            <div className="card-glass max-md:rounded-[16px] max-md:p-3.5">
-              <h4 className="text-sm font-bold text-ink mb-2">📌 Sự kiện trong ngày</h4>
-              <div className="space-y-2">
-                {events.map((evt, i) => (
-                  <div
-                    key={evt.id ?? i}
-                    className="text-sm leading-relaxed bg-paper-sunk/50 rounded-lg px-3 py-2.5 border border-line/30 min-w-0 break-words"
-                  >
-                    <p className="text-ink font-medium">{evt.title}</p>
-                    {evt.description && (
-                      <p className="text-ink-soft mt-0.5">{evt.description}</p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          {events.length > 0 && <DayEventsCard events={events} />}
 
           {/* Ghi chú / Nhật ký nhanh */}
-          <div className="card-glass max-md:rounded-[16px] max-md:p-3.5">
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <h4 className="text-sm font-bold text-ink">📝 Ghi chú nghiệm lý</h4>
-              <button
-                type="button"
-                onClick={() => setModalOpen(true)}
-                className="btn-primary max-md:min-h-[36px] max-md:px-3 text-xs py-1 px-2 inline-flex items-center justify-center gap-1 focus-ring"
-              >
-                <Plus className="w-3.5 h-3.5 md:w-3 md:h-3" strokeWidth={1.5} /> Thêm
-              </button>
-            </div>
-            {journals.length > 0 ? (
-              <div className="space-y-2">
-                {journals.map((j, i) => (
-                  <div
-                    key={j.id ?? i}
-                    className="text-sm leading-relaxed bg-paper-sunk/50 rounded-lg px-3 py-2.5 border border-line/30 min-w-0 break-words"
-                  >
-                    {j.mood && <span className="mr-1">{j.mood}</span>}
-                    <span className="text-ink-soft">{j.content}</span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs md:text-sm text-ink-mute">Chưa có ghi chú nào cho ngày này.</p>
-            )}
-          </div>
+          <QuickJournalCard journals={journals} onAdd={() => setModalOpen(true)} />
         </div>
       </div>
 
       {/* Panel rộng phía dưới: Luận Giải Nhật Vận AI cá nhân */}
       {dailyAi && (
-        <div className="card-glass max-md:rounded-[16px] max-md:p-3.5 border-accent/30 glow-gold space-y-4">
-          <div
-            className={`flex flex-wrap items-center justify-between gap-2.5 ${
-              aiExpanded ? 'pb-3 border-b border-line/50' : ''
-            }`}
-          >
-            <div className="flex flex-wrap items-center gap-2 min-w-0">
-              <Sparkles className="w-4 h-4 md:w-5 md:h-5 text-accent-fg shrink-0" strokeWidth={1.5} />
-              {/* Mobile: tiêu đề ngắn (ngày đã có ở thanh ngày phía trên) */}
-              <h3 className="text-[15px] md:text-base font-bold text-accent-fg num-tabular">
-                <span className="md:hidden">Luận giải AI</span>
-                <span className="hidden md:inline">Luận Giải Nhật Vận AI — {formatDateVN(currentDate)}</span>
-              </h3>
-            </div>
-            <div className="w-full sm:w-auto grid grid-cols-3 sm:flex items-center gap-1.5 sm:gap-2">
-              <span className="badge-gold hidden sm:inline-flex">Ngày {dailyAi.dayCanChi}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  // Bấm độn sâu thì mở thẻ để thấy kết quả mới
-                  setAiExpanded(true);
-                  void handleUpgradeDailyAi();
-                }}
-                disabled={upgradingAi}
-                className="min-h-[40px] sm:min-h-0 px-2 sm:px-2.5 py-2 sm:py-1 rounded-lg bg-paper-sunk hover:bg-line border border-line text-ink hover:text-accent-fg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 focus-ring"
-                title="Bấm độn sâu qua AI Gateway cho ngày đang xem"
-              >
-                <RefreshCw
-                  className={`w-3.5 h-3.5 shrink-0 ${upgradingAi ? 'animate-spin' : ''}`}
-                  strokeWidth={1.5}
-                />
-                <span className="truncate py-[0.08em]">
-                  {upgradingAi ? 'Đang độn…' : <>Luận sâu<span className="hidden sm:inline"> AI</span></>}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={handleOpenMasterChat}
-                className="min-h-[40px] sm:min-h-0 px-2 sm:px-2.5 py-2 sm:py-1 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/40 text-accent-fg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-ring"
-              >
-                <MessageSquare className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
-                <span className="truncate py-[0.08em]">Hỏi Đại Sư<span className="hidden sm:inline"> Tử Vi AI</span></span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setAiExpanded((v) => !v)}
-                aria-expanded={aiExpanded}
-                className="min-h-[40px] sm:min-h-0 px-2.5 py-2 sm:py-1 rounded-lg bg-paper-sunk hover:bg-line border border-line text-ink-soft text-xs font-medium inline-flex items-center justify-center gap-1 transition-colors focus-ring"
-              >
-                {aiExpanded ? (
-                  <>
-                    <ChevronUp className="w-4 h-4 sm:w-3.5 sm:h-3.5" strokeWidth={1.5} />
-                    <span>Thu gọn</span>
-                  </>
-                ) : (
-                  <>
-                    <ChevronDown className="w-4 h-4 sm:w-3.5 sm:h-3.5" strokeWidth={1.5} />
-                    <span>Xem<span className="hidden sm:inline"> luận giải</span></span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-
-          {aiExpanded && (
-          <>
-          {/* Khí vận chung của ngày */}
-          <div className="card-subtle">
-            <p className="text-sm text-ink leading-relaxed">
-              🔮 <strong className="text-accent-fg">Tổng quan khí vận:</strong>{' '}
-              {dailyAi.overallEnergy}
-            </p>
-          </div>
-
-          {/* Thẻ Nhật Vận cá nhân 1 người */}
-          <div className="card-subtle border-accent/30 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <h4 className="text-sm font-bold text-accent-fg flex items-center gap-1.5 min-w-0">
-                <span>{dailyAi.reading.avatar}</span>
-                <span className="truncate py-[0.08em]">Nhật vận của {dailyAi.reading.name}</span>
-              </h4>
-              <span className="badge-gold num-tabular shrink-0">{dailyAi.reading.score}/100đ</span>
-            </div>
-            <p className="text-xs text-accent-fg/90 font-medium">
-              • {dailyAi.reading.menhSummary}
-            </p>
-            <p className="text-sm text-ink leading-relaxed">
-              💼 <strong className="text-ink">Công việc &amp; Tài chính:</strong>{' '}
-              {dailyAi.reading.workFinance}
-            </p>
-            <p className="text-sm text-ink-soft leading-relaxed">
-              🌿 <strong className="text-ink">Cảm xúc &amp; Sức khỏe:</strong>{' '}
-              {dailyAi.reading.emotionHealth}
-            </p>
-            <p className="text-xs text-accent-fg/90 pt-1.5 border-t border-line">
-              💡 {dailyAi.reading.actionTip}
-            </p>
-          </div>
-
-          {/* Lời khuyên cá nhân trong ngày */}
-          {dailyAi.personalAdvice && (
-            <div className="p-3.5 rounded-xl bg-gradient-to-r from-accent/10 via-paper-rail to-accent/10 border border-accent/30">
-              <p className="text-sm text-accent-fg leading-relaxed">
-                🧭 <strong className="text-accent-fg">Lời khuyên hành động trong ngày:</strong>{' '}
-                {dailyAi.personalAdvice}
-              </p>
-            </div>
-          )}
-          </>
-          )}
-        </div>
+        <DailyAiReadingPanel
+          currentDate={currentDate}
+          dailyAi={dailyAi}
+          aiExpanded={aiExpanded}
+          upgradingAi={upgradingAi}
+          onToggleExpanded={() => setAiExpanded((v) => !v)}
+          onUpgrade={() => {
+            // Bấm độn sâu thì mở thẻ để thấy kết quả mới
+            setAiExpanded(true);
+            void handleUpgradeDailyAi();
+          }}
+          onOpenMasterChat={handleOpenMasterChat}
+        />
       )}
 
       {/* Journal Modal */}
