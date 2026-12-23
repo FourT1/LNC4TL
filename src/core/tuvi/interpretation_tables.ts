@@ -142,21 +142,6 @@ export const PALACE_AREA: Record<string, string> = {
   'Phụ Mẫu': 'cha mẹ, cấp trên, giấy tờ',
 };
 
-/** Ý nghĩa các sao lưu niên */
-export const LUU_STAR_TEXT: Record<string, string> = {
-  'Lưu Lộc': 'thêm nguồn thu, cơ hội kiếm tiền',
-  'Lưu Dương': 'dễ va chạm, tranh chấp',
-  'Lưu Đà': 'công việc chậm trễ, vướng mắc',
-  'Lưu Mã': 'di chuyển, thay đổi',
-  'Lưu Khôi': 'có quý nhân giúp đỡ',
-  'Lưu Việt': 'có quý nhân giúp đỡ',
-  'Lưu Xương': 'thuận lợi học hành, giấy tờ',
-  'Lưu Khúc': 'thuận lợi giao tiếp, văn nghệ',
-  'Lưu Loan': 'có duyên, tin vui tình cảm',
-  'Lưu Hỷ': 'có chuyện vui, hỷ sự',
-  'Niên Giải': 'hóa giải bớt rắc rối',
-};
-
 /** Các cung được luận (12 cung) và khía cạnh tương ứng, theo thứ tự hiển thị */
 export const INTERPRET_PALACES: { name: string; aspect: keyof ChartInterpretation }[] = [
   { name: 'Mệnh', aspect: 'personality' },
@@ -172,11 +157,3 @@ export const INTERPRET_PALACES: { name: string; aspect: keyof ChartInterpretatio
   { name: 'Nô Bộc', aspect: 'other' },
   { name: 'Phụ Mẫu', aspect: 'other' },
 ];
-
-/** Ý nghĩa Tứ Hóa lưu niên */
-export const YEARLY_MUTAGEN_HINT: Record<string, string> = {
-  'Lộc': 'thuận lợi, có lộc và cơ hội',
-  'Quyền': 'tăng quyền lực, chủ động nhưng dễ va chạm',
-  'Khoa': 'có danh tiếng, được quý nhân giúp đỡ',
-  'Kỵ': 'trở ngại, thị phi; cần thận trọng',
-};

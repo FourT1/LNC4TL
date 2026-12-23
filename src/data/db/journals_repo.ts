@@ -2,7 +2,6 @@
 // db/journals_repo.ts — CRUD Nhật ký (`journals`) theo `account_id` + đồng bộ ngầm Supabase
 // ============================================================================
 
-import { monthKey } from '../../core/shared/date_format';
 import type { JournalEntry } from '../../core/types';
 import { getDb, isTauriRuntime } from './connection';
 import {
@@ -16,45 +15,6 @@ import {
 import { deleteJournalFromSupabase, pushJournalToSupabase } from './events_journals_remote';
 
 export type { JournalEntryInput } from './events_journals_internal';
-
-/** Lấy tất cả nhật ký của tài khoản hiện tại. */
-export async function getJournals(accountId?: string): Promise<JournalEntry[]> {
-  const accId = resolveActiveAccountId(accountId);
-  if (!accId || !isTauriRuntime()) return [];
-
-  try {
-    const database = await getDb();
-    const rows = await database.select<JournalRow[]>(
-      'SELECT * FROM journals WHERE account_id = ? ORDER BY solar_date DESC, id DESC',
-      [accId]
-    );
-    return rows.map(mapRowToJournal);
-  } catch (error) {
-    console.error('[DB] Failed to get journals:', error);
-    return [];
-  }
-}
-
-/** Lấy danh sách nhật ký gần nhất của tài khoản hiện tại. */
-export async function getRecentJournals(
-  limit = 20,
-  accountId?: string
-): Promise<JournalEntry[]> {
-  const accId = resolveActiveAccountId(accountId);
-  if (!accId || !isTauriRuntime()) return [];
-
-  try {
-    const database = await getDb();
-    const rows = await database.select<JournalRow[]>(
-      'SELECT * FROM journals WHERE account_id = ? ORDER BY solar_date DESC, id DESC LIMIT ?',
-      [accId, Math.max(1, limit)]
-    );
-    return rows.map(mapRowToJournal);
-  } catch (error) {
-    console.error('[DB] Failed to get recent journals:', error);
-    return [];
-  }
-}
 
 /** Lấy nhật ký theo ngày dương lịch (YYYY-MM-DD) của tài khoản hiện tại. */
 export async function getJournalsByDate(
@@ -73,30 +33,6 @@ export async function getJournalsByDate(
     return rows.map(mapRowToJournal);
   } catch (error) {
     console.error('[DB] Failed to get journals by date:', error);
-    return [];
-  }
-}
-
-/** Lấy nhật ký theo tháng (YYYY-MM-%) của tài khoản hiện tại. */
-export async function getJournalsByMonth(
-  year: number,
-  month: number,
-  accountId?: string
-): Promise<JournalEntry[]> {
-  const accId = resolveActiveAccountId(accountId);
-  if (!accId || !isTauriRuntime()) return [];
-
-  try {
-    const database = await getDb();
-    // Mẫu LIKE 'yyyy-mm-%' khớp mọi ngày trong tháng
-    const pattern = `${monthKey(year, month)}-%`;
-    const rows = await database.select<JournalRow[]>(
-      'SELECT * FROM journals WHERE account_id = ? AND solar_date LIKE ? ORDER BY solar_date ASC',
-      [accId, pattern]
-    );
-    return rows.map(mapRowToJournal);
-  } catch (error) {
-    console.error('[DB] Failed to get journals by month:', error);
     return [];
   }
 }

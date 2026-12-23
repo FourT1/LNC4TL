@@ -36,4 +36,4 @@ export {
 export { isWeekend, startOfDay, toDateKey } from './date_helpers';
 export { buildTuoiInfoFromSolarDate, getDayChi, getQuanHeTuoi } from './tuoi';
 export { evaluateDay } from './scoring';
-export { bestDayPerCategory, findGoodDays, getTopDays, groupByMonth } from './search';
+export { bestDayPerCategory, findGoodDays } from './search';

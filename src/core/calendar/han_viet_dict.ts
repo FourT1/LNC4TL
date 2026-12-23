@@ -41,17 +41,6 @@ export const NHI_THAP_BAT_TU: Map<string, string> = new Map([
   ['张', 'Trương'], ['翼', 'Dực'], ['轸', 'Chẩn'],
 ]);
 
-/**
- * Nghi/Kỵ — toàn bộ việc mà lunar-typescript có thể trả về
- * (đã quét đối chiếu 60 năm dữ liệu 1990–2049).
- */
-export type YiJiCategory = 'honNhan' | 'tamLinh' | 'tangSu' | 'xayDung' | 'kinhDoanh' | 'xuatHanh' | 'yTe' | 'khac';
-
-export interface YiJiEntry {
-  vi: string;
-  category: YiJiCategory;
-}
-
 export const NGHI_KY: Map<string, string> = new Map([
   // Hôn nhân - gia đạo
   ['嫁娶', 'Cưới hỏi'], ['纳采', 'Nạp thái (dạm ngõ)'], ['问名', 'Vấn danh (hỏi tên)'],

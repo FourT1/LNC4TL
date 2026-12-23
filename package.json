@@ -22,7 +22,6 @@
     "@tauri-apps/plugin-notification": "2.7.0",
     "@tauri-apps/plugin-sql": "2.6.0",
     "iztro": "^2.4.5",
-    "lightweight-charts": "5.2.1",
     "lucide-react": "^0.460.0",
     "lunar-typescript": "^1.7.5",
     "motion": "15.0.2",

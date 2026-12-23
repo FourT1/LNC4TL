@@ -22,7 +22,6 @@ import {
 } from './calendar/han_viet_dict';
 import { getVietnameseHoliday, type UpcomingHoliday } from './calendar/holidays';
 
-export type { YiJiCategory, YiJiEntry } from './calendar/han_viet_dict';
 export { getVietnameseHoliday, type UpcomingHoliday } from './calendar/holidays';
 
 // ---------------------------------------------------------------------------
@@ -139,16 +138,6 @@ function translateXiuLuck(luck: string): string {
   if (luck === '吉') return 'Cát';
   if (luck === '凶') return 'Hung';
   return translateHanToViet(luck);
-}
-
-// ---------------------------------------------------------------------------
-// Helper: Extract Địa Chi from GanZhi
-// ---------------------------------------------------------------------------
-
-function extractDiaChi(ganZhi: string): string {
-  if (!ganZhi || ganZhi.length < 2) return '';
-  const zhi = ganZhi[ganZhi.length - 1];
-  return DIA_CHI.get(zhi) ?? translateHanToViet(zhi);
 }
 
 // ---------------------------------------------------------------------------
@@ -377,26 +366,6 @@ export function getLunarDateInfo(
       jiList: [],
     };
   }
-}
-
-// ---------------------------------------------------------------------------
-// Helper: getMonthDays
-// ---------------------------------------------------------------------------
-
-/**
- * Lấy thông tin Âm lịch cho tất cả ngày trong tháng dương lịch.
- * @param year - Năm dương lịch
- * @param month - Tháng dương lịch (1-12)
- */
-export function getMonthDays(year: number, month: number): LunarDateInfo[] {
-  const daysInMonth = new Date(year, month, 0).getDate();
-  const result: LunarDateInfo[] = [];
-
-  for (let day = 1; day <= daysInMonth; day++) {
-    result.push(getLunarDateInfo(year, month, day));
-  }
-
-  return result;
 }
 
 // ---------------------------------------------------------------------------

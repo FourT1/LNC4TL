@@ -4,7 +4,6 @@ mod ai_gateway;
 mod curl_runner;
 mod feeds;
 mod http_client;
-mod sync_fs;
 mod theme_fs;
 
 #[cfg(desktop)]
@@ -25,11 +24,6 @@ pub fn run() {
         .manage(theme_fs::ThemeAllowlist::default())
         .invoke_handler(tauri::generate_handler![
             curl_runner::open_external_url,
-            sync_fs::write_sync_json,
-            sync_fs::read_sync_json,
-            feeds::fetch_news_feed,
-            feeds::translate_en_to_vi,
-            feeds::fetch_gold_prices,
             feeds::fetch_weather,
             feeds::reverse_geocode_location,
             ai_gateway::call_ai_gateway,

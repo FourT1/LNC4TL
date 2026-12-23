@@ -43,16 +43,6 @@ export function parseDmy(input: string | null | undefined): YmdParts | null {
   return { year: Number(match[3]), month: Number(match[2]), day: Number(match[1]) };
 }
 
-/**
- * Tách chuỗi 'yyyy-m-d' hoặc 'yyyy-mm-dd' thành { year, month, day }.
- * Chỉ kiểm tra cú pháp (không kiểm tra ngày có tồn tại); sai cú pháp trả về null.
- */
-export function parseIsoDate(input: string | null | undefined): YmdParts | null {
-  const match = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec((input || '').trim());
-  if (!match) return null;
-  return { year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) };
-}
-
 /** Kiểm tra bộ ba ngày có tồn tại thật trên lịch Dương (tính cả năm nhuận). */
 export function isValidYmd(year: number, month: number, day: number): boolean {
   if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false;

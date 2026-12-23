@@ -211,27 +211,6 @@ export function scoreDayForPerson(
 }
 
 /**
- * Chấm điểm tất cả các ngày trong một tháng dương lịch (month: 1..12).
- */
-export function scoreMonth(
-  year: number,
-  month: number,
-  profile?: PersonProfile | null,
-): DatedDayScore[] {
-  const daysInMonth = new Date(year, month, 0).getDate();
-  const results: DatedDayScore[] = [];
-
-  for (let day = 1; day <= daysInMonth; day++) {
-    results.push({
-      date: toIsoDate(year, month, day),
-      score: scoreDayForPerson(year, month, day, profile),
-    });
-  }
-
-  return results;
-}
-
-/**
  * Chấm điểm tháng kèm 6–7 ngày đệm trước/sau (dùng cho lưới lịch tháng, month0: 0..11).
  */
 export function scorePaddedMonth(
@@ -253,36 +232,6 @@ export function scorePaddedMonth(
       });
     } catch {
       // Bỏ qua ngày lỗi để không gián đoạn toàn bộ lưới lịch
-    }
-  }
-
-  return results;
-}
-
-/**
- * Chấm điểm một dải ngày liên tiếp tính từ `startDate` trong `days` ngày.
- */
-export function scoreDateRange(
-  startDate: Date,
-  days: number,
-  profile?: PersonProfile | null,
-): DatedDayScore[] {
-  const results: DatedDayScore[] = [];
-  const totalDays = Math.max(0, Math.floor(days));
-  const base = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
-
-  for (let i = 0; i < totalDays; i++) {
-    const cur = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
-    try {
-      const y = cur.getFullYear();
-      const m = cur.getMonth() + 1;
-      const day = cur.getDate();
-      results.push({
-        date: toIsoDate(y, m, day),
-        score: scoreDayForPerson(y, m, day, profile),
-      });
-    } catch {
-      // Bỏ qua ngày lỗi
     }
   }
 

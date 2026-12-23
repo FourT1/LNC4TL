@@ -85,22 +85,6 @@ export const ALL_SLOT_IDS: readonly ThemeSlotId[] = [
   ),
 ];
 
-const SLOT_SET: ReadonlySet<string> = new Set<string>(ALL_SLOT_IDS);
-
-export function isThemeSlotId(v: string): v is ThemeSlotId {
-  return SLOT_SET.has(v);
-}
-
-/** Chỉ số tháng 0..11 (như `Date.getMonth()`) → `'01'..'12'`; tự quay vòng nếu ngoài khoảng. */
-export function formatMonthKey(month0: number): MonthKey {
-  const m = ((Math.trunc(month0) % 12) + 12) % 12;
-  return MONTH_KEYS[m];
-}
-
-export function monthSlot(month0: number): ThemeSlotId {
-  return `month-${formatMonthKey(month0)}`;
-}
-
 export function mascotSlot(slug: BranchSlug, gender: MascotGender): ThemeSlotId {
   return `mascot-${slug}-${gender}`;
 }

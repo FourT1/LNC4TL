@@ -2,7 +2,6 @@
 // trach_nhat/search.ts — Tìm ngày đẹp trong khoảng, chọn top N, gom theo tháng
 // và ngày đẹp nhất cho từng nhóm việc
 // ============================================================================
-import { monthKey } from '../shared/date_format';
 import { CATEGORY_LABEL, DO_MANH_ORDER, MAX_SCAN_DAYS } from './constants';
 import { countDays, isWeekend, startOfDay } from './date_helpers';
 import { getDayContext, type DayContext } from './day_context';
@@ -36,49 +35,6 @@ export function findGoodDays(tieuChi: TieuChiLoc): NgayTotResult[] {
 
   results.sort((a, b) => b.diem - a.diem || a.dateKey.localeCompare(b.dateKey));
   return results;
-}
-
-/**
- * Chọn tối đa topN ngày, ưu tiên trải đều các tháng để người dùng dễ chọn.
- */
-export function getTopDays(tieuChi: TieuChiLoc, topN = 5): NgayTotResult[] {
-  const all = findGoodDays(tieuChi);
-  const picked: NgayTotResult[] = [];
-  const usedMonths = new Set<string>();
-
-  for (const d of all) {
-    if (picked.length >= topN) break;
-    const mk = monthKey(d.solarYear, d.solarMonth);
-    if (!usedMonths.has(mk)) {
-      usedMonths.add(mk);
-      picked.push(d);
-    }
-  }
-  for (const d of all) {
-    if (picked.length >= topN) break;
-    if (!picked.some((p) => p.dateKey === d.dateKey)) picked.push(d);
-  }
-  return picked;
-}
-
-/** Gom kết quả thành từng tháng để hiển thị nhóm. */
-export function groupByMonth(
-  list: NgayTotResult[],
-): Array<{ key: string; label: string; days: NgayTotResult[] }> {
-  const map = new Map<string, NgayTotResult[]>();
-  for (const d of list) {
-    const key = monthKey(d.solarYear, d.solarMonth);
-    const arr = map.get(key) || [];
-    arr.push(d);
-    map.set(key, arr);
-  }
-  return Array.from(map.entries())
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([key, days]) => ({
-      key,
-      label: `Tháng ${days[0].solarMonth}/${days[0].solarYear}`,
-      days: days.slice().sort((a, b) => a.solarDay - b.solarDay),
-    }));
 }
 
 /**

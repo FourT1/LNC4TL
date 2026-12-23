@@ -6,7 +6,6 @@ import type { GatewayModelItem, GatewayProviderGroup, GatewayProviderPreset } fr
 
 export const DEFAULT_AI_MODEL = 'gemini-2.5-flash';
 export const DEFAULT_GOOGLE_DIRECT_URL = 'https://generativelanguage.googleapis.com/v1beta/openai';
-export const DEFAULT_GATEWAY_URL = DEFAULT_GOOGLE_DIRECT_URL;
 
 export interface GatewayPresetInfo {
   id: GatewayProviderPreset;

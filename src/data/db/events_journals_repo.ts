@@ -24,10 +24,7 @@ export {
 } from './events_repo';
 
 export {
-  getJournals,
-  getRecentJournals,
   getJournalsByDate,
-  getJournalsByMonth,
   addJournal,
   updateJournal,
   saveJournal,

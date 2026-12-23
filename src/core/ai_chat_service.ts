@@ -5,7 +5,6 @@
 
 export {
   DEFAULT_AI_MODEL,
-  DEFAULT_GATEWAY_URL,
   DEFAULT_GOOGLE_DIRECT_URL,
   DIRECT_GATEWAY_PRESETS,
   GATEWAY_PRESETS,
@@ -16,7 +15,6 @@ export {
   getPresetInfo,
   isProxyPreset,
   isLocalOrPrivateGatewayUrl,
-  resolveGatewayEndpoints,
   getProviderProfile,
   getAiGatewayConfig,
   saveAiGatewayConfig,
@@ -26,7 +24,6 @@ export {
 
 export {
   SWITCHABLE_HTTP_STATUSES,
-  extractDetailedGatewayError,
   scoreModelQuality,
   rankModelsBestToWorst,
   classifyGatewayError,
@@ -35,20 +32,10 @@ export {
   testVaultAiGateway,
   fetchVaultAiGatewayModels,
   autoFindVaultWorkingModel,
-  fetchServerAiGatewayStatus,
-  saveServerAiGatewayConfig,
-  testServerAiGateway,
-  fetchServerGatewayModels,
-  autoFindServerWorkingModel,
-  checkGatewayHealth,
-  fetchAccountModelsFromGateway,
-  testAiGatewayConnection,
   isSwitchableModelError,
   buildSmartProbeQueue,
-  findWorkingModelOnGateway,
   callMasterGatewayCompletion,
   callWithAutoFailover,
-  type DetailedGatewayError,
   type GatewayConnectionTestResult,
   type FindWorkingModelResult,
 } from './ai/gateway_transport';

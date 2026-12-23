@@ -34,9 +34,6 @@ export async function syncUserDataFromSupabase(userId?: string): Promise<void> {
   ]);
 }
 
-/** Bí danh đồng bộ toàn bộ dữ liệu người dùng từ Supabase */
-export const syncAllUserDataFromSupabase = syncUserDataFromSupabase;
-
 /** Nạp `public.profiles` từ Supabase (hoặc khởi tạo nếu chưa có) sau khi có bộ token hợp lệ */
 export async function hydrateAuthenticatedAccount(
   tokens: SupabaseTokenBundle,

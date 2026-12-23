@@ -30,7 +30,6 @@ import {
   type SupabaseHttpResult,
   type SupabaseTokenBundle,
 } from './supabase_client';
-import { supabaseFetch } from './supabase/http';
 import { SUPABASE_SCHEMA_SQL } from './supabase/schema_sql';
 import { safeTrim } from './shared/text';
 import {
@@ -41,7 +40,6 @@ import {
   type PersonProfile,
   type ProfileRequirementLevel,
   type RecoveryOtpSession,
-  type SupabaseAuthConfig,
 } from './types';
 
 export {
@@ -113,11 +111,6 @@ export function normalizeEmail(email: string): string {
   return (email || '').trim().toLowerCase();
 }
 
-/** Chuẩn hóa chuỗi định danh đăng nhập không phân biệt hoa/thường */
-export function normalizeUsername(usernameOrEmail: string): string {
-  return (usernameOrEmail || '').trim().toLowerCase();
-}
-
 /** Kiểm tra tính hợp lệ của địa chỉ Email */
 export function validateEmail(email: string): string | null {
   const trimmed = safeTrim(email);
@@ -126,16 +119,6 @@ export function validateEmail(email: string): string | null {
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmed)) {
     return 'Địa chỉ Email không hợp lệ (VD: tenban@gmail.com).';
-  }
-  return null;
-}
-
-/** Kiểm tra tên đăng nhập hoặc email (giữ tương thích cho các lời gọi cũ) */
-export function validateUsername(usernameOrEmail: string): string | null {
-  const trimmed = safeTrim(usernameOrEmail);
-  if (trimmed.includes('@')) return validateEmail(trimmed);
-  if (trimmed.length < 3) {
-    return 'Tên đăng nhập phải có ít nhất 3 ký tự.';
   }
   return null;
 }
@@ -281,37 +264,6 @@ function mapRemoteProfileToAccount(row: RemoteProfileRow, fallbackEmail = ''): A
     createdAt: row.created_at ? String(row.created_at) : undefined,
     updatedAt: row.updated_at ? String(row.updated_at) : undefined,
   };
-}
-
-/** Kiểm tra kết nối tới bảng `public.profiles` trên Supabase Cloud */
-export async function testSupabaseConnection(
-  customCfg?: SupabaseAuthConfig
-): Promise<{ ok: boolean; error?: string }> {
-  const cfg = customCfg ?? getSupabaseConfig();
-  const url = (cfg.url || '').trim().replace(/\/+$/, '');
-  const anonKey = (cfg.anonKey || '').trim();
-  if (!url || !anonKey) {
-    return { ok: false, error: 'Chưa cấu hình URL hoặc Anon Key của Supabase.' };
-  }
-
-  try {
-    const token = (await getValidSupabaseAccessToken(false)) || anonKey;
-    const res = await supabaseFetch(`${url}/rest/v1/profiles?select=user_id&limit=1`, {
-      headers: {
-        apikey: anonKey,
-        Authorization: `Bearer ${token}`,
-      },
-    });
-    if (!res.ok) {
-      return { ok: false, error: `Supabase phản hồi mã HTTP ${res.status}.` };
-    }
-    return { ok: true };
-  } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err.message : String(err),
-    };
-  }
 }
 
 /** Đọc hồ sơ cá nhân & `role` mới nhất của tài khoản đang đăng nhập từ `public.profiles` */

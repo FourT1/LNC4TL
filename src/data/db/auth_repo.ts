@@ -11,16 +11,13 @@
 
 export { EMAIL_NOT_CONFIRMED_CODE, isEmailNotConfirmedError } from '../../core/auth';
 
-export { syncUserDataFromSupabase, syncAllUserDataFromSupabase } from './auth_hydrate';
+export { syncUserDataFromSupabase } from './auth_hydrate';
 
 export {
   registerWithEmail,
   loginWithEmail,
   verifySignupOtp,
   resendSignupOtp,
-  registerPersonalAccount,
-  loginWithPassword,
-  loginWithCredentials,
 } from './auth_register_login';
 
 export {

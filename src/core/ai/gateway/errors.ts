@@ -7,68 +7,6 @@ import type { GatewayErrorCategory } from '../../types';
 /** Các mã HTTP được coi là lỗi tạm thời / hết hạn mức */
 export const SWITCHABLE_HTTP_STATUSES = [402, 404, 429, 500, 502, 503, 504];
 
-export interface DetailedGatewayError {
-  status: number;
-  message: string;
-  errorType?: string;
-  providerName?: string;
-}
-
-/**
- * Bóc tách lỗi chi tiết từ phản hồi Gateway.
- */
-export function extractDetailedGatewayError(
-  statusCode: number,
-  parsed: any,
-  rawBody = ''
-): DetailedGatewayError {
-  const errObj = parsed?.error ?? parsed;
-  let status = statusCode;
-  const bodyCode = Number(errObj?.code);
-  if ((!status || status < 400) && bodyCode >= 400 && bodyCode < 600) status = bodyCode;
-
-  let message =
-    typeof errObj === 'string'
-      ? errObj
-      : String(errObj?.message || parsed?.message || rawBody || 'Lỗi không xác định').trim();
-  let errorType: string | undefined = typeof errObj?.type === 'string' ? errObj.type : undefined;
-  const providerName: string | undefined = errObj?.metadata?.provider_name || undefined;
-
-  const metaRaw = errObj?.metadata?.raw;
-  if (metaRaw) {
-    const rawStr = typeof metaRaw === 'string' ? metaRaw : JSON.stringify(metaRaw);
-    let detail = rawStr;
-    try {
-      const inner = JSON.parse(rawStr);
-      detail = inner?.error?.message || inner?.message || rawStr;
-    } catch {
-      // giữ nguyên chuỗi raw
-    }
-    message = `${message}${providerName ? ` [${providerName}]` : ''}: ${String(detail).slice(0, 400)}`;
-  }
-
-  const nested = /^\s*\[(\d{3})\]\s*:\s*(\{[\s\S]*\})\s*$/.exec(message);
-  if (nested) {
-    const nestedCode = parseInt(nested[1], 10);
-    if (nestedCode >= 400) status = nestedCode;
-    try {
-      const inner = JSON.parse(nested[2]);
-      const innerErr = inner?.error ?? inner;
-      errorType = innerErr?.type || errorType;
-      message = String(innerErr?.message || message);
-    } catch {
-      // giữ nguyên
-    }
-  }
-
-  return {
-    status: status || 500,
-    message: message.replace(/\s+/g, ' ').trim(),
-    errorType,
-    providerName,
-  };
-}
-
 /** Gợi ý xử lý tiếng Việt theo mã HTTP / loại lỗi khi kiểm tra kết nối */
 export function buildSmartHint(
   status: number,

@@ -22,8 +22,7 @@ export interface PartnerTempInput {
 
 /**
  * Nhóm việc của Trạch Nhật.
- * Tách khỏi YiJiCategory của calendar_engine vì bộ lọc có nhu cầu riêng:
- * bỏ Tang sự / Y tế, thêm Mua vàng / Cắt tóc.
+ * Không có Tang sự / Y tế; có thêm Mua vàng / Cắt tóc.
  */
 export type ViecCategory =
   | 'honNhan'

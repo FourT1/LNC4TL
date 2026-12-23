@@ -239,35 +239,6 @@ export type TabId = 'calendar' | 'chart';
 export type CalendarSubView = 'month' | 'daily';
 export type ChartSubView = 'natal';
 
-export interface AppState {
-  activeTab: TabId;
-  selectedDate: Date;
-}
-
-// ---------------------------------------------------------------------------
-// Rules Dictionary Types
-// ---------------------------------------------------------------------------
-
-export interface StarDescription {
-  name: string;
-  shortDesc: string;
-  nature: 'cát' | 'hung' | 'trung tính';
-}
-
-export interface TrachCatConfig {
-  zhiScores: Record<string, number>;
-  xiuScores: Record<string, number>;
-  huangDaoBonus: number;
-  hacDaoPenalty: number;
-}
-
-export interface WuxingRelation {
-  from: string;
-  to: string;
-  relation: 'tương sinh' | 'tương khắc' | 'bình hòa';
-  score: number;
-}
-
 // ---------------------------------------------------------------------------
 // Supabase Email Authentication & Role-Based Authorization (1–1)
 // ---------------------------------------------------------------------------
@@ -418,18 +389,4 @@ export interface GatewayModelItem {
   id: string;
   displayName: string;
   description?: string;
-}
-
-/** Trạng thái sức khỏe & tài khoản của LNC AI Gateway (/health) */
-export interface GatewayHealthStatus {
-  ok: boolean;
-  gateway?: string;
-  listen?: string;
-  defaultModel?: string;
-  mappedUpstreamModel?: string;
-  authConfigured?: boolean;
-  authMode?: string;
-  maskedKey?: string;
-  upstreamBaseUrl?: string;
-  error?: string;
 }

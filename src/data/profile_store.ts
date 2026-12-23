@@ -58,11 +58,6 @@ export function subscribeProfileStore(fn: () => void): () => void {
   };
 }
 
-/** Phiên bản store tăng dần mỗi khi hồ sơ thay đổi (dùng cho dependency của React hooks) */
-export function getProfileStoreVersion(): number {
-  return storeVersion;
-}
-
 /**
  * Tạo chuỗi định danh bất biến cho các thông số mệnh lý của hồ sơ cá nhân.
  * Dùng làm `profile_hash` trong cache điểm ngày & bản luận giải tháng để tự làm mới khi sửa ngày/giờ sinh.

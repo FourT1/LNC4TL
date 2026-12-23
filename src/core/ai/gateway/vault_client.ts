@@ -312,10 +312,3 @@ export async function autoFindVaultWorkingModel(payload?: {
     error: `Đã thử ${tried.length} model nhưng chưa có model nào phản hồi thành công trên ${preset.toUpperCase()}.`,
   };
 }
-
-// Bí danh tương thích tên hàm cho tầng UI Admin
-export const fetchServerAiGatewayStatus = fetchVaultAiGatewayStatus;
-export const saveServerAiGatewayConfig = saveVaultAiGatewayConfig;
-export const testServerAiGateway = testVaultAiGateway;
-export const fetchServerGatewayModels = fetchVaultAiGatewayModels;
-export const autoFindServerWorkingModel = autoFindVaultWorkingModel;

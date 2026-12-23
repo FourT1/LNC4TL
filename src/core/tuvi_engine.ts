@@ -23,9 +23,7 @@ import {
   mapStar,
   normalizeStarDisplayName,
 } from './tuvi/star_mapping';
-import { getChartInterpretation, majorsOf, nfcVi, starLabel } from './tuvi/interpretation';
-import { LUU_STAR_TEXT, PALACE_AREA, YEARLY_MUTAGEN_HINT } from './tuvi/interpretation_tables';
-import { starShortDesc } from './tuvi/star_rules';
+import { getChartInterpretation } from './tuvi/interpretation';
 
 export { canonicalStarKey, normalizeStarDisplayName } from './tuvi/star_mapping';
 export { getChartInterpretation } from './tuvi/interpretation';
@@ -217,59 +215,6 @@ export function getDailyHoroscope(
   }
 }
 
-/**
- * Luận vận hạn trong năm (Lưu niên) của ngày `date` ('YYYY-M-D').
- */
-export function getYearlyFortune(profile: PersonProfile, chart: NatalChart, date: string): string[] {
-  const lines: string[] = [];
-  const yearly = getDailyHoroscope(profile, date).yearly;
-  if (!yearly.palaceOverlays.length) return lines;
-
-  const bare = (i: number) => nfcVi(chart.palaces?.[i]?.name ?? '').replace(/^Cung\s+/, '');
-  const areaOf = (i: number) => (PALACE_AREA[bare(i)] ? ` (${PALACE_AREA[bare(i)]})` : '');
-
-  try {
-    const y: any = getAstrolabe(profile).horoscope(date).yearly;
-    if (y?.heavenlyStem && y?.earthlyBranch) lines.push(`Năm ${y.heavenlyStem} ${y.earthlyBranch}.`);
-  } catch {
-    /* bỏ qua can chi năm */
-  }
-
-  const si = yearly.soulPalaceIndex;
-  if (chart.palaces?.[si]) {
-    const { stars, borrowed } = majorsOf(chart, si);
-    lines.push(
-      `Mệnh lưu niên đóng tại cung ${bare(si)}${areaOf(si)}: trọng tâm của năm xoay quanh lĩnh vực này.` +
-        (stars.length ? ` Chính tinh${borrowed ? ' (mượn cung xung chiếu)' : ''}: ${stars.map(starLabel).join(', ')}.` : ''),
-    );
-    for (const s of stars) {
-      const d = starShortDesc(s.name);
-      if (d) lines.push(`${s.name}: ${d}`);
-    }
-  }
-
-  for (const o of yearly.palaceOverlays) {
-    for (const m of o.mutagens) {
-      const key = Object.keys(YEARLY_MUTAGEN_HINT).find((k) => m.endsWith(`Hóa ${k}`));
-      lines.push(
-        `${m} tại cung ${bare(o.palaceIndex)}${areaOf(o.palaceIndex)}` +
-          (key ? `: năm nay lĩnh vực này ${YEARLY_MUTAGEN_HINT[key]}.` : '.'),
-      );
-    }
-  }
-
-  for (const o of yearly.palaceOverlays) {
-    const items = o.stars
-      .map((s) => s.name)
-      .filter(Boolean)
-      .map((n) => (LUU_STAR_TEXT[nfcVi(n)] ? `${n} (${LUU_STAR_TEXT[nfcVi(n)]})` : n));
-    if (items.length) lines.push(`Sao lưu tại cung ${bare(o.palaceIndex)}${areaOf(o.palaceIndex)}: ${items.join(', ')}.`);
-  }
-
-  lines.push('Lời khuyên: tận dụng các cung có Hóa Lộc, Hóa Quyền, Hóa Khoa và sao cát để chủ động hành động; với cung có Hóa Kỵ hoặc sát tinh lưu, nên thận trọng, tránh quyết định vội vàng.');
-  return lines;
-}
-
 // ---------------------------------------------------------------------------
 // Main: getHoroscopeForDate (raw data)
 // ---------------------------------------------------------------------------
@@ -314,15 +259,4 @@ export function findPalaceByName(chart: NatalChart, name: string): PalaceData | 
     const searchName = name.toLowerCase();
     return pName === searchName || pName.includes(searchName);
   });
-}
-
-/**
- * Lấy tất cả sao trong một cung (gộp chính tinh, phụ tinh, tạp diệu).
- */
-export function getAllStarsInPalace(palace: PalaceData): StarData[] {
-  return [
-    ...palace.majorStars,
-    ...palace.minorStars,
-    ...palace.adjectiveStars,
-  ];
 }

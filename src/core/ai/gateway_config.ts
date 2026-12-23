@@ -10,7 +10,6 @@ import { fetchWithTimeout, isHttpError } from '../shared/http';
 import type { AiGatewayConfig, GatewayProviderPreset, GatewayProviderProfile } from '../types';
 import {
   DEFAULT_AI_MODEL,
-  DEFAULT_GATEWAY_URL,
   DEFAULT_GOOGLE_DIRECT_URL,
   GATEWAY_PRESETS,
   getPresetInfo,
@@ -20,7 +19,6 @@ import { MASTER_TUVI_SYSTEM_PROMPT } from './gateway/system_prompt';
 
 export {
   DEFAULT_AI_MODEL,
-  DEFAULT_GATEWAY_URL,
   DEFAULT_GOOGLE_DIRECT_URL,
   DIRECT_GATEWAY_PRESETS,
   GATEWAY_PRESETS,
@@ -46,11 +44,6 @@ export function detectPresetFromUrl(url: string): GatewayProviderPreset {
   return 'custom';
 }
 
-function isLegacyLncLocalUrl(url: string): boolean {
-  const u = (url || '').trim().toLowerCase();
-  return u.includes('127.0.0.1:8787') || u.includes('localhost:8787');
-}
-
 /** Kiểm tra xem URL có trỏ tới localhost hoặc IP nội bộ không (không dùng được từ Supabase Edge Function) */
 export function isLocalOrPrivateGatewayUrl(rawUrl: string): boolean {
   try {
@@ -71,49 +64,6 @@ export function isLocalOrPrivateGatewayUrl(rawUrl: string): boolean {
   } catch {
     return true;
   }
-}
-
-/**
- * Chuẩn hóa bất kỳ URL Gateway nào người dùng nhập (dù nhập gốc, /v1, /v1/chat/completions hay /v1/messages)
- * thành bộ đường dẫn chuẩn và cờ nhận diện giao thức (Anthropic / Google Direct / LNC Local).
- */
-export function resolveGatewayEndpoints(rawUrl: string): {
-  baseUrl: string;
-  chatCompletionsUrl: string;
-  modelsUrl: string;
-  isLncLocal: boolean;
-  isAnthropic: boolean;
-  isGoogleDirect: boolean;
-} {
-  let clean = (rawUrl || DEFAULT_GATEWAY_URL).trim().replace(/\/+$/, '');
-  clean = clean
-    .replace(/\/chat\/completions$/i, '')
-    .replace(/\/messages$/i, '')
-    .replace(/\/models$/i, '')
-    .replace(/\/health$/i, '')
-    .replace(/\/+$/, '');
-
-  try {
-    const parsed = new URL(clean);
-    if (!parsed.pathname || parsed.pathname === '/') {
-      clean = `${clean}/v1`;
-    }
-  } catch {
-    // ignore
-  }
-
-  const lower = clean.toLowerCase();
-  const isAnthropic = lower.includes('api.anthropic.com');
-  const isGoogleDirect = lower.includes('generativelanguage.googleapis.com');
-  const isLncLocal = isLegacyLncLocalUrl(clean);
-  return {
-    baseUrl: clean,
-    chatCompletionsUrl: isAnthropic ? `${clean}/messages` : `${clean}/chat/completions`,
-    modelsUrl: `${clean}/models`,
-    isLncLocal,
-    isAnthropic,
-    isGoogleDirect,
-  };
 }
 
 /** Lấy hồ sơ cấu hình riêng (URL, API Key, Model) của từng Provider */

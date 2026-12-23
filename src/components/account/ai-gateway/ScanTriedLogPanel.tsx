@@ -9,7 +9,6 @@ interface ScanTriedLogPanelProps {
 const ScanTriedLogPanel: React.FC<ScanTriedLogPanelProps> = ({ state }) => {
   const {
     providerPreset,
-    model,
     scanningModels,
     scanTriedLog,
     handleSelectPreset,
