@@ -1,9 +1,8 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { CalendarDays, CalendarPlus, CalendarSearch, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays, CalendarPlus, CalendarSearch } from 'lucide-react';
 import { hasFullNatalProfile, meetsProfileRequirement } from '../core/auth';
 import type {
   CalendarEvent,
-  DayCategory,
   DayScore,
   LunarDateInfo,
   PersonProfile,
@@ -15,7 +14,7 @@ import {
   getVietnameseHoliday,
   type UpcomingHoliday,
 } from '../core/calendar_engine';
-import { formatIsoDate, formatLunarMonthShort } from '../core/date_utils';
+import { formatIsoDate } from '../core/date_utils';
 import {
   deleteEvent,
   getEventsByMonth,
@@ -27,11 +26,13 @@ import JournalModal from '../components/JournalModal';
 import TrachNhatPanel from '../components/TrachNhatPanel';
 import { useMonthlyCalendarScores } from '../components/calendar/useMonthlyCalendarScores';
 import CalendarDayDetailSidebar from '../components/calendar/CalendarDayDetailSidebar';
-import { motion } from 'motion/react';
+import CalendarGrid from '../components/calendar/CalendarGrid';
+import CalendarLegend from '../components/calendar/CalendarLegend';
+import MonthHeader from '../components/calendar/MonthHeader';
+import { matchDay, type DayCellData } from '../components/calendar/calendar_helpers';
 import { useHorizontalSwipe } from '../components/shared/useHorizontalSwipe';
 import { useShouldReduceMotion } from '../components/vendor/animate-ui/utils';
 import { emitLacFlock } from '../components/theme/lacFlockBus';
-
 
 export interface Tab3Props {
   selectedDate: Date;
@@ -47,62 +48,6 @@ export interface Tab3Props {
   ) => void;
   embedded?: boolean;
 }
-
-const dayOfWeekHeaders = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-
-const categoryCalClass: Record<DayCategory, string> = {
-  excellent: 'cal-excellent',
-  good: 'cal-good',
-  neutral: 'cal-neutral',
-  caution: 'cal-caution',
-};
-
-const categoryLabel: Record<DayCategory, string> = {
-  excellent: 'Đại Cát',
-  good: 'Tốt',
-  neutral: 'Bình Thường',
-  caution: 'Cần Tránh',
-};
-
-const categoryColor: Record<DayCategory, string> = {
-  excellent: 'bg-emerald-700',
-  good: 'bg-sky-700',
-  neutral: 'bg-line-strong',
-  caution: 'bg-red-700',
-};
-
-const isLeap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-const matchDay = (e: CalendarEvent, key: string): boolean =>
-  e.solarDate === key ||
-  (!!e.isRecurring &&
-    (e.solarDate.slice(5) === key.slice(5) ||
-      (e.solarDate.slice(5) === '02-29' &&
-        key.slice(5) === '02-28' &&
-        !isLeap(+key.slice(0, 4)))));
-
-const monthNames = [
-  'Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4',
-  'Tháng 5', 'Tháng 6', 'Tháng 7', 'Tháng 8',
-  'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12',
-];
-
-interface DayCellData {
-  date: Date;
-  solarDay: number;
-  lunarDay: number;
-  lunarDayName: string;
-  holidayName: string | null;
-  score: DayScore | null;
-  isCurrentMonth: boolean;
-  isToday: boolean;
-}
-
-const formatCellLunarLabel = (lunarDay: number): string => {
-  if (lunarDay === 0) return '—';
-  if (lunarDay === 1) return 'Mùng 1';
-  if (lunarDay === 15) return 'Ngày Rằm';
-  return `${lunarDay}`;
-};
 
 const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
   selectedDate,
@@ -459,67 +404,16 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
         {/* Calendar (2/3) */}
         {/* Vùng nhận vuốt đổi tháng: thẻ tiêu đề tháng + lưới ngày */}
         <div className="xl:col-span-2 min-w-0" {...monthSwipe}>
-          <div className="card max-md:rounded-[16px] max-md:p-2 mb-2 md:mb-4">
-            <div className="flex items-center justify-between gap-1.5 md:gap-2">
-              <button
-                type="button"
-                onClick={() => goMonth(-1)}
-                aria-label="Tháng trước"
-                className="max-md:hidden btn-secondary p-1.5 min-[380px]:p-2 min-w-[34px] min-h-[36px] min-[380px]:min-w-[40px] min-[380px]:min-h-[40px] md:min-w-[44px] md:min-h-[44px] flex items-center justify-center shrink-0 focus-ring"
-              >
-                <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
-              </button>
-              {/* Mobile: ‹ › mờ (chỉ báo vuốt, không bấm được) kẹp phần chữ; phần chữ căn giữa vùng còn lại (trừ 2 icon) */}
-              <ChevronLeft className="md:hidden w-4 h-4 text-ink-soft/40 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-              <div className="text-center min-w-0 flex-1">
-                <h2 className="text-[14px] min-[380px]:text-[15px] md:text-lg font-bold text-ink num-tabular leading-tight whitespace-nowrap">
-                  {monthNames[currentMonth]}, {currentYear}
-                </h2>
-                {lunarMonthInfo && (
-                  <p className="text-[11px] md:text-sm text-accent-fg/70 md:mt-0.5 truncate py-[0.08em]">
-                    {/* Mobile: "AL tháng 11 · Bính Ngọ"; desktop: "Âm lịch: Tháng Mười Một năm Bính Ngọ" */}
-                    <span className="md:hidden">
-                      AL {formatLunarMonthShort(lunarMonthInfo.lunarMonth, lunarMonthInfo.isLeapMonth)} ·{' '}
-                    </span>
-                    <span className="hidden md:inline">Âm lịch: {lunarMonthInfo.lunarMonthName} năm </span>
-                    {lunarMonthInfo.yearCanChi}
-                  </p>
-                )}
-              </div>
-              <ChevronRight className="md:hidden w-4 h-4 text-ink-soft/40 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-              <button
-                type="button"
-                onClick={() => goMonth(1)}
-                aria-label="Tháng sau"
-                className="max-md:hidden btn-secondary p-1.5 min-[380px]:p-2 min-w-[34px] min-h-[36px] min-[380px]:min-w-[40px] min-[380px]:min-h-[40px] md:min-w-[44px] md:min-h-[44px] flex items-center justify-center shrink-0 focus-ring"
-              >
-                <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
-              </button>
-              {/* Mobile: 2 thao tác đầu trang thu thành nút biểu tượng ngay trong hàng tháng */}
-              <div className="md:hidden flex items-center gap-1 min-[380px]:gap-1.5 shrink-0 pl-1 min-[380px]:pl-1.5 border-l border-line/50">
-                <button
-                  type="button"
-                  onClick={() => openModal('event', selectedDay)}
-                  aria-label="Thêm sự kiện cho ngày đang chọn"
-                  title="Thêm sự kiện"
-                  className="btn-rose-gold !p-0 w-9 h-9 min-[380px]:w-10 min-[380px]:h-10 flex items-center justify-center focus-ring"
-                >
-                  <CalendarPlus className="w-4 h-4 text-accent-fg" strokeWidth={1.5} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onRequireProfile('Tìm Ngày Đẹp', 'birth_date', () => setTrachNhatOpen(true))
-                  }
-                  aria-label="Tìm ngày đẹp"
-                  title="Tìm Ngày Đẹp"
-                  className="btn-primary !p-0 w-9 h-9 min-[380px]:w-10 min-[380px]:h-10 flex items-center justify-center focus-ring"
-                >
-                  <CalendarSearch className="w-4 h-4" strokeWidth={1.5} />
-                </button>
-              </div>
-            </div>
-          </div>
+          <MonthHeader
+            currentYear={currentYear}
+            currentMonth={currentMonth}
+            lunarMonthInfo={lunarMonthInfo}
+            onGoMonth={goMonth}
+            onAddEvent={() => openModal('event', selectedDay)}
+            onFindGoodDay={() =>
+              onRequireProfile('Tìm Ngày Đẹp', 'birth_date', () => setTrachNhatOpen(true))
+            }
+          />
 
           {loading ? (
             <div className="card max-md:rounded-[18px] flex items-center justify-center py-16">
@@ -530,124 +424,19 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
             </div>
           ) : (
             <>
-              <div className="card max-md:rounded-[16px] max-md:p-2">
-                <div className="grid grid-cols-[repeat(7,minmax(0,1fr))] gap-1 md:gap-1.5 mb-1.5 md:mb-2">
-                  {dayOfWeekHeaders.map((h) => (
-                    <div
-                      key={h}
-                      className="text-center text-xs md:text-sm font-medium text-ink-mute py-1"
-                    >
-                      {h}
-                    </div>
-                  ))}
-                </div>
-
-                {/* Lưới ngày trượt nhẹ theo hướng đổi tháng (tắt khi giảm chuyển động) */}
-                <motion.div
-                  key={`${currentYear}-${currentMonth}`}
-                  initial={reduceMotion ? false : { x: monthDir * 28, opacity: 0 }}
-                  animate={{ x: 0, opacity: 1 }}
-                  transition={{ duration: 0.2, ease: 'easeOut' }}
-                  className="grid grid-cols-[repeat(7,minmax(0,1fr))] gap-1 md:gap-1.5"
-                >
-                  {calendarDays.map((cell, idx) => {
-                    const cellScore = cell.score;
-                    const selected = isSelectedDay(cell.date);
-                    const hasEvents = dayHasEvents(cell.date);
-                    const isHoliday = !!cell.holidayName;
-                    const isSpecialLunar = cell.lunarDay === 1 || cell.lunarDay === 15;
-
-                    const calClass = hasEvents
-                      ? 'cal-event-rose-gold'
-                      : isHoliday
-                      ? 'cal-holiday-lotus'
-                      : cellScore
-                      ? categoryCalClass[cellScore.category]
-                      : '';
-
-                    return (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => handleDayClick(cell)}
-                        onDoubleClick={() => handleRequestDailyDetail(cell.date)}
-                        title={
-                          onOpenDailyDetail
-                            ? 'Bấm để xem nhanh • Bấm đúp để mở Chi tiết Nhật Vận'
-                            : undefined
-                        }
-                        className={`relative min-w-0 p-1 md:p-1.5 rounded-lg border text-center leading-normal transition-all duration-150 min-h-[46px] md:min-h-[66px] focus-ring
-                          ${cell.isCurrentMonth ? '' : 'opacity-30'}
-                          ${calClass}
-                          ${selected ? 'ring-2 ring-accent shadow-md shadow-accent/15' : ''}
-                          ${cell.isToday && !selected ? 'ring-1 ring-sky-600/60' : ''}
-                          ${!calClass ? 'border-line/35 hover:border-line-strong/60' : 'hover:brightness-110'}
-                        `}
-                      >
-                        <div className="text-sm md:text-base font-semibold num-tabular">
-                          {cell.solarDay}
-                        </div>
-                        <div
-                          className={`text-[11px] mt-0.5 truncate py-[0.08em] num-tabular ${
-                            isSpecialLunar
-                              ? 'text-accent-fg font-semibold'
-                              : hasEvents
-                              ? 'text-rose-700/90'
-                              : isHoliday
-                              ? 'text-purple-700/90'
-                              : 'text-ink-soft'
-                          }`}
-                        >
-                          {/* Mobile ô hẹp: ngày âm chỉ là số (Mùng 1 → "1", Rằm → "15", vẫn tô vàng); desktop giữ nhãn đầy đủ */}
-                          <span className="md:hidden">
-                            {cell.lunarDay === 0 ? '—' : cell.lunarDay}
-                          </span>
-                          <span className="hidden md:inline">{formatCellLunarLabel(cell.lunarDay)}</span>
-                        </div>
-                        {hasEvents && (
-                          <div className="absolute top-1 right-1 w-2 h-2 rounded-full bg-gradient-to-r from-rose-700 to-accent-hover shadow-sm" />
-                        )}
-                      </button>
-                    );
-                  })}
-                </motion.div>
-              </div>
-
-              <div className="md:hidden mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px]">
-                <span className="flex items-center gap-1 text-rose-700"><i className="w-2.5 h-2.5 rounded-sm bg-gradient-to-br from-rose-700 via-accent-hover to-rose-600" />Sự kiện</span>
-                <span className="flex items-center gap-1 text-purple-700"><i className="w-2.5 h-2.5 rounded-sm bg-purple-600/80" />Ngày lễ</span>
-                {(['excellent', 'good', 'neutral', 'caution'] as DayCategory[]).map((cat) => (
-                  <span key={cat} className="flex items-center gap-1 text-ink-soft">
-                    <i className={`w-2.5 h-2.5 rounded-sm ${categoryColor[cat]}`} />
-                    {categoryLabel[cat]}
-                  </span>
-                ))}
-              </div>
-              <div className="hidden md:block mt-3 space-y-2">
-                <div className="flex flex-wrap items-center justify-center gap-x-4 md:gap-x-6 gap-y-1.5 md:gap-y-2">
-                  <div className="flex items-center gap-2">
-                    <div className="w-3.5 h-3.5 rounded bg-gradient-to-br from-rose-700 via-accent-hover to-rose-600 border border-accent shadow-sm shrink-0" />
-                    <span className="text-xs md:text-sm font-medium text-rose-700">
-                      💖 Sự kiện cá nhân (Hồng Golden)
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-3.5 h-3.5 rounded bg-purple-600/80 border border-purple-600 shadow-sm shrink-0" />
-                    <span className="text-xs md:text-sm font-medium text-purple-700">
-                      🪷 Ngày lễ Việt Nam
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-center gap-x-3.5 md:gap-x-4 gap-y-1.5 md:gap-y-2">
-                  {(['excellent', 'good', 'neutral', 'caution'] as DayCategory[]).map((cat) => (
-                    <div key={cat} className="flex items-center gap-1.5">
-                      <div className={`w-3 h-3 rounded shrink-0 ${categoryColor[cat]}`} />
-                      <span className="text-xs md:text-sm text-ink-soft">{categoryLabel[cat]}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <CalendarGrid
+                currentYear={currentYear}
+                currentMonth={currentMonth}
+                calendarDays={calendarDays}
+                monthDir={monthDir}
+                reduceMotion={reduceMotion}
+                canOpenDailyDetail={!!onOpenDailyDetail}
+                isSelectedDay={isSelectedDay}
+                dayHasEvents={dayHasEvents}
+                onDayClick={handleDayClick}
+                onDayDoubleClick={handleRequestDailyDetail}
+              />
+              <CalendarLegend />
             </>
           )}
         </div>
