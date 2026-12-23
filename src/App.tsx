@@ -15,6 +15,7 @@ import {
   resolveMobileTab,
   type MobileTabId,
 } from './core/navigation/mobile_nav';
+import { TAB_SHORTCUTS } from './core/navigation/tab_shortcuts';
 import { getUpcomingHolidays, type UpcomingHoliday } from './core/calendar_engine';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
@@ -52,12 +53,6 @@ import ThemeProvider from './components/theme/ThemeProvider';
 import WorkspaceBackdrop from './components/theme/WorkspaceBackdrop';
 import { useKeyboardViewport } from './components/shared/useKeyboardViewport';
 import { emitLacFlock } from './components/theme/lacFlockBus';
-
-/** Phím tắt Alt+số → phân hệ tương ứng. */
-const TAB_SHORTCUTS: Record<string, TabId> = {
-  '1': 'calendar',
-  '2': 'chart',
-};
 
 async function notifyUpcomingEventsOnce(accountId?: string): Promise<void> {
   if (!isTauriRuntime()) return;
