@@ -25,3 +25,12 @@ graphify-out/
 media/
 # Tệp phát hành do scripts/release.ps1 tạo
 dist-release/
+
+# Tệp do công cụ build Android / kiểm tra giao diện sinh ra
+src-tauri/gen/android/.kotlin/
+src-tauri/gen/schemas/android-schema.json
+src-tauri/gen/schemas/mobile-schema.json
+.tauri-android-dev.json
+/android-apk-debug/
+/android-apk-debug.zip
+/phone-test*.png
