@@ -25,6 +25,13 @@
       --ink-mute: 77 90 109;
       --accent-fg: 102 62 12;
     }
+
+    /* Màn Lịch giữ giao diện 0.3.1 nên dùng lại độ đặc thẻ và màu chữ gốc */
+    .cal-classic {
+      --card-alpha: 0.47;
+      --ink-mute: 100 116 139;
+      --accent-fg: 122 77 20;
+    }
   }
 
   html,
@@ -173,45 +180,46 @@
   /* ---------------------------------------------------------------------------
      Chuẩn điện thoại (< 768px), xem DESIGN.md:
      mỗi màn một nút nâu đặc (.btn-primary), nút khác chỉ có viền; nhãn màu đủ đậm.
+     Trừ lưới và thẻ của màn Lịch (.cal-classic): giữ kiểu 0.3.1.
      --------------------------------------------------------------------------- */
   @media (max-width: 767px) {
-    .btn-primary {
+    .btn-primary:where(:not(.cal-classic *)) {
       @apply bg-accent text-accent-on border-accent hover:bg-accent-hover;
     }
 
     /* Nút phụ: thêm .btn-quiet cho .btn-primary không phải việc chính của màn */
-    .btn-secondary,
-    .btn-rose,
-    .btn-rose-gold,
-    .btn-primary.btn-quiet {
+    .btn-secondary:where(:not(.cal-classic *)),
+    .btn-rose:where(:not(.cal-classic *)),
+    .btn-rose-gold:where(:not(.cal-classic *)),
+    .btn-primary.btn-quiet:where(:not(.cal-classic *)) {
       @apply bg-none bg-paper-card/70 border-line-strong text-ink hover:bg-paper-sunk;
     }
 
-    .btn-primary.btn-quiet {
+    .btn-primary.btn-quiet:where(:not(.cal-classic *)) {
       @apply text-accent-fg border-accent/50;
     }
 
-    .card-subtle {
+    .card-subtle:where(:not(.cal-classic *)) {
       background-color: rgb(var(--card-rgb) / 0.7);
     }
 
-    .badge-emerald {
+    .badge-emerald:where(:not(.cal-classic *)) {
       @apply text-emerald-800;
     }
 
-    .badge-sky {
+    .badge-sky:where(:not(.cal-classic *)) {
       @apply text-sky-800;
     }
 
-    .badge-red {
+    .badge-red:where(:not(.cal-classic *)) {
       @apply text-red-800;
     }
 
-    .badge-rose {
+    .badge-rose:where(:not(.cal-classic *)) {
       @apply text-rose-800;
     }
 
-    .badge-lotus {
+    .badge-lotus:where(:not(.cal-classic *)) {
       @apply text-purple-800;
     }
 
@@ -240,23 +248,34 @@
     @apply palace-cell border-accent/50 bg-paper-sunk/80 shadow-lg shadow-accent/5;
   }
 
-  /* Ô ngày trên lịch: màu nền CHỈ nói về điểm của ngày. Đại Cát và Cần Tránh nổi lên,
-     Tốt và Bình Thường nhạt để mắt thấy ngay ngày đáng chú ý.
-     Sự kiện là chấm đỏ, ngày lễ là ngày âm màu tím (CalendarGrid.tsx). */
+  /* Ô ngày trên lịch: 4 màu theo điểm; ngày có sự kiện và ngày lễ có nền riêng (CalendarGrid.tsx) */
   .cal-excellent {
-    @apply bg-emerald-700 border-emerald-700 text-white;
+    @apply bg-emerald-600/15 border-emerald-600/30 text-emerald-700;
   }
 
   .cal-good {
-    @apply bg-paper-card/70 border-line text-ink;
+    @apply bg-sky-600/15 border-sky-600/30 text-sky-700;
   }
 
   .cal-neutral {
-    @apply bg-transparent border-line/70 text-ink-soft;
+    @apply bg-line/15 border-line-strong/30 text-ink-soft;
   }
 
   .cal-caution {
-    @apply bg-red-200/80 border-red-600/60 text-red-800;
+    @apply bg-red-600/15 border-red-600/30 text-red-700;
+  }
+
+  /* Màu Hồng Golden cho ngày có Sự kiện đặc biệt */
+  .cal-event-rose-gold {
+    @apply bg-gradient-to-br from-rose-100/80 via-accent/10 to-rose-100/70
+           border-rose-600/80 text-rose-700 ring-1 ring-accent/50;
+    box-shadow: 0 0 0 1px rgba(190, 18, 60, 0.12);
+  }
+
+  /* Màu Tím Hoa Sen cho Ngày lễ Việt Nam */
+  .cal-holiday-lotus {
+    @apply bg-purple-100/65 border-purple-600/60 text-purple-700;
+    box-shadow: 0 0 0 1px rgba(126, 34, 206, 0.1);
   }
 
   /* Glow effects dịu và tinh tế cho Dark Mode PC */
@@ -344,32 +363,32 @@ html[data-keyboard='open'] .weather-sheet { height: 92dvh; }
 /* Điện thoại: chữ màu nằm trên nền cùng tông nhạt cần đậm hơn một bậc để đạt 4,5:1 */
 @layer utilities {
   @media (max-width: 767px) {
-    .text-sky-700,
-    .text-sky-700\/70,
-    .text-sky-700\/80,
-    .text-sky-700\/85 {
+    .text-sky-700:where(:not(.cal-classic *)),
+    .text-sky-700\/70:where(:not(.cal-classic *)),
+    .text-sky-700\/80:where(:not(.cal-classic *)),
+    .text-sky-700\/85:where(:not(.cal-classic *)) {
       color: theme('colors.sky.800');
     }
 
-    .text-emerald-700,
-    .text-emerald-700\/80 {
+    .text-emerald-700:where(:not(.cal-classic *)),
+    .text-emerald-700\/80:where(:not(.cal-classic *)) {
       color: theme('colors.emerald.800');
     }
 
-    .text-red-700 {
+    .text-red-700:where(:not(.cal-classic *)) {
       color: theme('colors.red.800');
     }
 
-    .text-rose-700,
-    .text-rose-700\/70,
-    .text-rose-700\/80,
-    .text-rose-700\/90 {
+    .text-rose-700:where(:not(.cal-classic *)),
+    .text-rose-700\/70:where(:not(.cal-classic *)),
+    .text-rose-700\/80:where(:not(.cal-classic *)),
+    .text-rose-700\/90:where(:not(.cal-classic *)) {
       color: theme('colors.rose.800');
     }
 
-    .text-purple-700,
-    .text-purple-700\/80,
-    .text-purple-700\/90 {
+    .text-purple-700:where(:not(.cal-classic *)),
+    .text-purple-700\/80:where(:not(.cal-classic *)),
+    .text-purple-700\/90:where(:not(.cal-classic *)) {
       color: theme('colors.purple.800');
     }
   }

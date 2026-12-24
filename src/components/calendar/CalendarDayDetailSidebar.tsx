@@ -8,7 +8,7 @@ import type {
 } from '../../core/types';
 import type { UpcomingHoliday } from '../../core/calendar_engine';
 import type { UpcomingSpecialEvent } from '../../data/db';
-import { formatDMY, formatDaysLeft } from '../../core/date_utils';
+import { formatDMY, formatDaysLeft, formatLunarShort } from '../../core/date_utils';
 import DayMascotCardLayer from '../theme/DayMascotCardLayer';
 
 const categoryColor: Record<DayCategory, string> = {
@@ -67,12 +67,12 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
   const showHolidaysCard = !!selectedDayHoliday || upcomingHolidays.length > 0;
 
   return (
-    <div className="max-md:hidden space-y-3 md:space-y-4 min-w-0">
+    <div className="space-y-3 md:space-y-4 min-w-0">
       {/* 1. Card Chi tiết ngày — linh vật ngày (Địa Chi × giới tính) phủ nền 45% */}
-      <div className="card relative overflow-hidden isolate">
+      <div className="card max-md:rounded-[16px] max-md:p-3.5 relative overflow-hidden isolate">
         <DayMascotCardLayer info={selectedDayDetail} date={selectedDay} gender={mascotGender} />
         <div className="relative z-10">
-          <h3 className="text-base font-bold text-ink mb-2 md:mb-3 num-tabular">
+          <h3 className="text-[15px] md:text-base font-bold text-ink mb-2 md:mb-3 num-tabular">
             📅 Chi tiết ngày ({formatDMY(selectedDay)})
           </h3>
 
@@ -86,14 +86,23 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
               )}
 
               <div>
-                <p className="text-[14px] md:text-sm text-accent-fg">
+                <p className="text-[13px] md:text-sm text-accent-fg">
+                  {/* Mobile: "AL: 5/11" (tháng nhuận "5/4n"); desktop giữ chữ đầy đủ */}
+                  <span className="md:hidden num-tabular">
+                    AL:{' '}
+                    {formatLunarShort(
+                      selectedDayDetail.lunarDay,
+                      selectedDayDetail.lunarMonth,
+                      selectedDayDetail.isLeapMonth
+                    )}
+                  </span>
                   <span className="hidden md:inline">
                     Âm lịch:{' '}
                     {selectedDayDetail.lunarDay === 15 ? 'Ngày Rằm' : selectedDayDetail.lunarDayName}{' '}
                     {selectedDayDetail.lunarMonthName}
                   </span>
                 </p>
-                <p className="text-[14px] md:text-sm text-ink-soft mt-0.5">
+                <p className="text-[13px] md:text-sm text-ink-soft mt-0.5">
                   Ngày {selectedDayDetail.dayCanChi} • Tháng {selectedDayDetail.monthCanChi}
                 </p>
                 <div className="flex flex-wrap gap-1.5 mt-2">
@@ -119,9 +128,10 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
                       style={{ width: `${dayScore.overall}%` }}
                     />
                   </div>
-                  <p className="text-[14px] md:text-sm text-ink-soft mt-1 leading-relaxed">
+                  <p className="text-[13px] md:text-sm text-ink-soft mt-1 leading-relaxed max-md:line-clamp-2">
                     {dayScore.summary}
                   </p>
+                  {/* Mobile bỏ phân tích điểm chi tiết (đã có ở Nhật Vận) để thẻ gọn */}
                   {dayScore.details.length > 0 && (
                     <ul className="hidden md:block mt-1 space-y-0.5">
                       {dayScore.details.slice(0, 4).map((d, i) => (
@@ -138,7 +148,7 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenDailyDetail(selectedDay)}
-                  className="w-full md:mt-2 min-h-[44px] md:min-h-0 px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/40 text-accent-fg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all focus-ring"
+                  className="tap-44 w-full md:mt-2 min-h-[40px] md:min-h-0 px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/40 text-accent-fg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all focus-ring"
                 >
                   <span>Xem Chi tiết Nhật Vận</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
@@ -153,7 +163,7 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
 
       {/* 2. Card Sự kiện đặc biệt */}
       {showSpecialEventsCard && (
-        <div className="card border-rose-600/30">
+        <div className="card max-md:rounded-[18px] max-md:p-4 border-rose-600/30">
           <div className="flex items-center justify-between gap-2 mb-3">
             <h4 className="text-base font-bold text-rose-700 flex items-center gap-1.5 min-w-0">
               <span>✨</span>
@@ -163,7 +173,7 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenModal('event')}
-                className="btn-primary btn-quiet text-xs py-1 px-2 flex items-center justify-center gap-1 focus-ring"
+                className="btn-primary text-xs py-1 px-2 max-md:min-w-[44px] max-md:min-h-[44px] flex items-center justify-center gap-1 focus-ring"
                 title="Thêm sự kiện cá nhân"
                 aria-label="Thêm sự kiện cá nhân"
               >
@@ -172,7 +182,7 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenModal('journal')}
-                className="btn-rose text-xs py-1 px-2 flex items-center justify-center gap-1 focus-ring"
+                className="btn-rose text-xs py-1 px-2 max-md:min-w-[44px] max-md:min-h-[44px] flex items-center justify-center gap-1 focus-ring"
                 title="Thêm nhật ký"
                 aria-label="Thêm nhật ký"
               >
@@ -198,7 +208,7 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
                         <button
                           type="button"
                           onClick={() => onEditEvent(evt)}
-                          className="p-1.5 inline-flex items-center justify-center rounded-md text-rose-700/70 hover:text-accent-fg hover:bg-accent/15 transition-colors focus-ring"
+                          className="p-1.5 max-md:min-w-[44px] max-md:min-h-[44px] inline-flex items-center justify-center rounded-md text-rose-700/70 hover:text-accent-fg hover:bg-accent/15 transition-colors focus-ring"
                           title="Sửa sự kiện"
                           aria-label="Sửa sự kiện"
                         >
@@ -207,7 +217,7 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
                         <button
                           type="button"
                           onClick={() => onDeleteEvent(evt)}
-                          className="p-1.5 inline-flex items-center justify-center rounded-md text-rose-700/70 hover:text-red-700 hover:bg-red-600/15 transition-colors focus-ring"
+                          className="p-1.5 max-md:min-w-[44px] max-md:min-h-[44px] inline-flex items-center justify-center rounded-md text-rose-700/70 hover:text-red-700 hover:bg-red-600/15 transition-colors focus-ring"
                           title="Xóa sự kiện"
                           aria-label="Xóa sự kiện"
                         >
@@ -259,7 +269,7 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
                           e.stopPropagation();
                           onEditEvent(item.event);
                         }}
-                        className="p-1.5 inline-flex items-center justify-center rounded-md text-rose-700/70 hover:text-accent-fg hover:bg-accent/15 transition-colors focus-ring"
+                        className="p-1.5 max-md:min-w-[44px] max-md:min-h-[44px] inline-flex items-center justify-center rounded-md text-rose-700/70 hover:text-accent-fg hover:bg-accent/15 transition-colors focus-ring"
                         title="Sửa sự kiện"
                         aria-label="Sửa sự kiện"
                       >
@@ -271,7 +281,7 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
                           e.stopPropagation();
                           onDeleteEvent(item.event);
                         }}
-                        className="p-1.5 inline-flex items-center justify-center rounded-md text-rose-700/70 hover:text-red-700 hover:bg-red-600/15 transition-colors focus-ring"
+                        className="p-1.5 max-md:min-w-[44px] max-md:min-h-[44px] inline-flex items-center justify-center rounded-md text-rose-700/70 hover:text-red-700 hover:bg-red-600/15 transition-colors focus-ring"
                         title="Xóa sự kiện"
                         aria-label="Xóa sự kiện"
                       >
@@ -288,7 +298,7 @@ const CalendarDayDetailSidebar: React.FC<CalendarDayDetailSidebarProps> = ({
 
       {/* 3. Card Ngày lễ */}
       {showHolidaysCard && (
-        <div className="card border-purple-600/30">
+        <div className="card max-md:rounded-[18px] max-md:p-4 border-purple-600/30">
           <div className="flex items-center gap-2 mb-3">
             <span className="text-lg leading-none">🪷</span>
             <h4 className="text-base font-bold text-purple-700">Ngày lễ</h4>

@@ -1,5 +1,5 @@
 // ============================================================================
-// calendar/CalendarGrid.tsx — Lưới ngày của tháng: nền theo điểm, chấm đỏ là sự kiện, ngày âm tím là ngày lễ
+// calendar/CalendarGrid.tsx — Lưới ngày của tháng: ô màu theo điểm, ngày lễ, sự kiện
 // ============================================================================
 import React from 'react';
 import { motion } from 'motion/react';
@@ -65,9 +65,13 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
         const isHoliday = !!cell.holidayName;
         const isSpecialLunar = cell.lunarDay === 1 || cell.lunarDay === 15;
 
-        // Màu nền chỉ theo điểm; sự kiện và ngày lễ có dấu riêng nên không che ngày Đại Cát
-        const calClass = cellScore ? categoryCalClass[cellScore.category] : '';
-        const onStrongBg = cellScore?.category === 'excellent';
+        const calClass = hasEvents
+          ? 'cal-event-rose-gold'
+          : isHoliday
+          ? 'cal-holiday-lotus'
+          : cellScore
+          ? categoryCalClass[cellScore.category]
+          : '';
 
         return (
           <button
@@ -93,23 +97,23 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
             </div>
             <div
               className={`text-[11px] mt-0.5 truncate py-[0.08em] num-tabular ${
-                isHoliday
-                  ? 'text-purple-800 font-semibold'
-                  : onStrongBg
-                  ? `text-white ${isSpecialLunar ? 'font-semibold' : ''}`
-                  : isSpecialLunar
+                isSpecialLunar
                   ? 'text-accent-fg font-semibold'
+                  : hasEvents
+                  ? 'text-rose-700/90'
+                  : isHoliday
+                  ? 'text-purple-700/90'
                   : 'text-ink-soft'
               }`}
             >
               {/* Mobile ô hẹp: ngày âm chỉ là số (Mùng 1 → "1", Rằm → "15", vẫn tô vàng); desktop giữ nhãn đầy đủ */}
-              <span className={isHoliday ? 'inline-block px-1.5 rounded-full bg-purple-100' : ''}>
-                <span className="md:hidden">{cell.lunarDay === 0 ? '—' : cell.lunarDay}</span>
-                <span className="hidden md:inline">{formatCellLunarLabel(cell.lunarDay)}</span>
+              <span className="md:hidden">
+                {cell.lunarDay === 0 ? '—' : cell.lunarDay}
               </span>
+              <span className="hidden md:inline">{formatCellLunarLabel(cell.lunarDay)}</span>
             </div>
             {hasEvents && (
-              <div className="absolute top-1 right-1 w-2 h-2 rounded-full bg-rose-600 ring-1 ring-paper-card" />
+              <div className="absolute top-1 right-1 w-2 h-2 rounded-full bg-gradient-to-r from-rose-700 to-accent-hover shadow-sm" />
             )}
           </button>
         );

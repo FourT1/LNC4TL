@@ -42,7 +42,7 @@ const MonthHeader: React.FC<MonthHeaderProps> = ({
           {monthNames[currentMonth]}, {currentYear}
         </h2>
         {lunarMonthInfo && (
-          <p className="text-xs md:text-sm text-accent-fg md:text-accent-fg/70 md:mt-0.5 truncate py-[0.08em]">
+          <p className="text-[11px] md:text-sm text-accent-fg/70 md:mt-0.5 truncate py-[0.08em]">
             {/* Mobile: "AL tháng 11 · Bính Ngọ"; desktop: "Âm lịch: Tháng Mười Một năm Bính Ngọ" */}
             <span className="md:hidden">
               AL {formatLunarMonthShort(lunarMonthInfo.lunarMonth, lunarMonthInfo.isLeapMonth)} ·{' '}
@@ -68,7 +68,7 @@ const MonthHeader: React.FC<MonthHeaderProps> = ({
           onClick={onAddEvent}
           aria-label="Thêm sự kiện cho ngày đang chọn"
           title="Thêm sự kiện"
-          className="btn-rose-gold !p-0 w-11 h-11 flex items-center justify-center focus-ring"
+          className="tap-44 btn-rose-gold !p-0 w-9 h-9 min-[380px]:w-10 min-[380px]:h-10 flex items-center justify-center focus-ring"
         >
           <CalendarPlus className="w-4 h-4 text-accent-fg" strokeWidth={1.5} />
         </button>
@@ -77,7 +77,7 @@ const MonthHeader: React.FC<MonthHeaderProps> = ({
           onClick={onFindGoodDay}
           aria-label="Tìm ngày đẹp"
           title="Tìm Ngày Đẹp"
-          className="btn-primary btn-quiet !p-0 w-11 h-11 flex items-center justify-center focus-ring"
+          className="tap-44 btn-primary !p-0 w-9 h-9 min-[380px]:w-10 min-[380px]:h-10 flex items-center justify-center focus-ring"
         >
           <CalendarSearch className="w-4 h-4" strokeWidth={1.5} />
         </button>

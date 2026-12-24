@@ -29,7 +29,6 @@ import CalendarDayDetailSidebar from '../components/calendar/CalendarDayDetailSi
 import CalendarGrid from '../components/calendar/CalendarGrid';
 import CalendarLegend from '../components/calendar/CalendarLegend';
 import MonthHeader from '../components/calendar/MonthHeader';
-import SelectedDayCard from '../components/calendar/SelectedDayCard';
 import type { DayCellData } from '../components/calendar/calendar_helpers';
 import { useHorizontalSwipe } from '../components/shared/useHorizontalSwipe';
 import { useShouldReduceMotion } from '../components/vendor/animate-ui/utils';
@@ -393,7 +392,7 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 md:gap-4 min-w-0">
+      <div className="cal-classic grid grid-cols-1 xl:grid-cols-3 gap-3 md:gap-4 min-w-0">
         {/* Calendar (2/3) */}
         {/* Vùng nhận vuốt đổi tháng: thẻ tiêu đề tháng + lưới ngày */}
         <div className="xl:col-span-2 min-w-0" {...monthSwipe}>
@@ -434,22 +433,7 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
           )}
         </div>
 
-        {/* Mobile: một thẻ gọn cho ngày đang chọn */}
-        <SelectedDayCard
-          date={selectedDay}
-          info={selectedDayDetail}
-          holiday={selectedDayHoliday}
-          dayScore={selectedDayScore}
-          personalized={isPersonalized}
-          events={selectedDayEvents}
-          mascotGender={profile?.gender}
-          onOpenDay={onOpenDailyDetail ? handleRequestDailyDetail : undefined}
-          onAddEvent={() => openModal('event', selectedDay)}
-          onEditEvent={handleEditEvent}
-          onDeleteEvent={handleDeleteEvent}
-        />
-
-        {/* Desktop: cột phải */}
+        {/* Chi tiết ngày, sự kiện, ngày lễ: cột phải trên desktop, dưới lưới trên điện thoại */}
         <CalendarDayDetailSidebar
           selectedDay={selectedDay}
           selectedDayDetail={selectedDayDetail}

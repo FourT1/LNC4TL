@@ -1,6 +1,6 @@
 // ============================================================================
 // theme/DayMascotCardLayer.tsx — Linh vật ngày phủ trong lòng thẻ "Chi tiết ngày"
-// (cột phải Lịch Tháng, chỉ desktop; mobile dùng DayMascotCorner). Ảnh 1:1 cover center 22%, opacity 0.4,
+// (màn Lịch; Hôm Nay dùng DayMascotCorner). Ảnh 1:1 cover center 22% (Mobile 20%), opacity 0.4,
 // phủ gradient dọc màu thẻ 30% → 92% để chữ phía dưới luôn đọc rõ (Q9A/Q9B).
 // Thẻ cha cần `relative overflow-hidden isolate`; nội dung thẻ đặt `relative z-10`.
 // ============================================================================
@@ -29,14 +29,14 @@ const DayMascotCardLayer: React.FC<DayMascotCardLayerProps> = ({ info, date, gen
 
   return (
     <div
-      className="max-md:hidden absolute inset-0 z-0 pointer-events-none overflow-hidden"
+      className="absolute inset-0 z-0 pointer-events-none overflow-hidden"
       aria-hidden="true"
       data-day-mascot={mascot.slot}
     >
       <CrossfadeImage
         src={mascot.src1x1}
         opacity={CARD_MASCOT_OPACITY}
-        className="absolute inset-0 w-full h-full object-cover object-[center_22%]"
+        className="absolute inset-0 w-full h-full object-cover object-[center_22%] max-md:object-[center_20%]"
       />
       <div className="absolute inset-0" style={{ backgroundImage: CARD_GRADIENT }} />
     </div>
