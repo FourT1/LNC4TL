@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import type {
   TabId,
@@ -208,6 +208,12 @@ const App: React.FC = () => {
     calendarSubView,
     mobileAccountOpen,
   });
+
+  // Các màn dùng chung một vùng cuộn: đổi màn thì về đầu trang, không giữ độ cuộn của màn trước
+  const mainRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [mobileTab]);
 
   const commitMobileTab = useCallback(
     (target: MobileTabId) => {
@@ -481,7 +487,7 @@ const App: React.FC = () => {
         {/* Vùng làm việc: wrapper không cuộn, chỉ <main> cuộn (lớp nền nằm ở gốc app) */}
         <div className="relative flex-1 min-h-0 overflow-hidden">
 
-        <main className="relative z-10 h-full min-w-0 overflow-y-auto overflow-x-hidden pb-5 md:pb-0">
+        <main ref={mainRef} className="relative z-10 h-full min-w-0 overflow-y-auto overflow-x-hidden pb-5 md:pb-0">
           {/* Android: hộp thoại Cập nhật / Để sau ("Để sau" → hỏi lại lần mở app tới) */}
           {updateAvailable && updateAvailable.hasUpdate && nativeApkUpdater && (
             <UpdateDialog update={updateAvailable} onLater={() => setUpdateAvailable(null)} />
