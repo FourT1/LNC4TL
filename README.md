@@ -5,7 +5,7 @@
 
 **Lưu Nhật Các (LNC4TL)** là ứng dụng cá nhân cho **một chủ sở hữu (Bản Mệnh)**, kết hợp **Lịch Vạn Niên & Trạch Nhật Phong Thủy**, **Tử Vi Đẩu Số** và **Trợ Lý Luận Giải AI (Đại Sư Tử Vi)**.
 
-> Từ bản 0.2.1 dự án tập trung cho **điện thoại Android** và tạm dừng cập nhật bản Windows.
+> App chỉ có bản **Android**. Mã bản Windows cũ còn ở tag `windows-final`.
 > Quản lý thu chi, giá vàng, so sánh cặp đôi, tài khoản gia đình và tin tức không còn trong repo này; phần tài chính nằm ở ứng dụng riêng **Kim Mạch**. Xem [ADR 0001](docs/adr/0001-split-two-isolated-repositories-and-databases.md) và [ADR 0002](docs/adr/0002-strict-single-owner-natal-profile.md).
 
 ---
@@ -18,8 +18,6 @@ Thanh điều hướng đáy (`MobileBottomNav`) có 4 mục:
 2. **Lịch (`Tab3_FengShuiCalendar`)**: Lịch tháng âm dương, ngày lễ Việt Nam, sự kiện cá nhân; chấm điểm ngày tốt/xấu trong **Web Worker (`score.worker.ts`)**. **Tìm Ngày Đẹp (`TrachNhatPanel`)** tìm ngày theo nhóm việc bằng engine `src/core/trach_nhat/`.
 3. **Tinh Bàn (`Tab4_FullChart`)**: An sao 12 cung bằng `iztro`, chính tinh, phụ tinh, Tứ Hóa, Đại Vận; hỏi đáp với **Đại Sư Tử Vi AI (`MasterTuViChatModal`)**.
 4. **Hồ Sơ (`AccountSettingsContent`)**: Hồ sơ Bản Mệnh, mật khẩu, giao diện; tài khoản admin có thêm cấu hình AI, Supabase và sao lưu dữ liệu.
-
-Bản Windows mở vào Lịch, có pop-up **Chào Ngày Mới (`ReminderPopup`)** và màn **Chi tiết Nhật Vận (`Tab1_DailyDashboard`)** thay cho Hôm Nay.
 
 ### AI Gateway
 Mọi câu hỏi tới Đại Sư AI đi qua Supabase Edge Function `master-ai-gateway`. Admin chọn nguồn AI, model và lưu API Key trong **Hồ Sơ → AI**; key nằm trên Supabase Vault qua Edge Function `vault-key-escrow`, không lưu trên máy. Nguồn AI phải là địa chỉ HTTPS công khai vì được gọi từ máy chủ Supabase.
@@ -71,7 +69,7 @@ flowchart TB
 | **Runtime** | Tauri v2 (Rust); plugin `sql` (SQLite), `dialog`, `fs`, `notification`, `geolocation` (Android) |
 | **Tử Vi & Lịch Pháp** | `iztro`, `lunar-typescript` |
 | **Cloud** | Supabase Auth / Postgres / Edge Functions |
-| **Đóng gói** | APK đã ký (GitHub Releases); bộ cài Windows NSIS khi cần |
+| **Đóng gói** | APK đã ký (GitHub Releases) |
 
 ---
 
@@ -82,7 +80,7 @@ LNC4TL/
 ├── src/
 │   ├── core/               # Engine thuần TS (calendar/, trach_nhat/, tuvi/, ai/, supabase/, theme/, navigation/, shared/)
 │   ├── components/         # Component dùng chung, modal và khối giao diện theo từng màn
-│   ├── views/              # CalendarHubView (Tab3 + Tab1), DestinyHubView (Tab4)
+│   ├── views/              # CalendarHubView (Hôm Nay + Tab3), DestinyHubView (Tab4)
 │   ├── data/               # Truy xuất SQLite/Supabase, thời tiết, theme, dữ liệu luật (JSON)
 │   ├── App.tsx             # Điều phối ứng dụng chính
 │   └── main.tsx
@@ -90,7 +88,6 @@ LNC4TL/
 ├── scripts/
 │   ├── android-dev.ps1     # Chạy chế độ dev trên điện thoại Android
 │   ├── android-keystore.ps1# Tạo khóa ký APK
-│   ├── build-app.ps1       # Build bộ cài Windows (tuỳ chọn)
 │   ├── build-ban-thu.ps1   # Build APK "LNC Thử", cài song song với app chính
 │   ├── build-theme-assets.ts / build-pwa-icons.ts  # Sinh ảnh giao diện, biểu tượng
 │   └── release.ps1         # Phát hành: build APK đã ký, gắn tag, tạo GitHub Release
@@ -110,7 +107,6 @@ LNC4TL/
 - **Node.js** 22 & **npm**
 - **Rust & Cargo** (stable toolchain)
 - **JDK 17**, **Android SDK & NDK** để build APK
-- **Microsoft Edge WebView2** (có sẵn trên Windows 10/11) nếu chạy bản Windows
 
 ### Các lệnh thường dùng
 ```powershell
@@ -127,13 +123,9 @@ powershell -ExecutionPolicy Bypass -File scripts\android-dev.ps1     # Chạy de
 
 ## 6. Build & Phát Hành
 
-- **Android (chính):** chạy trên `main`, không còn thay đổi chưa commit. Script hỏi mật khẩu khóa ký, build APK, gắn tag và tạo GitHub Release; app Android tự hỏi cập nhật ở lần mở tiếp theo.
+- Chạy trên `main`, không còn thay đổi chưa commit. Script hỏi mật khẩu khóa ký, build APK, gắn tag và tạo GitHub Release; app Android tự hỏi cập nhật ở lần mở tiếp theo.
   ```powershell
   powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version x.y.z -Changelog "Mô tả thay đổi"
-  ```
-- **Windows (tuỳ chọn):**
-  ```powershell
-  powershell -ExecutionPolicy Bypass -File scripts\build-app.ps1
   ```
 
 Số phiên bản lấy từ `src-tauri/tauri.conf.json`. Cách build từng bước, build APK debug và các lưu ý khi build nằm trong [`AGENTS.md`](AGENTS.md).

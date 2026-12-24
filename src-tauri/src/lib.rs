@@ -1,12 +1,8 @@
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 
-mod external_url;
 mod feeds;
 mod http_client;
 mod theme_fs;
-
-#[cfg(desktop)]
-use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -22,7 +18,6 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .manage(theme_fs::ThemeAllowlist::default())
         .invoke_handler(tauri::generate_handler![
-            external_url::open_external_url,
             feeds::fetch_weather,
             feeds::reverse_geocode_location,
             theme_fs::theme_pick_folder,
@@ -34,15 +29,6 @@ pub fn run() {
             theme_fs::theme_remove_slot,
             theme_fs::theme_reset_all
         ])
-        .setup(|app| {
-            let _ = &app;
-            // Mặc định mở cửa sổ toàn màn hình (maximized) khi khởi động ứng dụng Desktop
-            #[cfg(desktop)]
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.maximize();
-            }
-            Ok(())
-        })
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|_handle, _event| {

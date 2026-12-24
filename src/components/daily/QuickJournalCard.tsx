@@ -11,15 +11,15 @@ interface QuickJournalCardProps {
 }
 
 const QuickJournalCard: React.FC<QuickJournalCardProps> = ({ journals, onAdd }) => (
-  <div className="card-glass max-md:rounded-[16px] max-md:p-3.5">
+  <div className="card-glass rounded-[16px] p-3.5">
     <div className="flex items-center justify-between gap-2 mb-2">
       <h4 className="text-sm font-bold text-ink">📝 Ghi chú nghiệm lý</h4>
       <button
         type="button"
         onClick={onAdd}
-        className="btn-primary btn-quiet max-md:min-h-[44px] max-md:px-3 text-xs py-1 px-2 inline-flex items-center justify-center gap-1 focus-ring"
+        className="btn-primary btn-quiet text-xs py-1 inline-flex items-center justify-center gap-1 focus-ring min-h-[44px] px-3"
       >
-        <Plus className="w-3.5 h-3.5 md:w-3 md:h-3" strokeWidth={1.5} /> Thêm
+        <Plus className="w-3.5 h-3.5" strokeWidth={1.5} /> Thêm
       </button>
     </div>
     {journals.length > 0 ? (

@@ -216,11 +216,11 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
     // Nền trong suốt: lớp nền chung của app (WorkspaceBackdrop ở gốc) hiện phía sau.
     // Cao đúng bằng khung nhìn + tự cuộn bên trong: khi bàn phím mở, thẻ cuộn trong khung này
     // thay vì làm cả trang bị đẩy lên (my-auto giữ thẻ ở giữa khi còn chỗ).
-    <div className="relative z-10 h-screen supports-[height:100dvh]:h-[100dvh] w-full text-ink flex items-start justify-center px-3.5 py-6 sm:p-4 overflow-y-auto">
+    <div className="relative z-10 h-screen supports-[height:100dvh]:h-[100dvh] w-full text-ink flex items-start justify-center px-3.5 py-6 overflow-y-auto">
 
-      <div className="relative z-10 w-full max-w-lg bg-paper-card/[0.90] backdrop-blur-md border border-line/70 border-t-[3px] border-t-accent rounded-[18px] md:rounded-2xl shadow-2xl overflow-hidden my-auto">
+      <div className="relative z-10 w-full max-w-lg bg-paper-card/[0.90] backdrop-blur-md border border-line/70 border-t-[3px] border-t-accent rounded-[18px] shadow-2xl overflow-hidden my-auto">
         {/* Header thương hiệu */}
-        <div className="px-5 sm:px-6 pt-6 pb-5 text-center bg-paper-rail/75 border-b border-line/90">
+        <div className="px-5 pt-6 pb-5 text-center bg-paper-rail/75 border-b border-line/90">
           <BrandEmblem size={52} className="mx-auto mb-2.5 rounded-xl shadow-md" />
           <h1 className="text-2xl font-bold text-accent-fg tracking-wide leading-normal">
             Lưu Nhật Các
@@ -236,7 +236,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
             type="button"
             disabled={busy}
             onClick={() => switchAuthTab('login')}
-            className={`min-h-[44px] md:min-h-0 py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all focus-ring disabled:opacity-50 ${
+            className={`min-h-[44px] py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all focus-ring disabled:opacity-50 ${
               !inSubFlow && activeTab === 'login'
                 ? 'bg-accent/15 text-accent-fg border border-accent/45'
                 : 'text-ink-soft hover:text-ink border border-transparent'
@@ -250,7 +250,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
             type="button"
             disabled={busy}
             onClick={() => switchAuthTab('register')}
-            className={`min-h-[44px] md:min-h-0 py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all focus-ring disabled:opacity-50 ${
+            className={`min-h-[44px] py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all focus-ring disabled:opacity-50 ${
               !inSubFlow && activeTab === 'register'
                 ? 'bg-accent/15 text-accent-fg border border-accent/45'
                 : 'text-ink-soft hover:text-ink border border-transparent'
@@ -262,7 +262,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({
         </div>
 
         {/* Nội dung chính */}
-        <div className="p-4 sm:p-6 md:max-h-[75vh] md:overflow-y-auto space-y-4">
+        <div className="p-4 space-y-4">
           {!inSubFlow && infoMsg && <SuccessBanner>{infoMsg}</SuccessBanner>}
 
           {!inSubFlow && errorMsg && <ErrorBanner>{errorMsg}</ErrorBanner>}

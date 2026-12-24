@@ -20,17 +20,13 @@ const ChartModeBar: React.FC<ChartModeBarProps> = ({
   onModeChange,
   onDateChange,
 }) => (
-  <div className="flex items-center justify-between flex-wrap gap-2.5 md:gap-3">
-    <p className="hidden md:block text-xs text-ink-soft">
-      Chạm vào cung bất kỳ trên Tinh Bàn 12 cung để xem chi tiết chính tinh, phụ tinh &amp; Tứ
-      Hóa.
-    </p>
+  <div className="flex items-center justify-between flex-wrap gap-2.5">
     <div className="flex items-center gap-2 flex-wrap">
       <div className="flex gap-1 p-1 rounded-lg bg-paper-rail border border-line">
         <button
           type="button"
           onClick={() => onModeChange('natal')}
-          className={`relative min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-all focus-ring ${
+          className={`relative min-h-[44px] px-3.5 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-all focus-ring ${
             overlayMode === 'natal'
               ? 'text-accent-fg border border-transparent'
               : 'text-ink-soft hover:text-ink border border-transparent'
@@ -47,7 +43,7 @@ const ChartModeBar: React.FC<ChartModeBarProps> = ({
         <button
           type="button"
           onClick={() => onModeChange('daily')}
-          className={`relative min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-all focus-ring ${
+          className={`relative min-h-[44px] px-3.5 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-all focus-ring ${
             overlayMode === 'daily'
               ? 'text-sky-700 border border-transparent'
               : 'text-ink-soft hover:text-ink border border-transparent'
@@ -70,7 +66,7 @@ const ChartModeBar: React.FC<ChartModeBarProps> = ({
           onChange={(iso) => {
             if (iso) onDateChange(new Date(`${iso}T00:00:00`));
           }}
-          className="min-h-[44px] md:min-h-0 text-base md:text-xs py-1.5 px-2.5"
+          className="min-h-[44px] text-base py-1.5 px-2.5"
         />
       )}
     </div>

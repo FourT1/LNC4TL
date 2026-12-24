@@ -1,6 +1,6 @@
 // ============================================================================
 // daily/useDayReading.ts — Dữ liệu của một ngày: âm lịch, điểm, sao Lưu Nhật, sự kiện,
-// ghi chú và luận giải AI. Dùng chung cho Nhật Vận (Windows) và Hôm Nay (điện thoại).
+// ghi chú và luận giải AI. Dùng cho màn Hôm Nay.
 // ============================================================================
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { hasFullNatalProfile } from '../../core/auth';

@@ -39,7 +39,7 @@ const BackToLoginButton: React.FC<{ busy: boolean; onClick: () => void }> = ({ b
       type="button"
       onClick={onClick}
       disabled={busy}
-      className="min-h-[44px] md:min-h-0 inline-flex items-center gap-1.5 text-xs text-ink-soft hover:text-ink transition-colors focus-ring rounded px-2 py-1"
+      className="min-h-[44px] inline-flex items-center gap-1.5 text-xs text-ink-soft hover:text-ink transition-colors focus-ring rounded px-2 py-1"
     >
       <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
       <span>Quay lại đăng nhập</span>
@@ -186,14 +186,14 @@ const ForgotPasswordPanel: React.FC<ForgotPasswordPanelProps> = ({
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Ít nhất 6 ký tự"
-              className="input-field min-h-[44px] pl-10 pr-11 text-base md:text-sm"
+              className="input-field min-h-[44px] pl-10 pr-11 text-base"
               autoFocus={!isAndroidRuntime()}
               required
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-1 md:right-2.5 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1 text-ink-soft hover:text-accent-fg transition-colors focus-ring rounded inline-flex items-center justify-center"
+              className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] p-1 text-ink-soft hover:text-accent-fg transition-colors focus-ring rounded inline-flex items-center justify-center"
               title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             >
@@ -222,7 +222,7 @@ const ForgotPasswordPanel: React.FC<ForgotPasswordPanelProps> = ({
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Nhập lại mật khẩu mới"
-              className="input-field min-h-[44px] pl-10 text-base md:text-sm"
+              className="input-field min-h-[44px] pl-10 text-base"
               required
             />
           </div>
@@ -271,7 +271,7 @@ const ForgotPasswordPanel: React.FC<ForgotPasswordPanelProps> = ({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="Nhập địa chỉ email của bạn"
-            className="input-field min-h-[44px] pl-10 text-base md:text-sm"
+            className="input-field min-h-[44px] pl-10 text-base"
             autoFocus={!isAndroidRuntime()}
             required
           />

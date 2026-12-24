@@ -41,10 +41,10 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
     <form onSubmit={onSubmit} className="space-y-4">
       {rememberedList.length > 0 && (
         <div>
-          <p className="text-[11px] max-md:text-[12px] text-ink-soft uppercase tracking-wider mb-2">
+          <p className="text-ink-soft uppercase tracking-wider mb-2 text-[12px]">
             Tài khoản đã lưu trên thiết bị này
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2">
             {rememberedList.map((item) => {
               const itemEmail = item.email || item.username || '';
               const isSelected =
@@ -66,7 +66,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
                       <p className="text-xs font-bold truncate leading-normal py-[0.08em]">
                         {item.displayName || itemEmail}
                       </p>
-                      <p className="text-[10px] max-md:text-[12px] text-ink-soft truncate leading-normal py-[0.08em]">
+                      <p className="text-ink-soft truncate leading-normal py-[0.08em] text-[12px]">
                         {itemEmail}
                       </p>
                     </div>
@@ -76,7 +76,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
                     onClick={(e) => onRemoveRemembered(itemEmail, e)}
                     title="Quên tài khoản này"
                     aria-label={`Quên tài khoản ${itemEmail}`}
-                    className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded-md text-ink-mute hover:text-red-700 transition-colors focus-ring shrink-0 inline-flex items-center justify-center"
+                    className="min-w-[44px] min-h-[44px] p-1.5 rounded-md text-ink-mute hover:text-red-700 transition-colors focus-ring shrink-0 inline-flex items-center justify-center"
                   >
                     <Trash2 className="w-4 h-4" strokeWidth={1.5} />
                   </button>
@@ -101,7 +101,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
             value={loginEmail}
             onChange={(e) => onLoginEmailChange(e.target.value)}
             placeholder="Nhập địa chỉ email của bạn"
-            className="input-field min-h-[44px] pl-10 text-base md:text-sm"
+            className="input-field min-h-[44px] pl-10 text-base"
             autoFocus={!isAndroidRuntime()}
             required
           />
@@ -114,7 +114,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
           <button
             type="button"
             onClick={onForgotPassword}
-            className="min-h-[36px] max-md:min-h-[44px] max-md:py-1.5 text-xs font-medium text-accent-fg hover:text-accent-fg transition-colors focus-ring rounded px-1 inline-flex items-center"
+            className="text-xs font-medium text-accent-fg hover:text-accent-fg transition-colors focus-ring rounded px-1 inline-flex items-center min-h-[44px] py-1.5"
           >
             Quên mật khẩu?
           </button>
@@ -131,13 +131,13 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
             value={loginPassword}
             onChange={(e) => onLoginPasswordChange(e.target.value)}
             placeholder="Nhập mật khẩu"
-            className="input-field min-h-[44px] pl-10 pr-11 text-base md:text-sm"
+            className="input-field min-h-[44px] pl-10 pr-11 text-base"
             required
           />
           <button
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
-            className="absolute right-1 md:right-2.5 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1 text-ink-soft hover:text-accent-fg transition-colors focus-ring rounded inline-flex items-center justify-center"
+            className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] p-1 text-ink-soft hover:text-accent-fg transition-colors focus-ring rounded inline-flex items-center justify-center"
             title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
           >
@@ -151,7 +151,7 @@ const LoginFormPanel: React.FC<LoginFormPanelProps> = ({
       </div>
 
       <div className="flex items-center justify-between pt-1">
-        <label className="min-h-[44px] md:min-h-0 inline-flex items-center gap-2.5 cursor-pointer select-none">
+        <label className="min-h-[44px] inline-flex items-center gap-2.5 cursor-pointer select-none">
           <input
             type="checkbox"
             checked={rememberMe}

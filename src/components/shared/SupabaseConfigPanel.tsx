@@ -107,7 +107,7 @@ const SupabaseConfigPanel: React.FC<SupabaseConfigPanelProps> = ({
 
       <button
         type="submit"
-        className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 max-md:bg-accent max-md:hover:bg-accent-hover text-accent-on font-bold text-xs transition-all"
+        className="w-full py-2 rounded-xl text-accent-on font-bold text-xs transition-all bg-accent hover:bg-accent-hover"
       >
         Lưu Cấu Hình Supabase
       </button>

@@ -40,13 +40,13 @@ const ApiKeyMainForm: React.FC<ApiKeyMainFormProps> = ({ state, busy }) => {
             <KeyRound className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
             <span>API Key AI (Supabase Vault)</span>
           </h4>
-          <p className="text-xs max-md:text-[14px] text-ink-soft mt-0.5 leading-relaxed">
+          <p className="text-ink-soft mt-0.5 leading-relaxed text-[14px]">
             API Key được mã hoá trong Supabase Vault trên máy chủ để phục vụ Đại Sư Tử Vi AI cho toàn bộ người dùng mà không lộ key xuống thiết bị.
           </p>
         </div>
 
         <span
-          className={`px-2.5 py-1 rounded-full text-[11px] max-md:text-[12px] font-semibold border inline-flex items-center gap-1.5 ${
+          className={`px-2.5 py-1 rounded-full font-semibold border inline-flex items-center gap-1.5 text-[12px] ${
             loadingStatus
               ? 'bg-paper-rail border-line text-ink-soft'
               : hasVaultKey
@@ -76,7 +76,7 @@ const ApiKeyMainForm: React.FC<ApiKeyMainFormProps> = ({ state, busy }) => {
             <button
               type="button"
               onClick={() => void openExternalUrl(defaultDocsUrl)}
-              className="text-[11px] max-md:text-[12px] text-accent-fg hover:text-accent-fg flex items-center gap-1"
+              className="text-accent-fg hover:text-accent-fg flex items-center gap-1 text-[12px]"
             >
               <ExternalLink className="w-3 h-3" strokeWidth={1.5} aria-hidden="true" />
               <span>{defaultDocsLabel}</span>
@@ -95,14 +95,14 @@ const ApiKeyMainForm: React.FC<ApiKeyMainFormProps> = ({ state, busy }) => {
                 ? `Đang lưu trên Vault (${vaultKeyHint || '••••'}) — Dán key mới nếu muốn thay đổi...`
                 : 'Dán API Key đám mây (Gemini AIza..., Claude sk-ant-..., Groq gsk_..., OpenRouter sk-or-...)...'
             }
-            className="input-field text-xs max-md:text-[14px] font-mono pr-11 md:pr-9"
+            className="input-field font-mono pr-11 text-[14px] leading-4"
           />
           <button
             type="button"
             onClick={() => setShowApiKey((v) => !v)}
             title={showApiKey ? 'Ẩn API Key' : 'Hiện API Key'}
             aria-label={showApiKey ? 'Ẩn API Key' : 'Hiện API Key'}
-            className="absolute right-2.5 max-md:right-0 max-md:w-11 max-md:inline-flex max-md:items-center max-md:justify-center top-1/2 -translate-y-1/2 text-ink-soft hover:text-ink"
+            className="absolute top-1/2 -translate-y-1/2 text-ink-soft hover:text-ink right-0 w-11 inline-flex items-center justify-center"
           >
             {showApiKey ? (
               <EyeOff className="w-3.5 h-3.5" strokeWidth={1.5} />
@@ -112,7 +112,7 @@ const ApiKeyMainForm: React.FC<ApiKeyMainFormProps> = ({ state, busy }) => {
           </button>
         </div>
 
-        <div className="text-[11px] max-md:text-[12px] text-ink-soft space-y-0.5 leading-relaxed">
+        <div className="text-ink-soft space-y-0.5 leading-relaxed text-[12px]">
           <p>
             {apiKeyInput.trim() || hasVaultKey ? (
               <>

@@ -1,5 +1,5 @@
 // ============================================================================
-// mobile/MobileBottomNav.tsx — Thanh điều hướng cố định dưới đáy Mobile (< 768px)
+// mobile/MobileBottomNav.tsx — Thanh điều hướng cố định dưới đáy
 // gồm đúng 4 mục: Hôm Nay, Lịch, Tinh Bàn, Hồ Sơ (Q9B, DESIGN.md §Mobile Shell).
 // Cỡ chữ >= 11px, vùng chạm >= 44×52px, đệm safe-area-inset-bottom, màu nhấn động.
 // ============================================================================
@@ -27,7 +27,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ activeTab, onT
   return (
     <nav
       aria-label="Điều hướng chính"
-      className="mobile-bottom-nav md:hidden shrink-0 bg-paper-rail/95 backdrop-blur-lg border-t border-line/80 pb-safe z-30 select-none"
+      className="mobile-bottom-nav shrink-0 bg-paper-rail/95 backdrop-blur-lg border-t border-line/80 pb-safe z-30 select-none"
     >
       <div className="grid grid-cols-4 gap-1 px-1.5 py-1">
         {MOBILE_NAV_ITEMS.map(({ id, label, icon: Icon }) => {
@@ -49,7 +49,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ activeTab, onT
                 strokeWidth={1.5}
                 aria-hidden="true"
               />
-              <span className="max-w-full text-[11px] max-md:text-[12px] font-semibold leading-normal py-[0.08em] truncate">
+              <span className="max-w-full font-semibold leading-normal py-[0.08em] truncate text-[12px]">
                 {label}
               </span>
             </button>

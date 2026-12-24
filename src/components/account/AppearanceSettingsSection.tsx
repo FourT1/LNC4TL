@@ -69,7 +69,7 @@ const errText = (err: unknown) => (err instanceof Error ? err.message : String(e
 
 const sectionBox = 'p-4 rounded-xl bg-paper-card border border-line space-y-3';
 const sectionTitle = 'text-xs font-bold uppercase tracking-wider text-accent-fg';
-const sectionHint = 'text-[11px] max-md:text-[12px] text-ink-soft mt-0.5 leading-relaxed';
+const sectionHint = 'text-ink-soft mt-0.5 leading-relaxed text-[12px]';
 
 const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
   busy,
@@ -270,7 +270,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
             onClick={() => void handlePickFolder()}
             disabled={!desktop || busy}
             title={desktop ? 'Chọn thư mục gói ảnh (thư mục con mobile/ cho ảnh dọc)' : 'Chỉ dùng được trong ứng dụng desktop'}
-            className="min-h-[44px] md:min-h-0 w-full sm:w-auto justify-center px-3 py-2 rounded-lg bg-accent text-accent-on hover:opacity-90 text-xs font-bold flex items-center gap-1.5 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed focus-ring shrink-0"
+            className="min-h-[44px] w-full justify-center px-3 py-2 rounded-lg bg-accent text-accent-on hover:opacity-90 text-xs font-bold flex items-center gap-1.5 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed focus-ring shrink-0"
           >
             <FolderOpen className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
             <span>Nạp nhanh thư mục…</span>
@@ -278,7 +278,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
         </div>
 
         {!desktop && (
-          <p className="text-[11px] max-md:text-[12px] text-accent-fg/90 flex items-center gap-1.5">
+          <p className="text-accent-fg/90 flex items-center gap-1.5 text-[12px]">
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
             Nạp và đổi ảnh chỉ dùng được trong ứng dụng desktop.
           </p>
@@ -295,7 +295,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
                 </>
               )}
             </p>
-            <ul className="max-h-36 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1 text-[11px] max-md:text-[12px]">
+            <ul className="max-h-36 overflow-y-auto grid grid-cols-1 gap-x-3 gap-y-1 text-[12px]">
               {pending.matched.map(({ file, slot, variant }) => (
                 <li key={`${slot}:${variant}`} className="flex items-center gap-1.5 min-w-0 text-ink-soft">
                   <Check className="w-3 h-3 text-emerald-700 shrink-0" strokeWidth={1.5} aria-hidden="true" />
@@ -322,7 +322,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
                     style={{ width: `${(progress.done / progress.total) * 100}%` }}
                   />
                 </div>
-                <p className="text-[11px] max-md:text-[12px] text-ink-soft tabular-nums">
+                <p className="text-ink-soft tabular-nums text-[12px]">
                   Đang nạp {progress.done} / {progress.total}…
                 </p>
               </div>
@@ -332,7 +332,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
                   type="button"
                   onClick={() => setPending(null)}
                   disabled={busy}
-                  className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-lg text-xs text-ink-soft hover:text-ink border border-line hover:border-line-strong transition-colors focus-ring disabled:opacity-50"
+                  className="min-h-[44px] px-3 py-1.5 rounded-lg text-xs text-ink-soft hover:text-ink border border-line hover:border-line-strong transition-colors focus-ring disabled:opacity-50"
                 >
                   Huỷ
                 </button>
@@ -340,7 +340,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
                   type="button"
                   onClick={() => void handleConfirmImport()}
                   disabled={busy}
-                  className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-lg bg-accent text-accent-on text-xs font-bold hover:opacity-90 transition-opacity focus-ring disabled:opacity-50"
+                  className="min-h-[44px] px-3 py-1.5 rounded-lg bg-accent text-accent-on text-xs font-bold hover:opacity-90 transition-opacity focus-ring disabled:opacity-50"
                 >
                   Nạp {pending.matched.length} ảnh
                 </button>
@@ -350,7 +350,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
         )}
 
         {/* Nhóm ô */}
-        <div className="flex overflow-x-auto no-scrollbar sm:inline-flex items-center gap-1 p-1 rounded-lg bg-paper-rail border border-line" role="tablist" aria-label="Nhóm ảnh">
+        <div className="flex overflow-x-auto no-scrollbar items-center gap-1 p-1 rounded-lg bg-paper-rail border border-line" role="tablist" aria-label="Nhóm ảnh">
           {GROUP_TABS.map((t) => (
             <button
               key={t.id}
@@ -358,7 +358,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
               role="tab"
               aria-selected={group === t.id}
               onClick={() => setGroup(t.id)}
-              className={`min-h-[44px] md:min-h-0 flex-1 sm:flex-initial shrink-0 whitespace-nowrap px-3 py-1.5 rounded-md text-xs font-semibold transition-colors focus-ring ${
+              className={`min-h-[44px] flex-1 shrink-0 whitespace-nowrap px-3 py-1.5 rounded-md text-xs font-semibold transition-colors focus-ring ${
                 group === t.id
                   ? 'bg-accent/15 text-accent-fg border border-accent/50'
                   : 'text-ink-soft hover:text-ink border border-transparent'
@@ -369,7 +369,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
           ))}
         </div>
 
-        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 sm:gap-2.5">
+        <div className="grid grid-cols-3 gap-2">
           {visibleSlots.map((slot) => {
             const custom = hasCustomSlot(slot, 'main');
             const customMobile = hasCustomSlot(slot, 'mobile');
@@ -394,19 +394,19 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
                       className="absolute inset-0 w-full h-full object-cover"
                     />
                   ) : (
-                    <div className="absolute inset-0 flex items-center justify-center text-[11px] max-md:text-[12px] text-ink-mute">
+                    <div className="absolute inset-0 flex items-center justify-center text-ink-mute text-[12px]">
                       Đang tải…
                     </div>
                   )}
                   {(custom || customMobile) && (
                     <div className="absolute top-1 left-1 flex flex-wrap gap-1">
                       {custom && (
-                        <span className="px-1.5 py-0.5 rounded bg-accent text-accent-on text-[10px] max-md:text-[12px] font-bold leading-none">
+                        <span className="px-1.5 py-0.5 rounded bg-accent text-accent-on font-bold leading-none text-[12px]">
                           Tuỳ biến
                         </span>
                       )}
                       {customMobile && (
-                        <span className="px-1.5 py-0.5 rounded bg-sky-600/90 text-accent-on text-[10px] max-md:text-[12px] font-bold leading-none">
+                        <span className="px-1.5 py-0.5 rounded bg-sky-600/90 text-accent-on font-bold leading-none text-[12px]">
                           Mobile
                         </span>
                       )}
@@ -414,13 +414,13 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
                   )}
                 </div>
                 <div className="p-1.5 space-y-1.5">
-                  <p className="text-[11px] max-md:text-[12px] font-medium text-ink truncate py-[0.08em]">{slotDisplayLabel(slot)}</p>
-                  <div className="flex flex-col sm:flex-row gap-1">
+                  <p className="font-medium text-ink truncate py-[0.08em] text-[12px]">{slotDisplayLabel(slot)}</p>
+                  <div className="flex flex-col gap-1">
                     <button
                       type="button"
                       onClick={() => void handleReplaceSlot(slot)}
                       disabled={!desktop || busy}
-                      className="flex-1 min-w-0 min-h-[44px] md:min-h-0 px-1.5 py-1 rounded bg-paper-raised hover:bg-accent/15 border border-line/70 hover:border-accent/50 text-[11px] max-md:text-[12px] font-semibold text-ink hover:text-accent-fg flex items-center justify-center gap-1 transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus-ring"
+                      className="flex-1 min-w-0 min-h-[44px] px-1.5 py-1 rounded bg-paper-raised hover:bg-accent/15 border border-line/70 hover:border-accent/50 font-semibold text-ink hover:text-accent-fg flex items-center justify-center gap-1 transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus-ring text-[12px]"
                       title={`Đổi ảnh ${slotDisplayLabel(slot)}`}
                     >
                       <ImageUp className="w-3 h-3 shrink-0" strokeWidth={1.5} aria-hidden="true" />
@@ -431,7 +431,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
                         type="button"
                         onClick={() => void handleRemoveSlot(slot)}
                         disabled={busy}
-                        className="flex-1 min-w-0 min-h-[44px] md:min-h-0 px-1.5 py-1 rounded bg-paper-raised hover:bg-red-600/15 border border-line/70 hover:border-red-600/40 text-[11px] max-md:text-[12px] font-semibold text-ink-soft hover:text-red-700 flex items-center justify-center gap-1 transition-colors disabled:opacity-40 focus-ring"
+                        className="flex-1 min-w-0 min-h-[44px] px-1.5 py-1 rounded bg-paper-raised hover:bg-red-600/15 border border-line/70 hover:border-red-600/40 font-semibold text-ink-soft hover:text-red-700 flex items-center justify-center gap-1 transition-colors disabled:opacity-40 focus-ring text-[12px]"
                         title={`Bỏ tuỳ biến ${slotDisplayLabel(slot)}`}
                       >
                         <Undo2 className="w-3 h-3 shrink-0" strokeWidth={1.5} aria-hidden="true" />
@@ -463,7 +463,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
               type="button"
               onClick={() => setConfirmReset(true)}
               disabled={busy}
-              className="min-h-[44px] md:min-h-0 w-full sm:w-auto justify-center px-3 py-2 rounded-lg bg-red-600/15 hover:bg-red-600/25 border border-red-600/40 text-red-700 text-xs font-semibold flex items-center gap-1.5 transition-colors focus-ring disabled:opacity-50 shrink-0"
+              className="min-h-[44px] w-full justify-center px-3 py-2 rounded-lg bg-red-600/15 hover:bg-red-600/25 border border-red-600/40 text-red-700 text-xs font-semibold flex items-center gap-1.5 transition-colors focus-ring disabled:opacity-50 shrink-0"
             >
               <RotateCcw className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
               <span>Khôi phục mặc định</span>
@@ -476,12 +476,12 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
               <AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
               Thao tác này không hoàn tác được. Tiếp tục?
             </p>
-            <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+            <div className="flex items-center gap-2 w-full justify-end">
               <button
                 type="button"
                 onClick={() => setConfirmReset(false)}
                 disabled={busy}
-                className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-lg text-xs text-ink-soft hover:text-ink border border-line hover:border-line-strong transition-colors focus-ring disabled:opacity-50"
+                className="min-h-[44px] px-3 py-1.5 rounded-lg text-xs text-ink-soft hover:text-ink border border-line hover:border-line-strong transition-colors focus-ring disabled:opacity-50"
               >
                 Huỷ
               </button>
@@ -489,7 +489,7 @@ const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps> = ({
                 type="button"
                 onClick={() => void handleReset()}
                 disabled={busy}
-                className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-accent-on text-xs font-bold transition-colors focus-ring disabled:opacity-50"
+                className="min-h-[44px] px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-accent-on text-xs font-bold transition-colors focus-ring disabled:opacity-50"
               >
                 Xác nhận khôi phục
               </button>

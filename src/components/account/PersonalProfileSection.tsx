@@ -114,9 +114,9 @@ const PersonalProfileSection: React.FC<PersonalProfileSectionProps> = ({
   };
 
   return (
-    <div className="space-y-3 md:space-y-4">
+    <div className="space-y-3">
       {/* Thẻ tóm tắt trạng thái Hồ sơ Mệnh Lý hiện tại */}
-      <div className="p-3.5 md:p-4 rounded-xl bg-paper-card/60 border border-line flex items-start justify-between gap-3 flex-wrap">
+      <div className="p-3.5 rounded-xl bg-paper-card/60 border border-line flex items-start justify-between gap-3 flex-wrap">
         <div className="flex items-start gap-3 min-w-0">
           <div className="w-11 h-11 rounded-xl bg-accent/10 border border-accent/30 flex items-center justify-center text-2xl shrink-0">
             {profile?.avatar || session.avatar || '🐉'}
@@ -126,10 +126,10 @@ const PersonalProfileSection: React.FC<PersonalProfileSectionProps> = ({
               <span className="text-sm font-bold text-ink truncate leading-normal py-[0.08em]">
                 {profile?.name || session.displayName}
               </span>
-              <span className="px-2 py-0.5 rounded-md text-[11px] max-md:text-[12px] bg-paper-sunk/90 text-ink-soft border border-line/70">
+              <span className="px-2 py-0.5 rounded-md bg-paper-sunk/90 text-ink-soft border border-line/70 text-[12px]">
                 @{session.username}
               </span>
-              <span className="px-2 py-0.5 rounded-md text-[11px] max-md:text-[12px] bg-accent/15 text-accent-fg border border-accent/30">
+              <span className="px-2 py-0.5 rounded-md bg-accent/15 text-accent-fg border border-accent/30 text-[12px]">
                 {(profile?.gender || gender) === '女' ? 'Nữ mệnh' : 'Nam mệnh'}
               </span>
             </div>
@@ -160,19 +160,19 @@ const PersonalProfileSection: React.FC<PersonalProfileSectionProps> = ({
               type="button"
               onClick={() => setEditing((v) => !v)}
               aria-expanded={editing}
-              className="md:hidden min-h-[44px] px-3 rounded-lg bg-paper-sunk border border-line text-ink text-xs font-semibold inline-flex items-center gap-1.5 focus-ring"
+              className="min-h-[44px] px-3 rounded-lg bg-paper-sunk border border-line text-ink text-xs font-semibold inline-flex items-center gap-1.5 focus-ring"
             >
               <Pencil className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
               {editing ? 'Đóng' : 'Chỉnh sửa'}
             </button>
           )}
           {isFullNatal ? (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600/15 border border-emerald-600/35 text-[11px] max-md:text-[12px] font-semibold text-emerald-700">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600/15 border border-emerald-600/35 font-semibold text-emerald-700 text-[12px]">
               <UserCheck className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
               <span>Đủ hồ sơ Lá Số</span>
             </span>
           ) : hasBirthDateOnly ? (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-accent/15 border border-accent/35 text-[11px] max-md:text-[12px] font-semibold text-accent-fg">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-accent/15 border border-accent/35 font-semibold text-accent-fg text-[12px]">
               <Sparkles className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
               <span>Đủ để Tìm Ngày Đẹp</span>
             </span>
@@ -183,20 +183,17 @@ const PersonalProfileSection: React.FC<PersonalProfileSectionProps> = ({
       {/* Biểu mẫu chỉnh sửa Hồ sơ cá nhân */}
       <form
         onSubmit={handleSave}
-        className={`p-3.5 md:p-4 rounded-xl bg-paper-card/60 border border-line space-y-3 md:space-y-4 ${
-          formOpenOnMobile ? '' : 'max-md:hidden'
+        className={`p-3.5 rounded-xl bg-paper-card/60 border border-line space-y-3 ${
+          formOpenOnMobile ? '' : 'hidden'
         }`}
       >
         <div>
           <h3 className="text-xs font-bold uppercase tracking-wider text-accent-fg">
             Thông tin Hồ sơ Mệnh Lý Cá nhân
           </h3>
-          <p className="hidden md:block text-[11px] max-md:text-[12px] text-ink-soft mt-0.5 leading-relaxed">
-            Mọi tính toán Lịch Vạn Niên, Tìm Ngày Đẹp, Tinh Bàn 12 Cung và Đại Sư Tử Vi AI đều căn cứ trực tiếp trên hồ sơ này.
-          </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3">
+        <div className="grid grid-cols-1 gap-3">
           <div>
             <label className="block text-xs text-ink-soft mb-1">Tên hiển thị *</label>
             <input
@@ -234,11 +231,8 @@ const PersonalProfileSection: React.FC<PersonalProfileSectionProps> = ({
           layout="stacked"
         />
 
-        <p className="md:hidden text-[11px] max-md:text-[12px] text-ink-soft leading-relaxed">
+        <p className="text-ink-soft leading-relaxed text-[12px]">
           Chưa rõ giờ sinh vẫn dùng được Tìm Ngày Đẹp; có giờ sinh mới có Tinh Bàn và điểm ngày theo lá số.
-        </p>
-        <p className="hidden md:block text-[11px] max-md:text-[12px] text-ink-soft leading-relaxed">
-          Nếu chưa nhớ chính xác giờ sinh, bạn có thể để <strong>Chưa rõ giờ sinh</strong> để dùng Tìm Ngày Đẹp; khi bổ sung giờ sinh Âm lịch sẽ mở khoá trọn vẹn Tinh Bàn 12 Cung và Nhật Vận.
         </p>
 
         <div className="flex justify-end pt-2 border-t border-line/90">

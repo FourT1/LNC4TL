@@ -35,7 +35,7 @@ const AiGatewaySettingsSection: React.FC<AiGatewaySettingsSectionProps> = ({
         <span className="flex items-center gap-2 font-medium">
           <SlidersHorizontal className="w-3.5 h-3.5 text-ink-soft" strokeWidth={1.5} />
           <span>Nâng cao</span>
-          <span className="text-[11px] max-md:text-[12px] text-ink-mute font-normal">
+          <span className="text-ink-mute font-normal text-[12px]">
             (Chọn nguồn AI, endpoint, model, suy luận, system prompt)
           </span>
         </span>

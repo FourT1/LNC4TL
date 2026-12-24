@@ -26,7 +26,7 @@ const ScanTriedLogPanel: React.FC<ScanTriedLogPanelProps> = ({ state }) => {
               <button
                 type="button"
                 onClick={() => handleSelectPreset('groq')}
-                className="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-700 border border-emerald-600/40 font-bold text-[11px] max-md:text-[12px]"
+                className="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-700 border border-emerald-600/40 font-bold text-[12px]"
               >
                 Thử Nguồn Thay Thế: Groq (Miễn Phí)
               </button>
@@ -36,7 +36,7 @@ const ScanTriedLogPanel: React.FC<ScanTriedLogPanelProps> = ({ state }) => {
             {scanTriedLog.map((item, idx) => (
               <div
                 key={`${item.model}-${idx}`}
-                className="flex items-center justify-between gap-2 px-2 py-1 rounded bg-paper-rail/70 border border-line/80 text-[11px] max-md:text-[12px]"
+                className="flex items-center justify-between gap-2 px-2 py-1 rounded bg-paper-rail/70 border border-line/80 text-[12px]"
               >
                 <span className="font-mono text-ink truncate">{item.model}</span>
                 <span className="px-1.5 py-0.5 rounded bg-red-600/20 text-red-700 font-mono shrink-0 num-tabular">

@@ -62,7 +62,7 @@ const UpdateDialog: React.FC<UpdateDialogProps> = ({ update, onLater }) => {
         </div>
 
         {update.changelog && (
-          <div className="max-h-[40dvh] overflow-y-auto rounded-xl bg-paper-rail/60 border border-line p-3 text-[13px] max-md:text-[14px] text-ink-soft whitespace-pre-line leading-relaxed">
+          <div className="max-h-[40dvh] overflow-y-auto rounded-xl bg-paper-rail/60 border border-line p-3 text-ink-soft whitespace-pre-line leading-relaxed text-[14px]">
             {update.changelog}
           </div>
         )}

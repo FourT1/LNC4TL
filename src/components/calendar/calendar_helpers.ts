@@ -38,10 +38,3 @@ export interface DayCellData {
   isToday: boolean;
 }
 
-/** Nhãn ngày âm trong ô lịch (desktop) */
-export const formatCellLunarLabel = (lunarDay: number): string => {
-  if (lunarDay === 0) return '—';
-  if (lunarDay === 1) return 'Mùng 1';
-  if (lunarDay === 15) return 'Ngày Rằm';
-  return `${lunarDay}`;
-};

@@ -13,15 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Lưu Nhật Các",
-        "width": 1280,
-        "height": 820,
-        "minWidth": 1024,
-        "minHeight": 700,
-        "center": true,
-        "decorations": true,
-        "resizable": true,
-        "transparent": false
+        "title": "Lưu Nhật Các"
       }
     ],
     "security": {
@@ -30,7 +22,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "app", "dmg"],
+    "targets": [],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

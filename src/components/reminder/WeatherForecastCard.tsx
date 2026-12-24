@@ -93,7 +93,7 @@ const ForecastBody: React.FC<{ weather: WeatherData }> = ({ weather }) => {
               <Icon className="w-3 h-3 text-ink-mute" strokeWidth={1.75} aria-hidden="true" />
               {label}
             </dt>
-            <dd className="mt-0.5 text-[13px] max-md:text-[14px] font-bold text-ink num-tabular whitespace-nowrap">{value}</dd>
+            <dd className="mt-0.5 font-bold text-ink num-tabular whitespace-nowrap text-[14px]">{value}</dd>
           </div>
         ))}
       </dl>
@@ -147,7 +147,7 @@ const ForecastBody: React.FC<{ weather: WeatherData }> = ({ weather }) => {
   );
 };
 
-/** Thẻ thời tiết trong Chào Ngày Mới (Windows) và bảng dự báo của Hôm Nay (điện thoại): nơi dự báo, dự báo hôm nay và 3 ngày tới. */
+/** Bảng dự báo thời tiết của Hôm Nay: nơi dự báo, dự báo hôm nay và 3 ngày tới. */
 const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({ state }) => {
   const { location, weather, loading, error, locationIssue, isOfflineCache } = state;
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -172,7 +172,7 @@ const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({ state }) => {
         : '';
 
   return (
-    <section aria-label="Thời tiết" className="card max-md:rounded-[18px] max-md:p-3.5 space-y-3">
+    <section aria-label="Thời tiết" className="card space-y-3 rounded-[18px] p-3.5">
       {location ? (
         <div className="flex items-center gap-2">
           <button

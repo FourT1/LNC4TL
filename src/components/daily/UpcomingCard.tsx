@@ -59,7 +59,7 @@ const UpcomingCard: React.FC<UpcomingCardProps> = ({ date, isToday, reloadKey, o
   }, [date, isToday, reloadKey]);
 
   return (
-    <section aria-label="Sự kiện" className="card max-md:rounded-[16px] max-md:px-4 max-md:py-2">
+    <section aria-label="Sự kiện" className="card rounded-[16px] px-4 py-2">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-base font-bold text-ink">Sự kiện</h3>
         <button

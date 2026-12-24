@@ -98,7 +98,7 @@ export async function importImageToSlot(
   variant: ThemeAssetVariant = 'main',
 ): Promise<ImportSlotResult> {
   const sourceUrl = await themeReadExternalDataUrl(externalPath);
-  if (!sourceUrl) throw new Error('Chỉ nhập được ảnh giao diện trong ứng dụng desktop.');
+  if (!sourceUrl) throw new Error('Chỉ nhập được ảnh giao diện trong ứng dụng.');
 
   const img = await decodeImage(sourceUrl);
   try {

@@ -64,7 +64,7 @@ const PalaceGrid: React.FC<PalaceGridProps> = ({
   });
 
   return (
-    <div className="grid grid-cols-[repeat(4,minmax(0,1fr))] gap-1 md:gap-2 auto-rows-[minmax(88px,auto)] md:auto-rows-[minmax(160px,auto)] w-full min-w-0">
+    <div className="grid grid-cols-[repeat(4,minmax(0,1fr))] gap-1 auto-rows-[minmax(88px,auto)] w-full min-w-0">
       {grid[0].map((cell, col) => (
         <div key={`0-${col}`} className="min-w-0 h-full">
           {cell}

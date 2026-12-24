@@ -15,24 +15,20 @@ import {
   type ThemeSlotId,
 } from '../../core/theme';
 import type { LunarDateInfo } from '../../core/types';
-import { useIsMobileViewport } from '../shared/useIsMobileViewport';
 import { useOptionalTheme } from './ThemeProvider';
 
-/** Biến thể ảnh dùng cho ô: `mobile` khi khung hẹp và ô có ảnh mobile tuỳ biến, ngược lại `main`. */
+/** Biến thể ảnh dùng cho ô: `mobile` khi ô có ảnh mobile tuỳ biến, ngược lại `main`. */
 function useSlotVariant(slot: ThemeSlotId): ThemeAssetVariant {
   const theme = useOptionalTheme();
-  const isMobile = useIsMobileViewport();
-  return isMobile && theme?.hasCustomSlot(slot, 'mobile') ? 'mobile' : 'main';
+  return theme?.hasCustomSlot(slot, 'mobile') ? 'mobile' : 'main';
 }
 
 export interface DayMascot {
   slug: BranchSlug;
   gender: MascotGender;
   slot: ThemeSlotId;
-  /** Ảnh vuông 1:1 — thẻ Chi tiết ngày, tượng Hero (lớp 2), hero Mobile. */
+  /** Ảnh vuông 1:1 — thẻ Hôm Nay và Chi tiết ngày. */
   src1x1: string | null;
-  /** Ảnh 16:9 — lớp hào quang Hero (lớp 1) Desktop. */
-  src16x9: string | null;
   label: string;
 }
 
@@ -63,6 +59,5 @@ export function useDayMascot(
   }, [ensure, slot, variant]);
 
   const src1x1 = theme ? theme.getMascotImageSrc(slug, g, '1x1', variant) : defaultAssetUrl(slot, '1x1');
-  const src16x9 = theme ? theme.getMascotImageSrc(slug, g, '16x9', variant) : defaultAssetUrl(slot, '16x9');
-  return { slug, gender: g, slot, src1x1, src16x9, label: slotDisplayLabel(slot) };
+  return { slug, gender: g, slot, src1x1, label: slotDisplayLabel(slot) };
 }

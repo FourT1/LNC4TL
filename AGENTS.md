@@ -28,11 +28,10 @@
   ```
 - Khi bàn giao, ghi SHA của HEAD và các tệp còn sửa dở. Sang phiên sau, dùng `git diff --name-status <SHA-đã-ghi> HEAD` để tìm các tệp đổi qua commit, rồi xem `git diff <SHA-đã-ghi> HEAD -- <tệp>` ở phần liên quan. `git status` còn liệt kê tệp mới chưa được theo dõi (`??`). Với tệp đang có người cùng sửa, đối chiếu lại diff ngay trước khi ghi.
 
-### 2.3. Ưu tiên điện thoại — luôn build lại và kiểm tra trên giao diện điện thoại
+### 2.3. App chỉ có bản Android — luôn build lại và kiểm tra trên giao diện điện thoại
 
-Từ bản 0.2.1 dự án **tập trung phát triển cho điện thoại (Android)**, **tạm dừng cập nhật bản máy tính**:
-không thiết kế, không kiểm thử, không phát hành bản Windows cho tới khi người dùng yêu cầu lại.
-Chỉ sửa nhánh mobile (`max-md:`); các lớp `md:` giữ nguyên.
+Bản Windows đã gỡ hẳn (mã cũ còn ở tag `windows-final`). **Không thêm lại** bản máy tính, lớp `sm:`/`md:`/`lg:`
+hay nhánh kiểm tra bề ngang màn. Màn rộng dùng đúng giao diện điện thoại, canh giữa, tối đa 640px.
 
 Mỗi khi **thêm / sửa / xoá chức năng, tính năng** (bất kỳ thay đổi nào trong `src/`),
 **không được dừng ở việc sửa code**. Phải làm đủ các bước, đúng thứ tự:
@@ -49,12 +48,6 @@ Mỗi khi **thêm / sửa / xoá chức năng, tính năng** (bất kỳ thay đ
 Chỉ báo "đã cập nhật" **sau khi** đã kiểm tra xong. Báo cáo cần nêu: file đã sửa, ảnh chụp đã kiểm tra,
 phần nào chưa kiểm tra được trên máy thật.
 
-Build bộ cài Windows (mục 3) là **tuỳ chọn**, chỉ làm khi người dùng yêu cầu:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\build-app.ps1
-```
-
 ## 3. Cách build trên máy này
 - Máy **không có `pnpm`** trên PATH, nhưng `tauri.conf.json` đặt
   `beforeBuildCommand: "pnpm build"` → **không sửa `tauri.conf.json`**.
@@ -66,23 +59,19 @@ powershell -ExecutionPolicy Bypass -File scripts\build-app.ps1
 ```powershell
 npm run build
 node -e "const fs=require('fs');fs.writeFileSync('.tauri-build.json',JSON.stringify({build:{beforeBuildCommand:'echo frontend already built'}}),'utf8');"
-npx tauri build -b nsis -c .tauri-build.json
+npx tauri android build --apk --debug --target aarch64 -c .tauri-build.json
 Remove-Item -LiteralPath .tauri-build.json -Force
 ```
 
-- **Phải đóng app `lnc4tl` trước khi build**, nếu không `.exe` bị khoá và bước
-  đóng gói NSIS lỗi `os error 32` / `os error 1224`.
-- Output:
-  - `src-tauri\target\release\lnc4tl.exe`
-  - `src-tauri\target\release\bundle\nsis\Lưu Nhật Các_0.1.0_x64-setup.exe`
+- Output: `src-tauri\gen\android\app\build\outputs\apk\`
+- `cargo test` (trong `src-tauri`) chạy được trên máy này; chỉ để kiểm tra phần Rust.
 
 ## 3b. Phát hành bản mới (chỉ APK)
 - Chạy trên nhánh `main`, không còn thay đổi chưa commit:
   `powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version x.y.z -Changelog "..."`
 - Script hỏi mật khẩu khóa ký (người dùng tự gõ), build APK, gắn tag `vx.y.z`, push và tạo GitHub Release
-  **chỉ kèm APK**. Thêm `-WithWindows` nếu muốn build và đính kèm cả bộ cài Windows.
-  App Android tự hỏi cập nhật ở lần mở tiếp theo (`UpdateDialog` + `ApkUpdater.kt`). Bản Windows không báo
-  cập nhật khi bản phát hành mới không có tệp `.exe` (`src/core/updater.ts`).
+  **chỉ kèm APK**.
+  App Android tự hỏi cập nhật ở lần mở tiếp theo (`UpdateDialog` + `ApkUpdater.kt`).
 - Khóa ký chỉ nằm ở `%USERPROFILE%\LNC-keystore`, không commit, không đưa lên GitHub. Agent không nhập mật khẩu khóa.
 
 ## 4. Encoding / kiểu xuống dòng
@@ -94,8 +83,6 @@ Remove-Item -LiteralPath .tauri-build.json -Force
 
 ## 5. Môi trường
 - Không dùng `&&`; dùng `;` hoặc chạy từng lệnh.
-- Mở app bằng `Start-Process explorer.exe -ArgumentList '"<đường dẫn exe>"'`
-  để cửa sổ chắc chắn hiện trong phiên đăng nhập của người dùng.
 
 ## 6. Kiến trúc
 - `src/core/` — engine thuần TS (lịch, Trạch Nhật, lá số). Không import React.

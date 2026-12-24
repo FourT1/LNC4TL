@@ -56,7 +56,7 @@ export async function themeWriteSlot(
   webpBytes: Uint8Array,
 ): Promise<CustomSlotMeta> {
   if (!isTauriRuntime()) {
-    throw new Error('Chỉ lưu được ảnh giao diện trong ứng dụng desktop.');
+    throw new Error('Chỉ lưu được ảnh giao diện trong ứng dụng.');
   }
   return invoke<CustomSlotMeta>('theme_write_slot', webpBytes, {
     headers: { 'x-slot': slot, 'x-variant': variant },

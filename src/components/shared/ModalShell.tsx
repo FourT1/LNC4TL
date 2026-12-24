@@ -19,7 +19,7 @@ export interface ModalShellProps {
 
 /**
  * Khung lớp phủ Modal dùng chung: nền tối mờ, chặn click xuyên panel và đóng bằng phím Esc.
- * Hỗ trợ biến thể Mobile (< 768px): 'center' (mặc định), 'sheet' (Bottom Sheet bo 24px), 'fullscreen' (100dvh).
+ * Biến thể: 'center' (mặc định), 'sheet' (Bottom Sheet bo 24px), 'fullscreen' (100dvh).
  */
 const ModalShell: React.FC<ModalShellProps> = ({
   isOpen,
@@ -40,18 +40,19 @@ const ModalShell: React.FC<ModalShellProps> = ({
 
   if (!isOpen) return null;
 
+  // Dấu ! để thắng lớp mặc định trong backdropClassName / panelClassName
   const mobileBackdropExtra =
     mobileVariant === 'sheet'
-      ? ' max-md:items-end max-md:p-0'
+      ? ' !items-end !p-0'
       : mobileVariant === 'fullscreen'
-        ? ' max-md:p-0'
+        ? ' !p-0'
         : '';
 
   const mobilePanelExtra =
     mobileVariant === 'sheet'
-      ? ' max-md:max-w-none max-md:rounded-t-[24px] max-md:rounded-b-none max-md:max-h-[92dvh] sheet-safe-bottom'
+      ? ' !max-w-[640px] !rounded-t-[24px] !rounded-b-none !max-h-[92dvh] sheet-safe-bottom'
       : mobileVariant === 'fullscreen'
-        ? ' max-md:max-w-none max-md:h-[100dvh] max-md:max-h-[100dvh] max-md:rounded-none max-md:border-0'
+        ? ' !max-w-[640px] !h-[100dvh] !max-h-[100dvh] !rounded-none !border-0'
         : '';
 
   // Render thẳng vào document.body: nếu để trong <main> (relative z-10 tạo stacking context

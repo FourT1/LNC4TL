@@ -6,7 +6,6 @@ import { motion } from 'motion/react';
 import {
   categoryCalClass,
   dayOfWeekHeaders,
-  formatCellLunarLabel,
   type DayCellData,
 } from './calendar_helpers';
 
@@ -38,12 +37,12 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
   onDayClick,
   onDayDoubleClick,
 }) => (
-  <div className="card max-md:rounded-[16px] max-md:p-2">
-    <div className="grid grid-cols-[repeat(7,minmax(0,1fr))] gap-1 md:gap-1.5 mb-1.5 md:mb-2">
+  <div className="card rounded-[16px] p-2">
+    <div className="grid grid-cols-[repeat(7,minmax(0,1fr))] gap-1 mb-1.5">
       {dayOfWeekHeaders.map((h) => (
         <div
           key={h}
-          className="text-center text-xs md:text-sm font-medium text-ink-mute py-1"
+          className="text-center text-xs font-medium text-ink-mute py-1"
         >
           {h}
         </div>
@@ -56,7 +55,7 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
       initial={reduceMotion ? false : { x: monthDir * 28, opacity: 0 }}
       animate={{ x: 0, opacity: 1 }}
       transition={{ duration: 0.2, ease: 'easeOut' }}
-      className="grid grid-cols-[repeat(7,minmax(0,1fr))] gap-1 md:gap-1.5"
+      className="grid grid-cols-[repeat(7,minmax(0,1fr))] gap-1"
     >
       {calendarDays.map((cell, idx) => {
         const cellScore = cell.score;
@@ -84,7 +83,7 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
                 ? 'Bấm để xem nhanh • Bấm đúp để mở Chi tiết Nhật Vận'
                 : undefined
             }
-            className={`relative min-w-0 p-1 md:p-1.5 rounded-lg border text-center leading-normal transition-all duration-150 min-h-[46px] md:min-h-[66px] focus-ring
+            className={`relative min-w-0 p-1 rounded-lg border text-center leading-normal transition-all duration-150 min-h-[46px] focus-ring
               ${cell.isCurrentMonth ? '' : 'opacity-30'}
               ${calClass}
               ${selected ? 'ring-2 ring-accent shadow-md shadow-accent/15' : ''}
@@ -92,7 +91,7 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
               ${!calClass ? 'border-line/35 hover:border-line-strong/60' : 'hover:brightness-110'}
             `}
           >
-            <div className="text-sm md:text-base font-semibold num-tabular">
+            <div className="text-sm font-semibold num-tabular">
               {cell.solarDay}
             </div>
             <div
@@ -106,11 +105,10 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
                   : 'text-ink-soft'
               }`}
             >
-              {/* Mobile ô hẹp: ngày âm chỉ là số (Mùng 1 → "1", Rằm → "15", vẫn tô vàng); desktop giữ nhãn đầy đủ */}
-              <span className="md:hidden">
+              {/* Ô hẹp: ngày âm chỉ là số (Mùng 1 → "1", Rằm → "15", vẫn tô vàng) */}
+              <span>
                 {cell.lunarDay === 0 ? '—' : cell.lunarDay}
               </span>
-              <span className="hidden md:inline">{formatCellLunarLabel(cell.lunarDay)}</span>
             </div>
             {hasEvents && (
               <div className="absolute top-1 right-1 w-2 h-2 rounded-full bg-gradient-to-r from-rose-700 to-accent-hover shadow-sm" />

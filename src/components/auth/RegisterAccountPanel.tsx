@@ -50,14 +50,14 @@ const RegisterAccountPanel: React.FC<RegisterAccountPanelProps> = ({
             value={regEmail}
             onChange={(e) => onRegEmailChange(e.target.value)}
             placeholder="Nhập địa chỉ email của bạn (VD: ten.ban@gmail.com)"
-            className="input-field min-h-[44px] pl-10 text-base md:text-sm"
+            className="input-field min-h-[44px] pl-10 text-base"
             autoFocus={!isAndroidRuntime()}
             required
           />
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3">
         <div>
           <label className="block text-xs font-medium text-ink-soft mb-1.5">Mật khẩu *</label>
           <div className="relative">
@@ -72,13 +72,13 @@ const RegisterAccountPanel: React.FC<RegisterAccountPanelProps> = ({
               value={regPassword}
               onChange={(e) => onRegPasswordChange(e.target.value)}
               placeholder="Ít nhất 6 ký tự"
-              className="input-field min-h-[44px] pl-10 pr-11 text-base md:text-sm"
+              className="input-field min-h-[44px] pl-10 pr-11 text-base"
               required
             />
             <button
               type="button"
               onClick={() => setShowRegPassword((prev) => !prev)}
-              className="absolute right-1 md:right-2.5 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1 text-ink-soft hover:text-accent-fg transition-colors focus-ring rounded inline-flex items-center justify-center"
+              className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] p-1 text-ink-soft hover:text-accent-fg transition-colors focus-ring rounded inline-flex items-center justify-center"
               title={showRegPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               aria-label={showRegPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               tabIndex={-1}
@@ -108,14 +108,14 @@ const RegisterAccountPanel: React.FC<RegisterAccountPanelProps> = ({
               value={regConfirmPassword}
               onChange={(e) => onRegConfirmPasswordChange(e.target.value)}
               placeholder="Nhập lại mật khẩu"
-              className="input-field min-h-[44px] pl-10 text-base md:text-sm"
+              className="input-field min-h-[44px] pl-10 text-base"
               required
             />
           </div>
         </div>
       </div>
 
-      <label className="min-h-[44px] md:min-h-0 inline-flex items-center gap-2.5 cursor-pointer select-none pt-0.5">
+      <label className="min-h-[44px] inline-flex items-center gap-2.5 cursor-pointer select-none pt-0.5">
         <input
           type="checkbox"
           checked={rememberMe}

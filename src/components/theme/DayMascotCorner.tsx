@@ -9,7 +9,7 @@ import { useDayMascot } from './useThemeAssets';
 import { CrossfadeImage } from './WorkspaceBackdrop';
 
 /** Lề phải của khối chữ nằm cạnh linh vật. */
-export const DAY_MASCOT_CORNER_PAD = 'max-md:pr-[88px]';
+export const DAY_MASCOT_CORNER_PAD = 'pr-[88px]';
 
 /** Tan biên tròn để ảnh hoà vào thẻ, không lộ khung vuông. */
 const CORNER_MASK = 'radial-gradient(circle at 50% 45%, #000 52%, transparent 72%)';
@@ -25,7 +25,7 @@ const DayMascotCorner: React.FC<DayMascotCornerProps> = ({ info, date, gender })
   const mascot = useDayMascot(info, date, gender);
   return (
     <div
-      className="md:hidden absolute top-2 right-2 w-[84px] h-[84px] pointer-events-none"
+      className="absolute top-2 right-2 w-[84px] h-[84px] pointer-events-none"
       aria-hidden="true"
       data-day-mascot={mascot.slot}
       style={{ WebkitMaskImage: CORNER_MASK, maskImage: CORNER_MASK }}

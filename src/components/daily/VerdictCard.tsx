@@ -24,7 +24,7 @@ const VerdictCard: React.FC<VerdictCardProps> = ({ date, info, dayScore, mascotG
     <section
       {...swipe}
       aria-label="Kết luận của ngày"
-      className="card max-md:rounded-[16px] max-md:p-4 relative overflow-hidden space-y-3"
+      className="card relative overflow-hidden space-y-3 rounded-[16px] p-4"
     >
       <DayMascotCorner info={info} date={date} gender={mascotGender} />
       {dayScore && (

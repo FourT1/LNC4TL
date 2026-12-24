@@ -1,11 +1,11 @@
 // ============================================================================
-// navigation/mobile_nav.ts — Ánh xạ điều hướng Desktop (2 tab + subView) <->
-// Mobile Bottom Nav (4 tab: Hôm Nay, Lịch, Tinh Bàn, Hồ Sơ).
+// navigation/mobile_nav.ts — Ánh xạ trạng thái điều hướng của App <->
+// thanh tab đáy (4 tab: Hôm Nay, Lịch, Tinh Bàn, Hồ Sơ).
 // Thuần TypeScript: không import React, không chạm DOM hay Tauri.
 // ============================================================================
 import type { CalendarSubView, ProfileRequirementLevel, TabId } from '../types';
 
-/** 4 mục điều hướng trên thanh đáy Mobile (< 768px); 'daily' là tab Hôm Nay. */
+/** 4 mục điều hướng trên thanh đáy; 'daily' là tab Hôm Nay. */
 export type MobileTabId = 'calendar' | 'daily' | 'chart' | 'account';
 
 /** Trạng thái điều hướng trung tâm tại App.tsx. */

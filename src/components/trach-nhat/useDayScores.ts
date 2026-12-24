@@ -9,13 +9,12 @@ import { getProfileFingerprint } from '../../data/profile_store';
 const cache = new Map<string, DayScore>();
 
 /** Trả hàm tra điểm theo 'YYYY-MM-DD'; undefined khi chưa tính xong. */
-export function useDayScores(dates: string[], profile: PersonProfile | null, enabled: boolean) {
+export function useDayScores(dates: string[], profile: PersonProfile | null) {
   const [, setFilled] = useState(0);
   const fingerprint = getProfileFingerprint(profile);
   const wanted = dates.join(',');
 
   useEffect(() => {
-    if (!enabled) return;
     const missing = wanted.split(',').filter((d) => d && !cache.has(`${fingerprint}|${d}`));
     if (missing.length === 0) return;
     const worker = new Worker(new URL('../../core/score.worker.ts', import.meta.url), { type: 'module' });
@@ -28,7 +27,7 @@ export function useDayScores(dates: string[], profile: PersonProfile | null, ena
     // Đổi việc giữa chừng → bỏ hẳn lượt tính cũ
     return () => worker.terminate();
     // `profile` đi theo `fingerprint`: hồ sơ đổi nội dung thì dấu vân tay cũng đổi
-  }, [wanted, fingerprint, enabled]);
+  }, [wanted, fingerprint]);
 
   return (date: string): DayScore | undefined => cache.get(`${fingerprint}|${date}`);
 }

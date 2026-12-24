@@ -131,7 +131,7 @@ const OtpCodeInput: React.FC<OtpCodeInputProps> = ({
 
   return (
     <div
-      className="flex items-center justify-center gap-1.5 sm:gap-2.5 pt-1"
+      className="flex items-center justify-center gap-1.5 pt-1"
       role="group"
       aria-label="Mã xác thực OTP 6 chữ số"
     >
@@ -153,7 +153,7 @@ const OtpCodeInput: React.FC<OtpCodeInputProps> = ({
           onPaste={(e) => handlePaste(idx, e)}
           onFocus={(e) => e.currentTarget.select()}
           aria-label={`Chữ số OTP thứ ${idx + 1}`}
-          className={`num-tabular tabular-nums w-10 h-12 max-[360px]:w-9 sm:w-12 sm:h-14 shrink-0 rounded-xl text-center text-base sm:text-lg font-bold tracking-normal transition-all focus-ring disabled:opacity-45 disabled:cursor-not-allowed ${
+          className={`num-tabular tabular-nums w-10 h-12 max-[360px]:w-9 shrink-0 rounded-xl text-center text-base font-bold tracking-normal transition-all focus-ring disabled:opacity-45 disabled:cursor-not-allowed ${
             digit
               ? 'bg-accent/15 border border-accent/60 text-accent-fg'
               : 'bg-paper-card border border-line/80 text-ink hover:border-line-strong'

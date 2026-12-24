@@ -1,6 +1,4 @@
-// Prevents additional console window on Windows in release, DO NOT REMOVE!!
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-
+// App chỉ phát hành cho Android (vào từ `run` trong lib.rs). Tệp này giữ để `cargo test` chạy được trên máy tính.
 fn main() {
     lnc4tl_lib::run()
 }

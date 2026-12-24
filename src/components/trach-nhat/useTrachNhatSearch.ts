@@ -2,7 +2,7 @@
 // trach-nhat/useTrachNhatSearch.ts — State bộ lọc + kết quả tìm ngày tốt.
 // Chỉ gọi engine (findGoodDays, bestDayPerCategory), không tự tính lịch.
 // ============================================================================
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CATEGORY_EVENT_TITLE,
   bestDayPerCategory,
@@ -33,13 +33,10 @@ export interface ResultGroup {
   days: NgayTotResult[];
 }
 
-/**
- * @param autoSearch Điện thoại: đổi việc hay bộ lọc là tìm lại ngay. Windows: chỉ tìm khi bấm nút.
- */
+/** Đổi việc hay bộ lọc là tìm lại ngay. */
 export function useTrachNhatSearch(
   selectedDate: Date,
-  userProfile: PersonProfile | null,
-  autoSearch = false
+  userProfile: PersonProfile | null
 ) {
   const hasValidSelfBirth = Boolean(
     userProfile?.solarBirthDate && validateSolarBirthDate(userProfile.solarBirthDate)
@@ -73,8 +70,6 @@ export function useTrachNhatSearch(
 
   const [bestOpen, setBestOpen] = useState(false);
   const [best, setBest] = useState<BestPerCategory | null>(null);
-
-  const mountedRef = useRef(false);
 
   const startDate = useMemo(() => parseIso(startIso), [startIso]);
   // Ngày kết thúc = ngày bắt đầu + (số ngày − 1), tối thiểu 1 ngày.
@@ -118,8 +113,8 @@ export function useTrachNhatSearch(
   const toggleCat = (cat: ViecCategory) => {
     setCats((prev) => {
       if (!prev.includes(cat)) return [...prev, cat];
-      // Tự tìm thì luôn phải còn ít nhất một việc
-      return autoSearch && prev.length === 1 ? prev : prev.filter((c) => c !== cat);
+      // Luôn phải còn ít nhất một việc
+      return prev.length === 1 ? prev : prev.filter((c) => c !== cat);
     });
   };
 
@@ -133,13 +128,6 @@ export function useTrachNhatSearch(
     }
     if (!startDate) {
       setError('Ngày bắt đầu không hợp lệ.');
-      return;
-    }
-    // Tự tìm: đang gõ dở ngày sinh đối phương thì tạm chưa tính, không báo lỗi giữa chừng
-    if (!autoSearch && hasHonNhan && partnerTrimmed !== '' && !isPartnerDateValid) {
-      setError(
-        'Ngày sinh đối phương chưa đúng định dạng dd/mm/yyyy (hoặc bấm Xoá nhanh nếu chưa dùng).'
-      );
       return;
     }
 
@@ -170,12 +158,8 @@ export function useTrachNhatSearch(
       setResults([]);
     }
   }, [
-    autoSearch,
     cats,
     startDate,
-    hasHonNhan,
-    partnerTrimmed,
-    isPartnerDateValid,
     rangeDays,
     minLevel,
     onlyHuangDao,
@@ -186,12 +170,10 @@ export function useTrachNhatSearch(
     activePartnerTemp,
   ]);
 
-  // Tìm một lần khi mở panel; ở chế độ tự tìm thì tìm lại mỗi khi bộ lọc đổi.
+  // Tìm khi mở panel và mỗi khi bộ lọc đổi.
   useEffect(() => {
-    if (mountedRef.current && !autoSearch) return;
-    mountedRef.current = true;
     runSearch();
-  }, [runSearch, autoSearch]);
+  }, [runSearch]);
 
   const handleReset = () => {
     setCats(['honNhan']);
@@ -203,10 +185,6 @@ export function useTrachNhatSearch(
     setOnlyRam(false);
     setTuoiLoc(defaultTuoi);
     clearPartnerTemp();
-    if (!autoSearch) {
-      setResults(null);
-      setRangeUsed(null);
-    }
     setBest(null);
     setBestOpen(false);
     setExpandedKey(null);

@@ -19,7 +19,7 @@ export interface MasterTuViChatModalProps {
   isAdmin?: boolean;
 }
 
-/** Modal hội thoại Đại Sư Tử Vi AI — toàn màn hình 100dvh trên Mobile (Màn 5B), modal giữa trên Desktop. */
+/** Modal hội thoại Đại Sư Tử Vi AI — toàn màn hình 100dvh. */
 const MasterTuViChatModal: React.FC<MasterTuViChatModalProps> = ({
   isOpen,
   onClose,
@@ -43,9 +43,9 @@ const MasterTuViChatModal: React.FC<MasterTuViChatModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       mobileVariant="fullscreen"
-      maxWidthClass="max-w-none md:max-w-4xl"
-      backdropClassName="fixed inset-0 z-50 flex items-center justify-center p-0 md:p-4 bg-ink/40 backdrop-blur-md"
-      panelClassName="relative bg-paper md:bg-paper-rail border-0 md:border md:border-accent/45 rounded-none md:rounded-2xl shadow-2xl h-[100dvh] md:h-[88vh] max-w-none md:max-w-4xl flex flex-col overflow-hidden"
+      maxWidthClass="max-w-none"
+      backdropClassName="fixed inset-0 z-50 flex items-center justify-center p-0 bg-ink/40 backdrop-blur-md"
+      panelClassName="relative bg-paper border-0 rounded-none shadow-2xl h-[100dvh] max-w-none flex flex-col overflow-hidden"
     >
       {/* Header Đại Sư Tử Vi AI */}
       <ChatHeader
@@ -90,7 +90,6 @@ const MasterTuViChatModal: React.FC<MasterTuViChatModalProps> = ({
         />
 
         <ChatComposer
-          profileName={profile.name}
           question={chat.question}
           thinking={chat.thinking}
           isLocked={chat.isLocked}

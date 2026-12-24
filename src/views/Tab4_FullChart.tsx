@@ -16,7 +16,6 @@ import { isMenhCung } from '../components/PalaceCard';
 import ChartModeBar from '../components/chart/ChartModeBar';
 import MobilePalaceDetailCard from '../components/chart/MobilePalaceDetailCard';
 import NatalReadingSection from '../components/chart/NatalReadingSection';
-import PalaceDetailModal from '../components/chart/PalaceDetailModal';
 import PalaceGrid from '../components/chart/PalaceGrid';
 import ThienBanCard from '../components/chart/ThienBanCard';
 import {
@@ -26,7 +25,6 @@ import {
 } from '../components/chart/chart_helpers';
 import MasterTuViChatModal from '../components/MasterTuViChatModal';
 import { useMasterChatLauncher } from '../components/chat/useMasterChatLauncher';
-import { useIsMobileViewport } from '../components/shared/useIsMobileViewport';
 import { emitPalacePulse } from '../components/theme/palacePulse';
 
 export interface Tab4Props {
@@ -47,13 +45,10 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
   embedded = false,
 }) => {
   const canRenderFullChart = hasFullNatalProfile(profile);
-  const isMobile = useIsMobileViewport();
   const [overlayMode, setOverlayMode] = useState<OverlayMode>('natal');
   const [overlayDate, setOverlayDate] = useState<Date>(selectedDate);
-  /** Index cung mở popup trên Desktop (null = đóng, không tự bật che màn hình) */
-  const [selectedPalaceIdx, setSelectedPalaceIdx] = useState<number | null>(null);
-  /** Index cung hiển thị ở Thẻ Chi Tiết bên dưới lưới 4×4 trên Mobile (M-CH5: mặc định cung Mệnh) */
-  const [mobileSelectedIdx, setMobileSelectedIdx] = useState<number>(0);
+  /** Index cung hiển thị ở Thẻ Chi Tiết bên dưới lưới 4×4 (mặc định cung Mệnh) */
+  const [selectedIdx, setSelectedIdx] = useState<number>(0);
   /** Chốt bảo vệ kép trước khi mở Hỏi Đại Sư Tử Vi AI */
   const { chatOpen, setChatOpen, openMasterChat: handleOpenMasterChat } =
     useMasterChatLauncher(onRequireProfile, canRenderFullChart);
@@ -117,8 +112,7 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
   }, [chart]);
 
   useEffect(() => {
-    setMobileSelectedIdx(defaultMenhIdx);
-    setSelectedPalaceIdx(null);
+    setSelectedIdx(defaultMenhIdx);
   }, [profileFp, defaultMenhIdx]);
 
   // Tính sao Lưu Nhật của ngày đang chọn
@@ -151,13 +145,13 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
   }, [horoscope, overlayMode]);
 
   const containerPadding = embedded
-    ? 'px-3 py-3 md:px-5 md:pb-5 md:pt-3'
-    : 'px-3 py-3 md:p-5';
+    ? 'px-3 py-3'
+    : 'px-3 py-3';
 
   if (!canRenderFullChart) {
     return (
       <div className={`w-full max-w-7xl mx-auto ${containerPadding} min-w-0 animate-fade-in`}>
-        <div className="card max-md:rounded-[18px] text-center py-10 md:py-12 space-y-3 border-accent/30">
+        <div className="card text-center py-10 space-y-3 border-accent/30 rounded-[18px]">
           <p className="text-base font-semibold text-ink">
             Cần đầy đủ Ngày sinh &amp; Giờ sinh Âm lịch để lập Tinh Bàn 12 Cung
           </p>
@@ -183,7 +177,7 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
   if (error || !chart || chart.palaces.length === 0) {
     return (
       <div className={`w-full max-w-7xl mx-auto ${containerPadding} min-w-0 animate-fade-in`}>
-        <div className="card max-md:rounded-[18px] text-center py-8">
+        <div className="card text-center py-8 rounded-[18px]">
           <p className="text-red-700 text-sm">{error || 'Không thể tải lá số Tử Vi'}</p>
         </div>
       </div>
@@ -191,22 +185,16 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
   }
 
   const handlePalaceClick = (idx: number) => {
-    setMobileSelectedIdx(idx);
+    setSelectedIdx(idx);
     emitPalacePulse();
     setBurst((b) => ({ idx, n: b.n + 1 }));
-    if (!isMobile) {
-      setSelectedPalaceIdx((prev) => (prev === idx ? null : idx));
-    }
   };
 
-  const activeIdx = isMobile ? mobileSelectedIdx : selectedPalaceIdx;
-
-  const selectedPalace = selectedPalaceIdx !== null ? chart.palaces[selectedPalaceIdx] : undefined;
-  const mobileSelectedPalace = chart.palaces[mobileSelectedIdx] ?? chart.palaces[0];
+  const selectedPalace = chart.palaces[selectedIdx] ?? chart.palaces[0];
 
   return (
     <div
-      className={`w-full max-w-7xl mx-auto ${containerPadding} space-y-3 md:space-y-5 min-w-0 animate-fade-in`}
+      className={`w-full max-w-7xl mx-auto ${containerPadding} space-y-3 min-w-0 animate-fade-in`}
     >
       {/* Thanh chế độ Tiên Thiên / Lưu Nhật */}
       <ChartModeBar
@@ -217,38 +205,11 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
       />
 
       {/* Lá số cá nhân duy nhất */}
-      <div className="space-y-3.5 md:space-y-4 min-w-0">
-        {/* Mobile ẩn: tên, ngày sinh, Mệnh, Cục và nút Hỏi Đại Sư đã có ở ô Thiên Bàn giữa lưới */}
-        <div className="max-md:hidden card py-3 px-4 border-accent/30">
-          <div className="flex items-center justify-between flex-wrap gap-2.5 md:gap-3">
-            <div className="flex items-center gap-2.5 md:gap-3 min-w-0">
-              <span className="text-lg shrink-0">{profile.avatar}</span>
-              <span className="ds-display text-sm md:text-base font-bold text-accent-fg truncate py-[0.08em]">
-                Lá số của {profile.name}
-              </span>
-              <span className="text-xs md:text-sm text-ink-soft num-tabular shrink-0">
-                {chart.solarDate}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="badge-gold">{chart.soul}</span>
-              <span className="badge-sky">{chart.fiveElement}</span>
-              <button
-                type="button"
-                onClick={handleOpenMasterChat}
-                className="min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/40 text-accent-fg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors focus-ring"
-              >
-                <Sparkles className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
-                <span>Hỏi Đại Sư Tử Vi AI</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
+      <div className="space-y-3.5 !mt-3.5 min-w-0">
         {/* Lưới Tinh Bàn 12 Cung vuông 4×4 + Thiên Bàn 2×2 */}
         <PalaceGrid
           palaces={chart.palaces}
-          activeIdx={activeIdx}
+          activeIdx={selectedIdx}
           overlayData={overlayData}
           burst={burst}
           onPalaceClick={handlePalaceClick}
@@ -263,11 +224,11 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
         />
 
         {/* Thẻ Chi Tiết Cung Đang Chọn ngay dưới lưới 4×4 trên Mobile (Màn 4B, M-CH5) */}
-        {mobileSelectedPalace && (
+        {selectedPalace && (
           <MobilePalaceDetailCard
-            palace={mobileSelectedPalace}
+            palace={selectedPalace}
             profileName={profile.name}
-            overlay={overlayData?.get(mobileSelectedIdx)}
+            overlay={overlayData?.get(selectedIdx)}
             overlayDateLabel={
               overlayMode === 'daily' ? formatDMY(overlayDate) : undefined
             }
@@ -284,16 +245,6 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
           />
         )}
       </div>
-
-      {/* Chi tiết 1 cung dạng Popup Modal trên Desktop */}
-      {selectedPalace && selectedPalaceIdx !== null && (
-        <PalaceDetailModal
-          palace={selectedPalace}
-          profileName={profile.name}
-          overlayStars={overlayData?.get(selectedPalaceIdx)?.stars}
-          onClose={() => setSelectedPalaceIdx(null)}
-        />
-      )}
 
       {/* Hỏi Đại Sư Tử Vi AI Modal */}
       <MasterTuViChatModal

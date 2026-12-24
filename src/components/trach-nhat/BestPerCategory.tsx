@@ -41,13 +41,13 @@ const BestPerCategory: React.FC<BestPerCategoryProps> = ({
     </button>
 
     {bestOpen && best && (
-      <div className="border-t border-accent/15 p-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+      <div className="border-t border-accent/15 p-2 grid grid-cols-1 gap-1.5">
         {best.map(({ cat, label, best: b }) => (
           <div
             key={cat}
             className="rounded-lg bg-paper-rail/60 border border-line px-2.5 py-2 min-w-0"
           >
-            <p className="text-[11px] max-md:text-[12px] text-ink-mute truncate" title={label}>
+            <p className="text-ink-mute truncate text-[12px]" title={label}>
               {label}
             </p>
             {b ? (
@@ -64,12 +64,12 @@ const BestPerCategory: React.FC<BestPerCategoryProps> = ({
                 >
                   {b.diem}đ
                 </span>
-                <span className="block text-[11px] max-md:text-[12px] text-ink-mute">
+                <span className="block text-ink-mute text-[12px]">
                   {b.info.lunarDayName} {b.info.lunarMonthName}
                 </span>
               </button>
             ) : (
-              <p className="text-[11px] max-md:text-[12px] text-ink-mute mt-0.5">
+              <p className="text-ink-mute mt-0.5 text-[12px]">
                 Không có ngày đạt mức đang lọc
               </p>
             )}

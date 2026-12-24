@@ -147,7 +147,7 @@ const OtpVerifyPanel: React.FC<OtpVerifyPanelProps> = ({
           <span>Mã OTP 6 số gửi tới:</span>
           <strong className="text-accent-fg break-all">{email}</strong>
         </p>
-        <p className="text-[11px] max-md:text-[12px] text-ink-soft flex items-center gap-1.5">
+        <p className="text-ink-soft flex items-center gap-1.5 text-[12px]">
           <Clock className="w-3.5 h-3.5 text-accent-fg/80 shrink-0" strokeWidth={1.5} aria-hidden="true" />
           <span>Mã có hiệu lực trong 10 phút. Bạn có thể gõ trực tiếp hoặc dán cả 6 chữ số.</span>
         </p>

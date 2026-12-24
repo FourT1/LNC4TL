@@ -1,7 +1,5 @@
 ﻿# scripts/release.ps1 — Phát hành bản mới của Lưu Nhật Các lên GitHub Releases.
 # Build APK Android đã ký, gắn tag, push và tạo Release kèm tệp APK.
-# Từ 0.2.1 ưu tiên điện thoại: mặc định KHÔNG build bộ cài Windows.
-# Thêm -WithWindows nếu muốn build và đính kèm cả bộ cài Windows (NSIS).
 # App trên máy người dùng tự thấy bản mới (src/core/updater.ts đọc Release mới nhất).
 #
 # Cách chạy (trên nhánh main, không còn thay đổi chưa commit):
@@ -13,8 +11,7 @@
 param(
   [Parameter(Mandatory = $true)][string]$Version,
   [Parameter(Mandatory = $true)][string]$Changelog,
-  [switch]$NoPublish,
-  [switch]$WithWindows
+  [switch]$NoPublish
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -30,7 +27,6 @@ $KeyAlias = 'upload'
 $confPath = Join-Path $root 'src-tauri\tauri.conf.json'
 $outDir   = Join-Path $root 'dist-release'
 $apkName  = "LuuNhatCac-$Version.apk"
-$exeName  = "LuuNhatCac-$Version-setup.exe"
 
 # ---------------------------------------------------------------------------
 Step '1. Kiểm tra trước khi build'
@@ -96,17 +92,7 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'Build frontend thất bại.' }
   Write-Utf8NoBom $cfg '{"build":{"beforeBuildCommand":"echo frontend already built"}}'
 
-  if ($WithWindows) {
-    Step '4. Build bộ cài Windows (NSIS)'
-    $running = @(Get-Process lnc4tl -ErrorAction SilentlyContinue)
-    if ($running.Count -gt 0) { $running | Stop-Process -Force; Start-Sleep -Seconds 2 }
-    npx tauri build -b nsis -c $cfg
-    if ($LASTEXITCODE -ne 0) { throw 'Build Windows thất bại.' }
-  } else {
-    Step '4. Bỏ qua bộ cài Windows (thêm -WithWindows để build)'
-  }
-
-  Step '5. Build APK Android (arm64, ký bằng khóa phát hành)'
+  Step '4. Build APK Android (arm64, ký bằng khóa phát hành)'
   # Tệp tạm cho Gradle (app/build.gradle.kts đọc); xoá ngay sau khi build
   $nl = "`n"
   $props = 'keyAlias=' + $KeyAlias + $nl +
@@ -122,7 +108,7 @@ try {
 }
 
 # ---------------------------------------------------------------------------
-Step '6. Gom tệp phát hành'
+Step '5. Gom tệp phát hành'
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 $apkSrc = Get-ChildItem -LiteralPath (Join-Path $root 'src-tauri\gen\android\app\build\outputs\apk') -Recurse -Filter '*-release.apk' |
   Sort-Object LastWriteTime | Select-Object -Last 1
@@ -130,18 +116,6 @@ if (-not $apkSrc) { throw 'Không tìm thấy APK release đã build.' }
 $apkOut = Join-Path $outDir $apkName
 Copy-Item -LiteralPath $apkSrc.FullName -Destination $apkOut -Force
 Write-Host "APK : $apkOut"
-# Danh sách tệp đính kèm Release: luôn có APK, thêm bộ cài Windows khi dùng -WithWindows
-$assets = @($apkOut)
-if ($WithWindows) {
-  $exeSrc = Get-ChildItem -LiteralPath (Join-Path $root 'src-tauri\target\release\bundle\nsis') -Filter ('*_' + $Version + '_x64-setup.exe') |
-    Select-Object -First 1
-  if (-not $exeSrc) { throw 'Không tìm thấy bộ cài Windows đã build.' }
-  $exeOut = Join-Path $outDir $exeName
-  Copy-Item -LiteralPath $exeSrc.FullName -Destination $exeOut -Force
-  Write-Host "EXE : $exeOut"
-  $assets += $exeOut
-}
-
 if ($NoPublish) {
   Write-Host ''
   Write-Host 'Đã build xong (-NoPublish): không commit, không tạo Release.' -ForegroundColor Yellow
@@ -150,7 +124,7 @@ if ($NoPublish) {
 }
 
 # ---------------------------------------------------------------------------
-Step '7. Commit, gắn tag, push'
+Step '6. Commit, gắn tag, push'
 # Máy chưa đặt danh tính git thì dùng danh tính mặc định của dự án (không sửa cấu hình git)
 $gitId = @()
 if (-not (git config user.email)) { $gitId = @('-c', 'user.name=LNC4TL', '-c', 'user.email=lnc4tl@local') }
@@ -168,10 +142,10 @@ if ($LASTEXITCODE -ne 0) { throw 'Push nhánh main thất bại.' }
 git push origin "v$Version"
 if ($LASTEXITCODE -ne 0) { throw 'Push tag thất bại.' }
 
-Step '8. Tạo GitHub Release'
+Step '7. Tạo GitHub Release'
 $notes = Join-Path $env:TEMP ('lnc-release-notes-' + $Version + '.md')
 Write-Utf8NoBom $notes $Changelog
-& $gh release create "v$Version" @assets --title "Lưu Nhật Các v$Version" --notes-file $notes
+& $gh release create "v$Version" $apkOut --title "Lưu Nhật Các v$Version" --notes-file $notes
 if ($LASTEXITCODE -ne 0) { throw 'Tạo Release thất bại (tag đã push; chạy lại lệnh gh release create bằng tay).' }
 Remove-Item -LiteralPath $notes -Force
 

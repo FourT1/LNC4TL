@@ -36,7 +36,7 @@ const DayMascotCardLayer: React.FC<DayMascotCardLayerProps> = ({ info, date, gen
       <CrossfadeImage
         src={mascot.src1x1}
         opacity={CARD_MASCOT_OPACITY}
-        className="absolute inset-0 w-full h-full object-cover object-[center_22%] max-md:object-[center_20%]"
+        className="absolute inset-0 w-full h-full object-cover object-[center_20%]"
       />
       <div className="absolute inset-0" style={{ backgroundImage: CARD_GRADIENT }} />
     </div>

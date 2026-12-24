@@ -14,10 +14,9 @@ export interface CategoryPickerProps {
 const CategoryPicker: React.FC<CategoryPickerProps> = ({ cats, onToggle }) => (
   <div>
     <div className="flex items-center justify-between mb-2">
-      <h3 className="text-xs max-md:text-[14px] font-semibold uppercase max-md:normal-case tracking-wide max-md:tracking-normal text-ink-soft max-md:text-ink">
-        <span className="max-md:hidden">1. </span>Nhóm việc
+      <h3 className="font-semibold text-[14px] normal-case tracking-normal text-ink leading-4">Nhóm việc
       </h3>
-      <span className="text-[11px] max-md:text-[12px] text-ink-mute">{cats.length} đã chọn</span>
+      <span className="text-ink-mute text-[12px]">{cats.length} đã chọn</span>
     </div>
     <div className="grid grid-cols-2 gap-1.5">
       {CATEGORY_GROUPS.map((g) => {
@@ -29,7 +28,7 @@ const CategoryPicker: React.FC<CategoryPickerProps> = ({ cats, onToggle }) => (
             onClick={() => onToggle(g.cat)}
             aria-pressed={active}
             title={g.items.map((i) => i.vi).join(', ')}
-            className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg border text-left text-xs max-md:text-[14px] font-medium transition-colors ${
+            className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg border text-left font-medium transition-colors text-[14px] leading-4 ${
               active
                 ? 'bg-accent/15 border-accent/50 text-accent-fg'
                 : 'bg-paper-rail/60 border-line/60 text-ink-soft hover:border-line-strong hover:text-ink'
@@ -41,7 +40,7 @@ const CategoryPicker: React.FC<CategoryPickerProps> = ({ cats, onToggle }) => (
         );
       })}
     </div>
-    <p className="text-[11px] max-md:text-[12px] text-ink-mute mt-2 leading-relaxed">
+    <p className="text-ink-mute mt-2 leading-relaxed text-[12px]">
       Chọn nhiều nhóm = cần ngày hợp cho tất cả các việc đã chọn.
     </p>
   </div>

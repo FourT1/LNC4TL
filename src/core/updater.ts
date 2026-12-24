@@ -1,6 +1,5 @@
 import { CURRENT_APP_VERSION, isNewerVersionAvailable, type AppVersionInfo } from './version';
 import { fetchWithTimeout } from './shared/http';
-import { isAndroidRuntime, openExternalUrl } from './shared/runtime';
 import { safeTrim } from './shared/text';
 
 const APP_VERSION_STORAGE_KEY = 'lnc4tl:latest_app_version_v2';
@@ -58,27 +57,11 @@ export function sanitizeUpdateDownloadUrl(rawUrl?: string): string {
   return GITHUB_RELEASES_PAGE_URL;
 }
 
-/** Bản phát hành có tệp cài cho nền tảng đang chạy không (Android: `.apk`, Windows: `.exe`/`.msi`) */
-function hasInstallerForPlatform(release: GitHubReleaseResponse): boolean {
+/** Link tải tệp APK trong bản phát hành (`undefined` nếu bản đó không kèm APK) */
+function findApkUrl(release: GitHubReleaseResponse): string | undefined {
   const assets = Array.isArray(release.assets) ? release.assets : [];
-  const wantApk = isAndroidRuntime();
-  return assets.some((a) => {
-    const name = (a.name || '').toLowerCase();
-    if (!a.browser_download_url) return false;
-    return wantApk ? name.endsWith('.apk') : name.endsWith('.exe') || name.endsWith('.msi');
-  });
-}
-
-/** Chọn tệp cài theo nền tảng: Android lấy `.apk`, Windows lấy `.exe`/`.msi` */
-function pickReleaseDownloadUrl(release: GitHubReleaseResponse): string {
-  const assets = Array.isArray(release.assets) ? release.assets : [];
-  const wantApk = isAndroidRuntime();
-  const installer = assets.find((a) => {
-    const name = (a.name || '').toLowerCase();
-    if (!a.browser_download_url) return false;
-    return wantApk ? name.endsWith('.apk') : name.endsWith('.exe') || name.endsWith('.msi');
-  });
-  return sanitizeUpdateDownloadUrl(installer?.browser_download_url || release.html_url);
+  return assets.find((a) => a.browser_download_url && (a.name || '').toLowerCase().endsWith('.apk'))
+    ?.browser_download_url;
 }
 
 /** Trả về kết quả mặc định khi chưa có bản cập nhật mới */
@@ -143,16 +126,16 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult> {
     const release = (await res.json()) as GitHubReleaseResponse;
     const normalizedTag = (release.tag_name || '').trim().replace(/^v/i, '');
 
-    // Từ 0.2.1 bản phát hành có thể chỉ kèm APK (tạm dừng bản máy tính): nền tảng không có
-    // tệp cài trong bản mới nhất thì coi như chưa có bản cập nhật, không báo sai.
-    if (!release.draft && !release.prerelease && normalizedTag && !hasInstallerForPlatform(release)) {
+    // Bản mới nhất không kèm APK thì coi như chưa có bản cập nhật, không báo sai.
+    const apkUrl = findApkUrl(release);
+    if (!release.draft && !release.prerelease && normalizedTag && !apkUrl) {
       return buildNoUpdateResult();
     }
 
     if (!release.draft && !release.prerelease && normalizedTag) {
       const safeInfo: AppVersionInfo = {
         latestVersion: normalizedTag,
-        downloadUrl: pickReleaseDownloadUrl(release),
+        downloadUrl: sanitizeUpdateDownloadUrl(apkUrl),
         changelog:
           (release.body || release.name || '').trim() ||
           'Bản cập nhật tính năng mới từ Lưu Nhật Các',
@@ -174,10 +157,4 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult> {
 
   // Dùng lại cache cục bộ nếu kiểm tra mạng thất bại
   return getCachedUpdateInfo() || buildNoUpdateResult();
-}
-
-/** Tải và cài đặt bản cập nhật: mở link GitHub Releases trên trình duyệt (đã kiểm duyệt miền tin cậy) */
-export function openUpdateDownload(downloadUrl?: string): void {
-  const target = sanitizeUpdateDownloadUrl(downloadUrl);
-  void openExternalUrl(target);
 }

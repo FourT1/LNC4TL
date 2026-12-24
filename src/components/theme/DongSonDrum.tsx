@@ -88,10 +88,10 @@ const Layer: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 
 /**
  * Mặt trống đặt MỘT chỗ cho mọi màn hình (Đăng nhập, Lịch, Nhật Vận, Tinh Bàn, Hồ Sơ):
- * tâm trống trùng tâm màn hình; mobile rộng 150% bề ngang (cắt đều hai bên), desktop ~92% cạnh ngắn.
+ * tâm trống trùng tâm màn hình; rộng 150% bề ngang (cắt đều hai bên), tối đa 960px.
  * Nhờ vậy chuyển màn hình trống không nhảy chỗ và các vành quay liên tục.
  */
-const DRUM_FRAME = 'left-1/2 top-1/2 w-[150vw] md:w-[min(92vh,92vw)]';
+const DRUM_FRAME = 'left-1/2 top-1/2 w-[min(150vw,960px)]';
 
 /** Độ đậm mặt trống dùng chung cho mọi màn hình (0–1). */
 export const DRUM_OPACITY = 0.6;
@@ -150,7 +150,7 @@ const DongSonDrum: React.FC<{
   const birds = Array.from({ length: 6 }, (_, i) => (i / 6) * Math.PI * 2);
 
   return (
-    <div className="max-md:fixed max-md:inset-0 md:absolute md:inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
+    <div className="overflow-hidden pointer-events-none fixed inset-0" aria-hidden="true">
       <LacquerBackdrop center={LACQUER_CENTER} />
 
       {/* Khung mặt trống: cùng vị trí / cỡ / độ đậm ở mọi màn hình (xem DRUM_FRAME, DRUM_OPACITY) */}

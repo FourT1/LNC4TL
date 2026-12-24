@@ -116,13 +116,13 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
       onClose={onClose}
       busy={busy}
       mobileVariant="sheet"
-      maxWidthClass="max-w-md"
-      backdropClassName="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 backdrop-blur-sm p-4 max-md:items-end max-md:p-0"
-      panelClassName="rounded-2xl max-md:rounded-t-[24px] max-md:rounded-b-none max-md:max-w-none max-md:max-h-[92dvh] sheet-safe-bottom bg-paper-raised border border-accent/40 shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-palette-in"
+      maxWidthClass="max-w-[640px]"
+      backdropClassName="fixed inset-0 z-50 flex justify-center bg-ink/40 backdrop-blur-sm items-end p-0"
+      panelClassName="rounded-2xl sheet-safe-bottom bg-paper-raised border border-accent/40 shadow-2xl overflow-hidden flex flex-col animate-palette-in rounded-t-[24px] rounded-b-none max-h-[92dvh]"
     >
-      <div className="md:hidden w-10 h-1 rounded-full bg-line mx-auto mt-2.5 shrink-0" aria-hidden="true" />
+      <div className="w-10 h-1 rounded-full bg-line mx-auto mt-2.5 shrink-0" aria-hidden="true" />
 
-      <div className="px-4 sm:px-5 py-3.5 sm:py-4 bg-paper-card border-b border-line flex items-center justify-between gap-3 shrink-0">
+      <div className="px-4 py-3.5 bg-paper-card border-b border-line flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-accent/15 border border-accent/40 flex items-center justify-center text-accent-fg shrink-0">
             <Sparkles className="w-5 h-5" strokeWidth={1.5} aria-hidden="true" />
@@ -133,7 +133,7 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
                 ? `Bổ Sung Giờ Sinh Cho ${featureName}`
                 : `Hoàn Thiện Hồ Sơ Cho ${featureName}`}
             </h3>
-            <p className="text-[11px] max-md:text-[12px] text-ink-soft truncate leading-normal py-[0.08em]">
+            <p className="text-ink-soft truncate leading-normal py-[0.08em] text-[12px]">
               Lưu 1 lần duy nhất cho không gian cá nhân của bạn
             </p>
           </div>
@@ -142,7 +142,7 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
           type="button"
           disabled={busy}
           onClick={onClose}
-          className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded-lg text-ink-soft hover:text-ink hover:bg-paper-sunk transition-colors focus-ring inline-flex items-center justify-center shrink-0"
+          className="min-w-[44px] min-h-[44px] p-1.5 rounded-lg text-ink-soft hover:text-ink hover:bg-paper-sunk transition-colors focus-ring inline-flex items-center justify-center shrink-0"
           aria-label="Đóng"
         >
           <X className="w-4 h-4" strokeWidth={1.5} />
@@ -152,7 +152,7 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
       {/* Tiêu đề (trên) và hàng nút (dưới) đứng yên; chỉ phần ô nhập ở giữa cuộn → khi bàn phím mở
           nút Lưu luôn nằm sát trên bàn phím */}
       <form onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1">
-        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto min-h-0 flex-1">
+        <div className="p-4 space-y-4 overflow-y-auto min-h-0 flex-1">
         {onlyMissingBirthTime ? (
           <div className="px-3.5 py-2.5 rounded-xl bg-accent/15 border border-accent/40 text-accent-fg text-xs leading-relaxed flex items-start gap-2">
             <Clock
@@ -195,7 +195,7 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Tên trên Lá Số & Lịch"
-              className="input-field min-h-[44px] text-base md:text-sm"
+              className="input-field min-h-[44px] text-base"
               required
             />
           </div>
@@ -230,26 +230,26 @@ const BirthProfileRequiredModal: React.FC<BirthProfileRequiredModalProps> = ({
         />
 
         {requirementLevel === 'birth_date' && (
-          <p className="text-[11px] max-md:text-[12px] text-ink-soft leading-relaxed">
+          <p className="text-ink-soft leading-relaxed text-[12px]">
             Có thể chọn Chưa rõ giờ sinh cho Tìm Ngày Đẹp; nhập giờ sinh sẽ mở khoá thêm Tinh Bàn 12 cung.
           </p>
         )}
 
         </div>
 
-        <div className="flex items-center justify-end gap-2 px-4 sm:px-5 py-3 border-t border-line bg-paper-raised shrink-0">
+        <div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-line bg-paper-raised shrink-0">
           <button
             type="button"
             disabled={busy}
             onClick={onClose}
-            className="min-h-[44px] md:min-h-0 max-md:flex-1 px-3.5 py-2 rounded-xl bg-paper-sunk hover:bg-line text-ink-soft text-xs font-medium transition-colors focus-ring inline-flex items-center justify-center"
+            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-paper-sunk hover:bg-line text-ink-soft text-xs font-medium transition-colors focus-ring inline-flex items-center justify-center flex-1"
           >
             Để sau
           </button>
           <button
             type="submit"
             disabled={busy}
-            className="min-h-[44px] md:min-h-0 max-md:flex-1 px-4 py-2 rounded-xl bg-accent hover:bg-accent-hover text-accent-on font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 focus-ring"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-accent hover:bg-accent-hover text-accent-on font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 focus-ring flex-1"
           >
             <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
             <span>{busy ? 'Đang lưu...' : 'Lưu & Mở Tính Năng'}</span>

@@ -1,6 +1,5 @@
 // ============================================================================
-// shared/useDataBackup.ts — Xuất / khôi phục tệp SQLite, dùng chung cho thanh trên
-// (Windows) và mục Hồ Sơ (điện thoại). Chỉ tài khoản quản trị thấy các nút này.
+// shared/useDataBackup.ts — Xuất / khôi phục tệp SQLite, dùng chung cho mục Hồ Sơ. Chỉ tài khoản quản trị thấy các nút này.
 // ============================================================================
 import { useState } from 'react';
 import { exportDatabase, importDatabase } from '../../data/db';

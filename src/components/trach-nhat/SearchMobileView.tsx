@@ -44,7 +44,7 @@ const SearchMobileView: React.FC<SearchMobileViewProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="tim-ngay-dep-title"
-      className="fixed inset-0 z-50 flex flex-col bg-paper animate-fade-in"
+      className="fixed inset-0 z-50 flex flex-col items-center bg-paper animate-fade-in [&>*]:w-full [&>*]:max-w-[640px]"
     >
       <header className="shrink-0 pt-[env(safe-area-inset-top)] border-b border-line bg-paper-rail">
         <div className="min-h-[52px] px-2 flex items-center gap-1">

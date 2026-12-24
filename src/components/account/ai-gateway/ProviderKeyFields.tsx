@@ -32,14 +32,14 @@ const ProviderKeyFields: React.FC<ProviderKeyFieldsProps> = ({ state }) => {
   return (
     <>
       {inProxyMode ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+        <div className="grid grid-cols-1 gap-3 pt-1">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-1 flex-wrap">
               <div className="flex items-center gap-1.5">
                 <label className="text-xs text-ink-soft font-medium">
                   Địa chỉ HTTPS Gateway Base URL (/v1)
                 </label>
-                <span className="px-1.5 py-0.5 rounded bg-sky-600/15 border border-sky-600/35 text-sky-700 text-[10px] max-md:text-[12px] font-semibold">
+                <span className="px-1.5 py-0.5 rounded bg-sky-600/15 border border-sky-600/35 text-sky-700 font-semibold text-[12px]">
                   {detectedProxyBadge}
                 </span>
               </div>
@@ -47,7 +47,7 @@ const ProviderKeyFields: React.FC<ProviderKeyFieldsProps> = ({ state }) => {
                 <button
                   type="button"
                   onClick={() => void openExternalUrl(activePresetInfo.docsUrl)}
-                  className="text-[11px] max-md:text-[12px] text-accent-fg hover:text-accent-fg flex items-center gap-1"
+                  className="text-accent-fg hover:text-accent-fg flex items-center gap-1 text-[12px]"
                 >
                   <ExternalLink className="w-3 h-3" strokeWidth={1.5} />
                   <span>{activePresetInfo.docsLabel}</span>
@@ -59,9 +59,9 @@ const ProviderKeyFields: React.FC<ProviderKeyFieldsProps> = ({ state }) => {
               value={gatewayUrl}
               onChange={(e) => handleProxyUrlChange(e.target.value)}
               placeholder="VD: https://openrouter.ai/api/v1"
-              className="input-field text-xs max-md:text-[14px] font-mono"
+              className="input-field font-mono text-[14px] leading-4"
             />
-            <div className="flex items-center gap-1.5 flex-wrap text-[11px] max-md:text-[12px] text-ink-soft">
+            <div className="flex items-center gap-1.5 flex-wrap text-ink-soft text-[12px]">
               <span>Điền nhanh Cloud:</span>
               {PROXY_GATEWAY_PRESETS.filter(
                 (p) => p.id !== 'custom' && !isLocalOrPrivateGatewayUrl(p.defaultUrl)
@@ -88,7 +88,7 @@ const ProviderKeyFields: React.FC<ProviderKeyFieldsProps> = ({ state }) => {
                 API Key / Bearer Token ({detectedProxyBadge})
               </label>
               {hasVaultKey && vaultKeyHint && (
-                <span className="text-[11px] max-md:text-[12px] text-emerald-700 font-mono">
+                <span className="text-emerald-700 font-mono text-[12px]">
                   Vault: {vaultKeyHint}
                 </span>
               )}
@@ -103,13 +103,13 @@ const ProviderKeyFields: React.FC<ProviderKeyFieldsProps> = ({ state }) => {
                     ? `Đang dùng key trên Vault (${vaultKeyHint || '••••'}) — Nhập để ghi đè...`
                     : activePresetInfo?.keyPlaceholder || 'Nhập Bearer API Key...'
                 }
-                className="input-field text-xs max-md:text-[14px] font-mono pr-11 md:pr-9"
+                className="input-field font-mono pr-11 text-[14px] leading-4"
               />
               <button
                 type="button"
                 onClick={() => setShowApiKey((v) => !v)}
                 title={showApiKey ? 'Ẩn API Key' : 'Hiện API Key'}
-                className="absolute right-2.5 max-md:right-0 max-md:w-11 max-md:inline-flex max-md:items-center max-md:justify-center top-1/2 -translate-y-1/2 text-ink-soft hover:text-ink"
+                className="absolute top-1/2 -translate-y-1/2 text-ink-soft hover:text-ink right-0 w-11 inline-flex items-center justify-center"
               >
                 {showApiKey ? (
                   <EyeOff className="w-3.5 h-3.5" strokeWidth={1.5} />
@@ -136,7 +136,7 @@ const ProviderKeyFields: React.FC<ProviderKeyFieldsProps> = ({ state }) => {
                   <button
                     type="button"
                     onClick={() => void openExternalUrl(activePresetInfo.docsUrl)}
-                    className="text-[11px] max-md:text-[12px] text-accent-fg hover:text-accent-fg flex items-center gap-1"
+                    className="text-accent-fg hover:text-accent-fg flex items-center gap-1 text-[12px]"
                   >
                     <ExternalLink className="w-3 h-3" strokeWidth={1.5} />
                     <span>{activePresetInfo.docsLabel}</span>
@@ -145,7 +145,7 @@ const ProviderKeyFields: React.FC<ProviderKeyFieldsProps> = ({ state }) => {
                 <button
                   type="button"
                   onClick={() => setShowAdvancedUrl((v) => !v)}
-                  className="text-[11px] max-md:text-[12px] text-ink-soft hover:text-ink flex items-center gap-1"
+                  className="text-ink-soft hover:text-ink flex items-center gap-1 text-[12px]"
                 >
                   <SlidersHorizontal className="w-3 h-3" strokeWidth={1.5} />
                   <span>{showAdvancedUrl ? 'Ẩn URL nâng cao' : 'Tùy chỉnh URL nâng cao'}</span>
@@ -162,13 +162,13 @@ const ProviderKeyFields: React.FC<ProviderKeyFieldsProps> = ({ state }) => {
                     ? `Đang dùng key trên Vault (${vaultKeyHint || '••••'}) — Nhập để ghi đè...`
                     : activePresetInfo?.keyPlaceholder || 'Nhập API Key...'
                 }
-                className="input-field text-xs max-md:text-[14px] font-mono pr-11 md:pr-9"
+                className="input-field font-mono pr-11 text-[14px] leading-4"
               />
               <button
                 type="button"
                 onClick={() => setShowApiKey((v) => !v)}
                 title={showApiKey ? 'Ẩn API Key' : 'Hiện API Key'}
-                className="absolute right-2.5 max-md:right-0 max-md:w-11 max-md:inline-flex max-md:items-center max-md:justify-center top-1/2 -translate-y-1/2 text-ink-soft hover:text-ink"
+                className="absolute top-1/2 -translate-y-1/2 text-ink-soft hover:text-ink right-0 w-11 inline-flex items-center justify-center"
               >
                 {showApiKey ? (
                   <EyeOff className="w-3.5 h-3.5" strokeWidth={1.5} />
@@ -181,7 +181,7 @@ const ProviderKeyFields: React.FC<ProviderKeyFieldsProps> = ({ state }) => {
 
           {showAdvancedUrl && (
             <div>
-              <label className="block text-[11px] max-md:text-[12px] text-ink-soft mb-1">
+              <label className="block text-ink-soft mb-1 text-[12px]">
                 Endpoint HTTPS Base URL (mặc định:{' '}
                 <code className="text-ink-soft">{activePresetInfo?.defaultUrl}</code>)
               </label>
@@ -190,7 +190,7 @@ const ProviderKeyFields: React.FC<ProviderKeyFieldsProps> = ({ state }) => {
                 value={gatewayUrl}
                 onChange={(e) => setGatewayUrl(e.target.value)}
                 placeholder={activePresetInfo?.defaultUrl}
-                className="input-field text-xs max-md:text-[14px] font-mono"
+                className="input-field font-mono text-[14px] leading-4"
               />
             </div>
           )}

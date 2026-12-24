@@ -12,7 +12,7 @@ export interface HorizontalSwipeOptions {
   onSwipeRight: () => void;
   /** Quãng vuốt ngang tối thiểu (px). */
   threshold?: number;
-  /** Tắt nhận cử chỉ (vd. desktop). */
+  /** Tắt nhận cử chỉ. */
   disabled?: boolean;
 }
 

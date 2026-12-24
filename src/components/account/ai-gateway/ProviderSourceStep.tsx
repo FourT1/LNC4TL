@@ -66,7 +66,7 @@ const ProviderSourceStep: React.FC<ProviderSourceStepProps> = ({ state, busy }) 
           </button>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {DIRECT_GATEWAY_PRESETS.map((p) => {
             const isActive = providerPreset === p.id;
             return (
@@ -91,7 +91,7 @@ const ProviderSourceStep: React.FC<ProviderSourceStepProps> = ({ state, busy }) 
                     />
                   )}
                 </div>
-                <p className="text-[10px] max-md:text-[12px] text-ink-soft truncate mt-0.5 leading-normal py-[0.08em]">
+                <p className="text-ink-soft truncate mt-0.5 leading-normal py-[0.08em] text-[12px]">
                   {p.shortDesc}
                 </p>
               </button>
@@ -118,7 +118,7 @@ const ProviderSourceStep: React.FC<ProviderSourceStepProps> = ({ state, busy }) 
                 />
               )}
             </div>
-            <p className="text-[10px] max-md:text-[12px] text-ink-soft truncate mt-0.5 leading-normal py-[0.08em]">
+            <p className="text-ink-soft truncate mt-0.5 leading-normal py-[0.08em] text-[12px]">
               {inProxyMode
                 ? `Đang dùng: ${detectedProxyBadge}`
                 : 'OpenRouter • HTTPS Gateway'}

@@ -1,6 +1,6 @@
 // ============================================================================
 // trach-nhat/FilterFields.tsx — Các điều kiện lọc (khoảng ngày, mức, lọc thêm, tuổi,
-// đối phương) và phần giải thích cách tính; dùng cho cột trái Windows và bảng trượt điện thoại
+// đối phương) và phần giải thích cách tính; dùng trong bảng trượt Bộ lọc
 // ============================================================================
 import React from 'react';
 import { Info } from 'lucide-react';
@@ -44,25 +44,24 @@ const FilterFields: React.FC<FilterFieldsProps> = ({ search, userProfile }) => {
       <div>
         <label
           htmlFor="trach-nhat-start"
-          className="block text-xs max-md:text-[14px] font-semibold uppercase max-md:normal-case tracking-wide max-md:tracking-normal text-ink-soft max-md:text-ink mb-2"
+          className="block font-semibold mb-2 text-[14px] normal-case tracking-normal text-ink leading-4"
         >
-          <span className="max-md:hidden">2. </span>
           Bắt đầu từ
         </label>
         <DateField
           id="trach-nhat-start"
-          className="min-h-[44px] md:min-h-0 text-base md:text-sm"
+          className="min-h-[44px] text-base"
           value={startIso}
           onChange={setStartIso}
         />
-        <div className="flex flex-wrap max-md:grid max-md:grid-cols-4 gap-1.5 mt-2">
+        <div className="flex-wrap gap-1.5 mt-2 grid grid-cols-4">
           {RANGE_PRESETS.map((n) => (
             <button
               key={n}
               type="button"
               onClick={() => setRangeDays(n)}
               aria-pressed={rangeDays === n}
-              className={`min-h-[44px] md:min-h-0 px-1 md:px-2.5 py-1 rounded-lg text-xs max-md:text-[14px] font-medium border inline-flex items-center justify-center num-tabular transition-colors focus-ring ${
+              className={`min-h-[44px] px-1 py-1 rounded-lg font-medium border inline-flex items-center justify-center num-tabular transition-colors focus-ring text-[14px] leading-4 ${
                 rangeDays === n
                   ? 'bg-accent/20 text-accent-fg border-accent/40'
                   : 'bg-paper-rail/60 text-ink-soft border-line/60 hover:text-ink'
@@ -73,15 +72,14 @@ const FilterFields: React.FC<FilterFieldsProps> = ({ search, userProfile }) => {
           ))}
         </div>
         {endDate && (
-          <p className="text-[11px] max-md:text-[12px] text-ink-mute mt-1.5 num-tabular">
+          <p className="text-ink-mute mt-1.5 num-tabular text-[12px]">
             Tìm đến hết {formatDMY(endDate)}
           </p>
         )}
       </div>
 
       <div>
-        <span className="block text-xs max-md:text-[14px] font-semibold uppercase max-md:normal-case tracking-wide max-md:tracking-normal text-ink-soft max-md:text-ink mb-2">
-          <span className="max-md:hidden">3. </span>
+        <span className="block font-semibold mb-2 text-[14px] normal-case tracking-normal text-ink leading-4">
           Mức tối thiểu
         </span>
         <div className="grid grid-cols-1 gap-1.5">
@@ -91,7 +89,7 @@ const FilterFields: React.FC<FilterFieldsProps> = ({ search, userProfile }) => {
               type="button"
               onClick={() => setMinLevel(level)}
               aria-pressed={minLevel === level}
-              className={`min-h-[44px] md:min-h-0 px-2.5 py-1.5 rounded-lg text-xs max-md:text-[14px] font-medium border inline-flex items-center justify-center transition-colors focus-ring ${
+              className={`min-h-[44px] px-2.5 py-1.5 rounded-lg font-medium border inline-flex items-center justify-center transition-colors focus-ring text-[14px] leading-4 ${
                 minLevel === level
                   ? 'bg-accent/20 text-accent-fg border-accent/40'
                   : 'bg-paper-rail/60 text-ink-soft border-line/60 hover:text-ink'
@@ -104,44 +102,42 @@ const FilterFields: React.FC<FilterFieldsProps> = ({ search, userProfile }) => {
       </div>
 
       <div>
-        <span className="block text-xs max-md:text-[14px] font-semibold uppercase max-md:normal-case tracking-wide max-md:tracking-normal text-ink-soft max-md:text-ink mb-2">
-          <span className="max-md:hidden">4. </span>
+        <span className="block font-semibold mb-2 text-[14px] normal-case tracking-normal text-ink leading-4">
           Bộ lọc thêm
         </span>
-        <div className="space-y-1 md:space-y-1.5 rounded-lg border border-line bg-paper-rail/40 p-2.5">
-          <label className="flex items-center gap-2.5 min-h-[44px] md:min-h-0 cursor-pointer">
+        <div className="space-y-1 rounded-lg border border-line bg-paper-rail/40 p-2.5">
+          <label className="flex items-center gap-2.5 min-h-[44px] cursor-pointer">
             <input
               type="checkbox"
               checked={onlyHuangDao}
               onChange={(e) => setOnlyHuangDao(e.target.checked)}
               className="w-4 h-4 rounded border-line-strong bg-paper-sunk text-accent-fg focus:ring-accent/30 shrink-0"
             />
-            <span className="text-xs max-md:text-[14px] text-ink-soft">Chỉ ngày Hoàng Đạo</span>
+            <span className="text-ink-soft text-[14px] leading-4">Chỉ ngày Hoàng Đạo</span>
           </label>
-          <label className="flex items-center gap-2.5 min-h-[44px] md:min-h-0 cursor-pointer">
+          <label className="flex items-center gap-2.5 min-h-[44px] cursor-pointer">
             <input
               type="checkbox"
               checked={onlyWeekend}
               onChange={(e) => setOnlyWeekend(e.target.checked)}
               className="w-4 h-4 rounded border-line-strong bg-paper-sunk text-accent-fg focus:ring-accent/30 shrink-0"
             />
-            <span className="text-xs max-md:text-[14px] text-ink-soft">Chỉ cuối tuần</span>
+            <span className="text-ink-soft text-[14px] leading-4">Chỉ cuối tuần</span>
           </label>
-          <label className="flex items-center gap-2.5 min-h-[44px] md:min-h-0 cursor-pointer">
+          <label className="flex items-center gap-2.5 min-h-[44px] cursor-pointer">
             <input
               type="checkbox"
               checked={onlyRam}
               onChange={(e) => setOnlyRam(e.target.checked)}
               className="w-4 h-4 rounded border-line-strong bg-paper-sunk text-accent-fg focus:ring-accent/30 shrink-0"
             />
-            <span className="text-xs max-md:text-[14px] text-ink-soft">Chỉ ngày Rằm (15 âm)</span>
+            <span className="text-ink-soft text-[14px] leading-4">Chỉ ngày Rằm (15 âm)</span>
           </label>
         </div>
       </div>
 
       <div>
-        <span className="block text-xs max-md:text-[14px] font-semibold uppercase max-md:normal-case tracking-wide max-md:tracking-normal text-ink-soft max-md:text-ink mb-2">
-          <span className="max-md:hidden">5. </span>
+        <span className="block font-semibold mb-2 text-[14px] normal-case tracking-normal text-ink leading-4">
           Tuổi
         </span>
         <div className="grid grid-cols-2 gap-1.5">
@@ -151,7 +147,7 @@ const FilterFields: React.FC<FilterFieldsProps> = ({ search, userProfile }) => {
               type="button"
               onClick={() => setTuoiLoc(opt)}
               aria-pressed={tuoiLoc === opt}
-              className={`min-h-[44px] md:min-h-0 px-2.5 py-1.5 rounded-lg text-xs max-md:text-[14px] font-medium border inline-flex items-center justify-center transition-colors focus-ring ${
+              className={`min-h-[44px] px-2.5 py-1.5 rounded-lg font-medium border inline-flex items-center justify-center transition-colors focus-ring text-[14px] leading-4 ${
                 tuoiLoc === opt
                   ? 'bg-accent/20 text-accent-fg border-accent/40'
                   : 'bg-paper-rail/60 text-ink-soft border-line/60 hover:text-ink'
@@ -163,24 +159,24 @@ const FilterFields: React.FC<FilterFieldsProps> = ({ search, userProfile }) => {
         </div>
         {selfTuoiInfo ? (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <span className="badge-gold max-md:whitespace-normal max-md:break-words max-w-full">
+            <span className="badge-gold max-w-full whitespace-normal break-words">
               {userProfile?.avatar ? `${userProfile.avatar} ` : ''}
               {selfTuoiInfo.label} · Tuổi {selfTuoiInfo.canChi}
             </span>
           </div>
         ) : (
-          <p className="text-[11px] max-md:text-[12px] text-ink-mute mt-1.5 leading-relaxed">
+          <p className="text-ink-mute mt-1.5 leading-relaxed text-[12px]">
             Chưa có ngày sinh trong hồ sơ để đối chiếu tuổi bản mệnh.
           </p>
         )}
-        <p className="text-[11px] max-md:text-[12px] text-ink-mute mt-1 leading-relaxed">
+        <p className="text-ink-mute mt-1 leading-relaxed text-[12px]">
           Ngày Lục Xung với tuổi đã chọn sẽ bị loại; Lục Hợp +6, Tam Hợp +4, Lục Hại −9.
         </p>
       </div>
 
       {/* Khung nhập tạm tuổi đối phương riêng cho danh mục Hôn nhân */}
       {hasHonNhan && (
-        <div className="max-md:[&_button]:min-h-[44px] max-md:[&_input]:min-h-[44px] max-md:[&_select]:min-h-[44px]">
+        <div className="[&_button]:min-h-[44px] [&_input]:min-h-[44px] [&_select]:min-h-[44px]">
           <PartnerTempForm search={search} />
         </div>
       )}
@@ -195,8 +191,8 @@ const FilterFields: React.FC<FilterFieldsProps> = ({ search, userProfile }) => {
 };
 
 export const ScoringHelp: React.FC = () => (
-   <details className="text-[11px] max-md:text-[14px] text-ink-mute leading-relaxed">
-     <summary className="cursor-pointer hover:text-ink-soft min-h-[44px] md:min-h-0 flex items-center gap-1">
+   <details className="text-ink-mute leading-relaxed text-[14px]">
+     <summary className="cursor-pointer hover:text-ink-soft min-h-[44px] flex items-center gap-1">
        <Info className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
        <span>Cách tính điểm</span>
      </summary>

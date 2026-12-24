@@ -89,7 +89,7 @@ export const LacFlockBurst: React.FC = () => {
   if (bursts.length === 0) return null;
 
   return (
-    <div className="max-md:fixed max-md:inset-0 md:absolute md:inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
+    <div className="overflow-hidden pointer-events-none fixed inset-0" aria-hidden="true">
       {bursts.map((burst) =>
         FLOCK.map((b, i) => (
           <div

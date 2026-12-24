@@ -9,18 +9,15 @@ import {
   doManhLabel,
 } from '../../core/trach_nhat';
 import type { NgayTotResult } from '../../core/trach_nhat';
-import { formatDMY } from '../../core/calendar_engine';
 import { formatLunarShort } from '../../core/date_utils';
 import { DAY_CATEGORY_LABEL } from '../../core/day_labels';
 import type { DayScore } from '../../core/types';
 import { formatDateVN } from '../daily/daily_helpers';
-import { BAR_COLOR, TUOI_BADGE_CLASS, WEEKDAY } from './constants';
+import { TUOI_BADGE_CLASS } from './constants';
 import { toDate } from './dateHelpers';
 
 export interface DayCardProps {
   r: NgayTotResult;
-  /** Bố cục điện thoại: chữ lớn, kèm điểm chung của ngày */
-  mobile: boolean;
   /** Điểm mà Lịch hiện cho cùng ngày, để bấm "Xem trên lịch" không thấy số lạ (undefined: đang tính) */
   dayScore?: DayScore;
   /** Thứ hạng khi xem danh sách xếp theo điểm. */
@@ -33,7 +30,6 @@ export interface DayCardProps {
 
 const DayCard: React.FC<DayCardProps> = ({
   r,
-  mobile,
   dayScore,
   rank,
   expanded,
@@ -68,8 +64,7 @@ const DayCard: React.FC<DayCardProps> = ({
   );
 
   return (
-    <div className="rounded-xl max-md:rounded-[18px] border border-line bg-paper-card/[0.88] md:bg-paper-rail/60 max-md:backdrop-blur-md overflow-hidden">
-      {mobile && (
+    <div className="border border-line bg-paper-card/[0.88] overflow-hidden rounded-[18px] backdrop-blur-md">
         <div className="p-4 pb-3 space-y-2.5">
           <div className="flex items-start gap-2">
             <div className="min-w-0 flex-1">
@@ -98,64 +93,13 @@ const DayCard: React.FC<DayCardProps> = ({
             {badges}
           </div>
         </div>
-      )}
 
-      <div className="max-md:hidden p-3">
-        <div className="flex items-start gap-2.5 sm:gap-3">
-          <div className="w-14 shrink-0 rounded-lg bg-paper-sunk/70 border border-line/50 py-1.5 text-center">
-            <div className={`text-2xl font-bold leading-none num-tabular ${color}`}>
-              {r.solarDay}
-            </div>
-            <div className="text-[10px] max-md:text-[12px] text-ink-soft md:text-ink-mute mt-1 num-tabular">
-              T{r.solarMonth}
-            </div>
-          </div>
-
-          <div className="flex-1 min-w-0">
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              {rank !== undefined && (
-                <span className="text-[10px] max-md:text-[12px] font-bold px-1.5 py-0.5 rounded bg-accent/15 text-accent-fg border border-accent/30 num-tabular">
-                  #{rank}
-                </span>
-              )}
-              <span className="text-sm font-semibold text-ink">{WEEKDAY[r.dowIndex]}</span>
-              <span className="text-xs text-ink-soft md:text-ink-mute num-tabular">
-                {formatDMY(toDate(r))}
-              </span>
-            </div>
-            <p className="text-sm text-accent-fg/90 mt-0.5 truncate py-[0.08em]">
-              {r.info.lunarDayName} {r.info.lunarMonthName} · {r.info.dayCanChi}
-            </p>
-            <div className="flex flex-wrap gap-1 mt-1.5 max-md:[&>*]:whitespace-normal max-md:[&>*]:break-words max-md:[&>*]:max-w-full">
-              {badges}
-            </div>
-          </div>
-
-          <div className="shrink-0 text-right">
-            <div className={`text-2xl font-bold leading-none num-tabular ${color}`}>{r.diem}</div>
-            <div className="text-[10px] max-md:text-[12px] text-ink-soft md:text-ink-mute mt-1 num-tabular">
-              /100
-            </div>
-            <div className="text-[11px] max-md:text-[12px] text-ink-soft mt-1 whitespace-nowrap">
-              {doManhLabel(r.doManh)}
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-2.5 h-1 rounded-full bg-paper-sunk overflow-hidden">
-          <div
-            className={`h-full rounded-full ${BAR_COLOR[r.doManh]}`}
-            style={{ width: `${r.diem}%` }}
-          />
-        </div>
-      </div>
-
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-3 py-2.5 sm:py-2 border-t border-line/80">
+      <div className="flex flex-col gap-2 px-3 py-2.5 border-t border-line/80">
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={expanded}
-          className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1 text-xs max-md:text-[14px] text-ink-soft hover:text-ink transition-colors self-start sm:self-auto focus-ring"
+          className="min-h-[44px] inline-flex items-center gap-1 text-ink-soft hover:text-ink transition-colors self-start focus-ring text-[14px] leading-4"
         >
           {expanded ? (
             <ChevronUp className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
@@ -164,18 +108,18 @@ const DayCard: React.FC<DayCardProps> = ({
           )}
           <span>{expanded ? 'Thu gọn' : 'Vì sao?'}</span>
         </button>
-        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-1.5 w-full sm:w-auto">
+        <div className="grid grid-cols-2 gap-2 w-full">
           <button
             type="button"
             onClick={onAdd}
-            className="btn-secondary min-h-[44px] sm:min-h-0 text-xs max-md:text-[14px] py-2 sm:py-1 px-2.5 inline-flex items-center justify-center focus-ring"
+            className="btn-secondary min-h-[44px] py-2 px-2.5 inline-flex items-center justify-center focus-ring text-[14px] leading-4"
           >
             Thêm sự kiện
           </button>
           <button
             type="button"
             onClick={onPick}
-            className="btn-primary btn-quiet min-h-[44px] sm:min-h-0 text-xs max-md:text-[14px] py-2 sm:py-1 px-2.5 inline-flex items-center justify-center focus-ring"
+            className="btn-primary btn-quiet min-h-[44px] py-2 px-2.5 inline-flex items-center justify-center focus-ring text-[14px] leading-4"
           >
             Xem trên lịch
           </button>
@@ -185,12 +129,12 @@ const DayCard: React.FC<DayCardProps> = ({
       {expanded && (
         <div className="px-3 pb-3 pt-2 border-t border-line/80 space-y-2.5">
           <div>
-            <p className="text-[11px] max-md:text-[12px] font-semibold uppercase tracking-wide text-ink-mute mb-1">
+            <p className="font-semibold uppercase tracking-wide text-ink-mute mb-1 text-[12px]">
               Lý do chấm điểm
             </p>
             <ul className="space-y-0.5">
               {r.lyDo.map((l, i) => (
-                <li key={i} className="text-xs max-md:text-[14px] leading-relaxed text-ink-soft">
+                <li key={i} className="leading-relaxed text-ink-soft text-[14px]">
                   <span
                     className={`num-tabular ${
                       l.huong === 'cong' ? 'text-emerald-700' : 'text-rose-700'
@@ -207,10 +151,10 @@ const DayCard: React.FC<DayCardProps> = ({
 
           {r.viecNen.length > 0 && (
             <div>
-              <p className="text-[11px] max-md:text-[12px] font-semibold uppercase tracking-wide text-emerald-700/80 mb-1">
+              <p className="font-semibold uppercase tracking-wide text-emerald-700/80 mb-1 text-[12px]">
                 Việc nên làm (Nghi)
               </p>
-              <div className="flex flex-wrap gap-1 max-md:[&>*]:whitespace-normal max-md:[&>*]:break-words max-md:[&>*]:max-w-full">
+              <div className="flex flex-wrap gap-1 [&>*]:whitespace-normal [&>*]:break-words [&>*]:max-w-full">
                 {r.viecNen.map((v) => (
                   <span key={v.han} className="badge-emerald">
                     {v.vi}
@@ -222,10 +166,10 @@ const DayCard: React.FC<DayCardProps> = ({
 
           {r.viecTranh.length > 0 && (
             <div>
-              <p className="text-[11px] max-md:text-[12px] font-semibold uppercase tracking-wide text-rose-700/80 mb-1">
+              <p className="font-semibold uppercase tracking-wide text-rose-700/80 mb-1 text-[12px]">
                 Việc nên tránh (Kỵ)
               </p>
-              <div className="flex flex-wrap gap-1 max-md:[&>*]:whitespace-normal max-md:[&>*]:break-words max-md:[&>*]:max-w-full">
+              <div className="flex flex-wrap gap-1 [&>*]:whitespace-normal [&>*]:break-words [&>*]:max-w-full">
                 {r.viecTranh.map((v) => (
                   <span key={v.han} className="badge-red">
                     {v.vi}

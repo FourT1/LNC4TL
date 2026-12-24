@@ -39,7 +39,7 @@ const PartnerTempForm: React.FC<PartnerTempFormProps> = ({ search }) => {
           <button
             type="button"
             onClick={clearPartnerTemp}
-            className="text-[11px] max-md:text-[12px] text-ink-soft hover:text-rose-700 inline-flex items-center gap-1 shrink-0 transition-colors"
+            className="text-ink-soft hover:text-rose-700 inline-flex items-center gap-1 shrink-0 transition-colors text-[12px]"
             title="Xoá nhanh thông tin đối phương tạm thời"
           >
             <Trash2 className="w-3 h-3" />
@@ -74,7 +74,7 @@ const PartnerTempForm: React.FC<PartnerTempFormProps> = ({ search }) => {
         </div>
       )}
 
-      <p className="text-[11px] max-md:text-[12px] text-ink-soft leading-relaxed">
+      <p className="text-ink-soft leading-relaxed text-[12px]">
         Chỉ dùng tạm để đối chiếu ngày cưới hỏi, tự động xoá khi đóng bảng (không lưu
         vào hồ sơ).
       </p>

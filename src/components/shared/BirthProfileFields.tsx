@@ -72,7 +72,7 @@ const BirthProfileFields: React.FC<BirthProfileFieldsProps> = ({
   if (layout === 'stacked') {
     return (
       <>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3">
           <div>
             <label className="block text-xs text-ink-soft mb-1">{birthDateLabel}</label>
             <input
@@ -113,9 +113,9 @@ const BirthProfileFields: React.FC<BirthProfileFieldsProps> = ({
   }
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+    <div className="grid grid-cols-1 gap-2.5">
       <div>
-        <label className="block text-[11px] max-md:text-[12px] text-ink-soft mb-1">{birthDateLabel}</label>
+        <label className="block text-ink-soft mb-1 text-[12px]">{birthDateLabel}</label>
         <input
           type="text"
           value={birthDate}
@@ -128,7 +128,7 @@ const BirthProfileFields: React.FC<BirthProfileFieldsProps> = ({
       </div>
 
       <div>
-        <label className="block text-[11px] max-md:text-[12px] text-ink-soft mb-1">{birthTimeLabel}</label>
+        <label className="block text-ink-soft mb-1 text-[12px]">{birthTimeLabel}</label>
         <select
           value={birthTimeIndex}
           onChange={(e) => onBirthTimeIndexChange(Number(e.target.value))}
@@ -139,7 +139,7 @@ const BirthProfileFields: React.FC<BirthProfileFieldsProps> = ({
       </div>
 
       <div>
-        <label className="block text-[11px] max-md:text-[12px] text-ink-soft mb-1">Giới tính</label>
+        <label className="block text-ink-soft mb-1 text-[12px]">Giới tính</label>
         <select
           value={gender}
           onChange={(e) => onGenderChange(e.target.value as '男' | '女')}

@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { CalendarDays, CalendarPlus, CalendarSearch } from 'lucide-react';
 import { hasFullNatalProfile } from '../core/auth';
 import type {
   CalendarEvent,
@@ -350,57 +349,22 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
     isPersonalized && profile?.name
       ? `Điểm Trạch Cát của ${profile.name}`
       : 'Điểm thiên khí chung';
-  const headerTitle = profile?.name
-    ? `Lịch & Trạch Cát — ${profile.name}`
-    : 'Lịch & Trạch Cát Cá Nhân';
 
   return (
     <div
       className={`w-full max-w-7xl mx-auto ${
-        embedded ? 'px-3 py-3 md:px-5 md:pb-5 md:pt-3' : 'px-3 py-3 md:px-5 md:pb-5 md:pt-3'
+        embedded ? 'px-3 py-3' : 'px-3 py-3'
       } min-w-0 animate-fade-in`}
     >
-      {/* Header + 2 nút thao tác đầu trang (Mobile chia 2 cột 44px, Desktop flex phải) */}
-      <div className="hidden md:flex flex-wrap items-center gap-2 mb-4">
-        <div className="flex items-center gap-2 min-w-0">
-          <CalendarDays className="w-5 h-5 text-accent-fg shrink-0" strokeWidth={1.5} />
-          <h1 className="text-base md:text-lg font-bold text-ink truncate py-[0.08em]">
-            {headerTitle}
-          </h1>
-        </div>
-        <div className="grid grid-cols-2 gap-2 w-full md:w-auto md:ml-auto md:flex md:items-center">
-          <button
-            type="button"
-            onClick={() => openModal('event', selectedDay)}
-            className="btn-rose-gold min-h-[44px] md:min-h-0 max-md:px-3 flex items-center justify-center gap-1.5 focus-ring"
-            title="Thêm sự kiện cá nhân cho ngày đang chọn"
-          >
-            <CalendarPlus className="w-4 h-4 text-accent-fg shrink-0" strokeWidth={1.5} />
-            <span className="truncate py-[0.08em]">Thêm sự kiện</span>
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              onRequireProfile('Tìm Ngày Đẹp', 'birth_date', () => setTrachNhatOpen(true))
-            }
-            className="btn-primary min-h-[44px] md:min-h-0 max-md:px-3 flex items-center justify-center gap-1.5 focus-ring"
-            title="Tìm ngày đẹp theo việc cần làm"
-          >
-            <CalendarSearch className="w-4 h-4 shrink-0" strokeWidth={1.5} />
-            <span className="truncate py-[0.08em]">Tìm Ngày Đẹp</span>
-          </button>
-        </div>
-      </div>
 
-      <div className="cal-classic grid grid-cols-1 xl:grid-cols-3 gap-3 md:gap-4 min-w-0">
+      <div className="cal-classic grid grid-cols-1 gap-3 min-w-0">
         {/* Calendar (2/3) */}
         {/* Vùng nhận vuốt đổi tháng: thẻ tiêu đề tháng + lưới ngày */}
-        <div className="xl:col-span-2 min-w-0" {...monthSwipe}>
+        <div className="min-w-0" {...monthSwipe}>
           <MonthHeader
             currentYear={currentYear}
             currentMonth={currentMonth}
             lunarMonthInfo={lunarMonthInfo}
-            onGoMonth={goMonth}
             onAddEvent={() => openModal('event', selectedDay)}
             onFindGoodDay={() =>
               onRequireProfile('Tìm Ngày Đẹp', 'birth_date', () => setTrachNhatOpen(true))
@@ -408,7 +372,7 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
           />
 
           {loading ? (
-            <div className="card max-md:rounded-[18px] flex items-center justify-center py-16">
+            <div className="card flex items-center justify-center py-16 rounded-[18px]">
               <div className="text-center">
                 <div className="animate-spin w-6 h-6 border-2 border-accent border-t-transparent rounded-full mx-auto mb-3" />
                 <p className="text-ink-soft text-sm">Đang tính toán lịch...</p>
@@ -433,7 +397,7 @@ const Tab3_FengShuiCalendar: React.FC<Tab3Props> = ({
           )}
         </div>
 
-        {/* Chi tiết ngày, sự kiện, ngày lễ: cột phải trên desktop, dưới lưới trên điện thoại */}
+        {/* Chi tiết ngày, sự kiện, ngày lễ */}
         <CalendarDayDetailSidebar
           selectedDay={selectedDay}
           selectedDayDetail={selectedDayDetail}

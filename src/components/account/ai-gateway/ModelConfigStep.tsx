@@ -69,7 +69,7 @@ const ModelConfigStep: React.FC<ModelConfigStepProps> = ({ state, busy, onFeedba
 
       <ModelPicker state={state} onFeedback={onFeedback} />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3">
         <div>
           <label className="block text-xs text-ink-soft mb-1">
             Mã Model Đang Chọn (Hoặc tự gõ tên model)
@@ -107,7 +107,7 @@ const ModelConfigStep: React.FC<ModelConfigStepProps> = ({ state, busy, onFeedba
           <button
             type="button"
             onClick={() => setSystemPersona(MASTER_TUVI_SYSTEM_PROMPT)}
-            className="text-[11px] max-md:text-[12px] text-accent-fg hover:text-accent-fg flex items-center gap-1"
+            className="text-accent-fg hover:text-accent-fg flex items-center gap-1 text-[12px]"
           >
             <RotateCcw className="w-3 h-3" strokeWidth={1.5} />
             <span>Khôi phục gốc</span>

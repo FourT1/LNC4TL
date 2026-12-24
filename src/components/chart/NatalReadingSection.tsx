@@ -16,7 +16,7 @@ const NatalReadingSection: React.FC<NatalReadingSectionProps> = ({
   readingExpanded,
   onToggleExpanded,
 }) => (
-  <div className="card max-md:rounded-[16px] max-md:p-3.5 border-accent/25 space-y-3">
+  <div className="card border-accent/25 space-y-3 rounded-[16px] p-3.5">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="min-w-0">
         <div className="flex items-center gap-2">
@@ -25,12 +25,12 @@ const NatalReadingSection: React.FC<NatalReadingSectionProps> = ({
             strokeWidth={1.5}
             aria-hidden="true"
           />
-          <h3 className="text-sm md:text-base font-bold text-accent-fg">
+          <h3 className="text-sm font-bold text-accent-fg">
             {natalReading.title}
           </h3>
         </div>
         {natalReading.subtitle && (
-          <p className={`text-xs max-md:text-[14px] text-ink-soft mt-0.5 ${readingExpanded ? '' : 'max-md:hidden'}`}>
+          <p className={`text-ink-soft mt-0.5 text-[14px] leading-4 ${readingExpanded ? '' : 'hidden'}`}>
             {natalReading.subtitle}
           </p>
         )}
@@ -40,16 +40,16 @@ const NatalReadingSection: React.FC<NatalReadingSectionProps> = ({
         <button
           type="button"
           onClick={onToggleExpanded}
-          className="min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1 rounded-lg bg-paper-sunk hover:bg-line border border-line text-ink-soft text-xs font-medium inline-flex items-center gap-1 transition-colors focus-ring"
+          className="min-h-[44px] px-3 py-1 rounded-lg bg-paper-sunk hover:bg-line border border-line text-ink-soft text-xs font-medium inline-flex items-center gap-1 transition-colors focus-ring"
         >
           {readingExpanded ? (
             <>
-              <ChevronUp className="w-4 h-4 md:w-3.5 md:h-3.5" strokeWidth={1.5} />
+              <ChevronUp className="w-4 h-4" strokeWidth={1.5} />
               <span>Thu gọn</span>
             </>
           ) : (
             <>
-              <ChevronDown className="w-4 h-4 md:w-3.5 md:h-3.5" strokeWidth={1.5} />
+              <ChevronDown className="w-4 h-4" strokeWidth={1.5} />
               <span>Mở rộng</span>
             </>
           )}
@@ -58,11 +58,11 @@ const NatalReadingSection: React.FC<NatalReadingSectionProps> = ({
     </div>
 
     {readingExpanded && (
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-2 border-t border-line">
+      <div className="grid grid-cols-1 gap-3 pt-2 border-t border-line">
         {natalReading.sections.map((sec, sIdx) => (
           <div
             key={sIdx}
-            className="rounded-xl bg-paper-rail/80 border border-line p-3.5 md:p-4 space-y-2"
+            className="rounded-xl bg-paper-rail/80 border border-line p-3.5 space-y-2"
           >
             <h4 className="text-sm font-bold text-accent-fg">{sec.heading}</h4>
             <div className="space-y-1.5">

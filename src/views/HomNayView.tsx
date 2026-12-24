@@ -1,5 +1,5 @@
 // ============================================================================
-// views/HomNayView.tsx — Hôm Nay: màn mở đầu trên điện thoại (dưới 768px).
+// views/HomNayView.tsx — Hôm Nay: màn mở đầu.
 // Kết luận của ngày trước, việc cần nhớ sau, phần phân tích thu gọn ở cuối.
 // ============================================================================
 import React, { useState } from 'react';
@@ -7,7 +7,7 @@ import { MessageSquare, RefreshCw } from 'lucide-react';
 import { formatIsoDate } from '../core/date_utils';
 import type { CalendarEvent, PersonProfile, ProfileRequirementLevel } from '../core/types';
 import { useMasterChatLauncher } from '../components/chat/useMasterChatLauncher';
-import { DailyAiReadingBody } from '../components/daily/DailyAiReadingPanel';
+import DailyAiReadingBody from '../components/daily/DailyAiReadingBody';
 import DayBar from '../components/daily/DayBar';
 import FoldRow from '../components/daily/FoldRow';
 import QuickJournalCard from '../components/daily/QuickJournalCard';
@@ -84,7 +84,7 @@ const HomNayView: React.FC<HomNayViewProps> = ({
       />
 
       {!canRenderNatal && (
-        <section aria-label="Hoàn thiện hồ sơ" className="card max-md:rounded-[16px] max-md:p-4 space-y-3">
+        <section aria-label="Hoàn thiện hồ sơ" className="card space-y-3 rounded-[16px] p-4">
           <p className="text-sm text-ink leading-relaxed">
             Điểm này chưa tính theo lá số. Thêm ngày và giờ sinh để xem điểm của riêng bạn.
           </p>
@@ -110,7 +110,7 @@ const HomNayView: React.FC<HomNayViewProps> = ({
 
       <QuickJournalCard journals={day.journals} onAdd={() => setModal({ mode: 'journal' })} />
 
-      <section aria-label="Xem kỹ hơn" className="card max-md:rounded-[16px] max-md:px-4 max-md:py-1">
+      <section aria-label="Xem kỹ hơn" className="card rounded-[16px] px-4 py-1">
         {dayScore && (
           <FoldRow title={`Vì sao ${dayScore.overall} điểm?`}>
             <ul className="space-y-1">
