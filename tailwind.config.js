@@ -22,8 +22,8 @@ export default {
           'Arial',
           'sans-serif',
         ],
-        // DEMO Trống đồng: font tiêu đề lấy cảm hứng văn hoá Việt (chỉ có độ đậm 400)
-        display: ['"Viaoda Libre"', '"Be Vietnam Pro"', 'Georgia', 'serif'],
+        // Tên cung và tên chủ lá số ở Tinh Bàn (chỉ đóng gói nét 700)
+        display: ['Lora', '"Be Vietnam Pro"', 'Georgia', 'serif'],
       },
       colors: {
         // Giao diện Sáng duy nhất (0.3.0) — tên màu theo vai trò, không còn tính động từ ảnh.

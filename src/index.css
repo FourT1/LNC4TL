@@ -283,15 +283,13 @@
   }
 }
 
-/* DEMO Trống đồng: font Việt chỉ áp dụng trong phân hệ Tinh Bàn khi bật nền Trống đồng */
+/* Tinh Bàn: Be Vietnam Pro cho nội dung, Lora (.ds-display) cho tên cung và tên chủ lá số */
 [data-chart-theme='dongson'] {
   font-family: 'Be Vietnam Pro', 'Segoe UI', Roboto, Arial, sans-serif;
 }
 [data-chart-theme='dongson'] .ds-display {
-  font-family: 'Viaoda Libre', 'Be Vietnam Pro', Georgia, serif;
-  /* Viaoda Libre chỉ có độ đậm 400 → tránh trình duyệt tô đậm giả */
-  font-weight: 400;
-  letter-spacing: 0.01em;
+  font-family: 'Lora', 'Be Vietnam Pro', Georgia, serif;
+  font-weight: 700;
 }
 
 /* Đàn chim Lạc: bay ngang MỘT lượt từ ngoài mép này sang ngoài mép kia + nhấp nhô nhẹ */

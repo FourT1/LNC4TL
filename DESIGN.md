@@ -18,7 +18,7 @@ colors:
   accent-on: "#ffffff"
 typography:
   sans: "Inter, Be Vietnam Pro, Segoe UI, Roboto, sans-serif"
-  display: "Viaoda Libre, Be Vietnam Pro, Georgia, serif"
+  display: "Lora, Be Vietnam Pro, Georgia, serif"
 ---
 
 # Thiết kế giao diện Lưu Nhật Các
@@ -102,6 +102,8 @@ Giữ giao diện của bản 0.3.1 theo lựa chọn của người dùng (bả
 Hàng việc vuốt ngang ở trên, vào thẳng kết quả. Chạm một việc là chuyển hẳn sang việc đó. Các điều kiện khác, kể cả chọn nhiều việc cùng lúc, nằm trong bảng trượt "Bộ lọc" và có hiệu lực ngay.
 
 ### Tinh Bàn (`views/Tab4_FullChart.tsx`)
+Tên cung (12px) và tên chủ lá số (18px) dùng Lora nét 700, còn lại dùng Be Vietnam Pro. Chấm Tứ Hóa của chính tinh nằm sát mép trái ô, các dấu khác (cung Thân, Tứ Hóa phụ tinh, Lưu Nhật) ở góc dưới phải, để tên không bị cắt.
+
 Lưới 4×4 truyền thống, Thiên Bàn ở giữa 2×2, chi tiết cung đang chọn ở dưới. Không vẽ vòng tròn hoàng đạo phương Tây, không tách 12 cung thành danh sách.
 
 ### Hồ Sơ (`account/AccountSettingsContent.tsx`)

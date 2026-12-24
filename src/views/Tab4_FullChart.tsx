@@ -145,7 +145,7 @@ const Tab4_FullChart: React.FC<Tab4Props> = ({
   }, [horoscope, overlayMode]);
 
   const containerPadding = embedded
-    ? 'px-3 py-3'
+    ? 'px-3 max-[359px]:px-2 py-3'
     : 'px-3 py-3';
 
   if (!canRenderFullChart) {

@@ -15,7 +15,7 @@ interface ThienBanCardProps {
 
 const ThienBanCard: React.FC<ThienBanCardProps> = ({ profile, chart, overlayDateLabel, onOpenMasterChat }) => (
   <div className="col-span-2 row-span-2 min-w-0 min-h-0 overflow-hidden bg-paper-rail/60 backdrop-blur-md border border-accent/45 rounded-xl p-2 flex flex-col items-center justify-center text-center leading-snug shadow-[inset_0_1px_0_0_rgba(255,255,255,0.03)]">
-    <h3 className="ds-display text-xs font-bold text-accent-fg truncate py-[0.08em] max-w-full">
+    <h3 className="ds-display text-[18px] leading-6 font-bold text-accent-fg line-clamp-2 break-words max-w-full">
       {profile.name}
     </h3>
     <p className="text-[12px] text-ink-soft mt-0.5 num-tabular truncate py-[0.08em] max-w-full">

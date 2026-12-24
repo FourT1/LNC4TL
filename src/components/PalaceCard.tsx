@@ -56,47 +56,18 @@ const PalaceCard: React.FC<PalaceCardProps> = ({
           onClick();
         }
       }}
-      className={`${baseCellClass} ${mobileSurfaceClass} p-1.5 min-h-[88px] focus-ring`}
+      className={`${baseCellClass} ${mobileSurfaceClass} relative p-1.5 max-[359px]:px-1 min-h-[88px] focus-ring`}
     >
-      {/* Dòng 1: Tên cung + chỉ báo THÂN / Tứ Hóa / Lưu */}
-      <div className="mb-1 flex items-center justify-between gap-1 min-w-0">
-        <span
-          className={`ds-display text-[11px] leading-snug font-bold truncate py-[0.08em] min-w-0 ${
-            nameIsMenh ? 'text-accent-fg' : 'text-ink'
-          }`}
-        >
-          {palace.name}
-        </span>
+      {/* Tên cung */}
+      <span
+        className={`ds-display mb-0.5 text-[12px] max-[359px]:text-[11px] leading-snug truncate py-[0.08em] min-w-0 ${
+          nameIsMenh ? 'text-accent-fg' : 'text-ink'
+        }`}
+      >
+        {palace.name}
+      </span>
 
-        <div className="flex items-center gap-1 flex-shrink-0">
-          {palace.isBodyPalace && (
-            // Cung Thân: vòng tròn vàng nhỏ chữ "T" thay nhãn "THÂN" để tên cung không bị cắt
-            <span
-              className="w-4 h-4 rounded-full text-[11px] leading-none font-bold bg-accent/25 text-accent-fg border border-accent/60 flex items-center justify-center flex-shrink-0"
-              title="Cung Thân (chủ hậu vận)"
-              aria-label="Cung Thân"
-            >
-              T
-            </span>
-          )}
-          {/* Chấm Tứ Hóa phụ tinh & chấm xanh Lưu Nhật chỉ hiện ở ô compact Mobile */}
-          {minorMutagenColors.slice(0, 2).map((dotC, idx) => (
-            <span
-              key={`m-dot-${idx}`}
-              className={`w-1.5 h-1.5 rounded-full ${dotC} flex-shrink-0`}
-              aria-hidden="true"
-            />
-          ))}
-          {hasOverlay && (
-            <span
-              className="w-1.5 h-1.5 rounded-full bg-sky-700 flex-shrink-0"
-              title="Có sao Lưu Nhật"
-            />
-          )}
-        </div>
-      </div>
-
-      {/* Chính tinh — Mobile: tối đa 2 sao, cỡ chữ nghiêm ngặt >= 11px */}
+      {/* Chính tinh: tối đa 2 sao, cỡ chữ nghiêm ngặt >= 11px */}
       <div className="space-y-0.5">
         {palace.majorStars.length > 0 ? (
           palace.majorStars.slice(0, 2).map((star, i) => {
@@ -104,11 +75,13 @@ const PalaceCard: React.FC<PalaceCardProps> = ({
             return (
               <div
                 key={`m-major-${i}`}
-                className="flex items-center gap-1 min-w-0 text-[11px] leading-tight"
+                className={`flex items-center min-w-0 text-[11px] leading-tight max-[359px]:tracking-[-0.05em] ${
+                  dotColor ? 'pl-[3px] -mr-1.5 max-[359px]:-mr-1' : ''
+                }`}
               >
                 {dotColor && (
                   <span
-                    className={`w-1.5 h-1.5 rounded-full ${dotColor} flex-shrink-0`}
+                    className={`absolute left-px w-[5px] h-[5px] rounded-full ${dotColor}`}
                     aria-hidden="true"
                   />
                 )}
@@ -123,9 +96,33 @@ const PalaceCard: React.FC<PalaceCardProps> = ({
         )}
       </div>
 
-
-
-
+      {/* Góc dưới phải: cung Thân, Tứ Hóa của phụ tinh, sao Lưu Nhật */}
+      <div className="absolute right-1.5 bottom-1.5 flex items-center gap-1">
+        {palace.isBodyPalace && (
+          // Cung Thân: vòng tròn vàng nhỏ chữ "T" thay nhãn "THÂN" cho gọn
+          <span
+            className="w-4 h-4 rounded-full text-[11px] leading-none font-bold bg-accent/25 text-accent-fg border border-accent/60 flex items-center justify-center flex-shrink-0"
+            title="Cung Thân (chủ hậu vận)"
+            aria-label="Cung Thân"
+          >
+            T
+          </span>
+        )}
+        {/* Chấm Tứ Hóa phụ tinh & chấm xanh Lưu Nhật */}
+        {minorMutagenColors.slice(0, 2).map((dotC, idx) => (
+          <span
+            key={`m-dot-${idx}`}
+            className={`w-1.5 h-1.5 rounded-full ${dotC} flex-shrink-0`}
+            aria-hidden="true"
+          />
+        ))}
+        {hasOverlay && (
+          <span
+            className="w-1.5 h-1.5 rounded-full bg-sky-700 flex-shrink-0"
+            title="Có sao Lưu Nhật"
+          />
+        )}
+      </div>
     </div>
   );
 };
